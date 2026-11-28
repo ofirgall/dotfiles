@@ -1,0 +1,7 @@
+schema = 1
+name = "cursor"
+description = "Cursor agent statusline"
+
+[[files]]
+src = "statusline.sh"
+dst = "~/.cursor/statusline.sh"

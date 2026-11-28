@@ -1,0 +1,74 @@
+schema = 1
+requires_dots = ">=0.2"
+name = "ofirgall/dotfiles"
+
+[priority]
+any    = ["cargo", "uv", "npm-g", "script"]
+macos  = ["brew", "cargo", "uv", "npm-g", "script"]
+debian = ["apt", "cargo", "uv", "npm-g", "script"]
+# winget first; the custom providers below (npm-g, gh-ext, herdr-plugin, ...) run through /bin/sh, so a Windows
+# package that needs one carries a pwsh `script` of its own.
+# TODO(dots-windows): scoop is listed for when the provider lands; list `npm` (task 7.1) instead of npm-g then.
+windows = ["winget", "scoop", "cargo", "uv", "npm-g", "script"]
+
+[tags]
+remote   = "headless ssh box: base only (replaces ~/.remote_indicator)"
+work     = "drift.ai work machine: work tools"
+sandbox  = "throwaway container or CI: no ssh keys, no private repos, no gh auth"
+gaming   = "Steam + gamescope + openbox session"
+dell     = "Dell laptop ACPI events"
+thinkpad = "ThinkPad ACPI events"
+
+# ---- Interim declarative providers (ARCH 5.4). Replace per TODO when tasks 7.1/7.10/7.11 land.
+# A failing `available` with a `bootstrap` package makes the provider usable once that package is
+# installed, so the packages below need no script stand-ins.
+
+# npm on macOS is brew's (kv's node shadows it on PATH); on Linux globals go to ~/.npm-packages
+# (the npm-prefix package exports NPM_CONFIG_PREFIX for shells, set here for the provider itself).
+# TODO(dots-migration): replace with built-in `npm` provider (task 7.1)
+[providers.npm-g]
+shell     = "bash"   # Git Bash on Windows; the commands are POSIX shell
+available = "command -v /opt/homebrew/bin/npm || command -v npm"
+bootstrap = "node"
+installed = { cmd = "NPM=$(command -v /opt/homebrew/bin/npm || command -v npm); [ \"$(uname)\" = Linux ] && export NPM_CONFIG_PREFIX=$HOME/.npm-packages; \"$NPM\" ls -g --json --depth=0 || true", parse = "json:dependencies" }
+install   = "NPM=$(command -v /opt/homebrew/bin/npm || command -v npm); if [ \"$(uname)\" = Linux ]; then export NPM_CONFIG_PREFIX=$HOME/.npm-packages; mkdir -p $NPM_CONFIG_PREFIX; fi; \"$NPM\" install -g {name}"
+batch     = false
+
+# TODO(dots-migration): replace with `[providers] use = ["gh-ext"]` (task 7.11)
+[providers.gh-ext]
+shell     = "bash"   # Git Bash on Windows; the commands are POSIX shell
+available = "command -v gh"
+bootstrap = "gh"
+installed = { cmd = "gh extension list", parse = 'regex:^[^\t]+\t(?P<name>[^\t]+)\t(?P<version>\S+)' }
+install   = "gh extension install {name}"
+batch     = false
+
+# name = the plugin id `herdr plugin list` prints, source = what `plugin install` wants (owner/repo).
+# TODO(dots-migration): replace with `use = ["herdr-plugin"]` (task 7.11): --json, --ref pinning, local link, enabled, {plugin_config}
+[providers.herdr-plugin]
+shell     = "bash"   # Git Bash on Windows; the commands are POSIX shell
+available = "command -v herdr"
+bootstrap = "herdr"
+installed = { cmd = "herdr plugin list", parse = 'regex:^- (?P<name>\S+) \(' }
+install   = "herdr plugin install {source} --yes"
+batch     = false
+
+# Unused today: the three pi packages stay `script` packages sharing `lock = "pi"`, because custom
+# providers have no serialization and concurrent `pi install` calls lose entries in settings.json.
+# TODO(dots-migration): replace with `use = ["pi-package"]` (task 7.11) once providers can serialize
+[providers.pi-package]
+shell     = "bash"   # Git Bash on Windows; the commands are POSIX shell
+available = "command -v pi"
+bootstrap = "pi"
+installed = { cmd = "pi list", parse = 'regex:^\s+(?P<name>(?:npm|git):\S+)\s*$' }
+install   = "pi install {name}"
+batch     = false
+
+# TODO(dots-migration): replace with built-in `vscode-ext` (task 7.10)
+[providers.code-ext]
+shell     = "bash"   # Git Bash on Windows; the commands are POSIX shell
+available = "command -v code"
+bootstrap = "vscode"
+installed = { cmd = "code --list-extensions --show-versions", parse = 'regex:^(?P<name>[^@]+)@(?P<version>\S+)$' }
+install   = "code --install-extension {name} --force"
+batch     = false

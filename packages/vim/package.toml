@@ -1,0 +1,18 @@
+schema = 1
+name = "vim"
+bin = "vim"
+
+[providers.brew]
+
+[providers.apt]
+
+[[files]]
+src = "vimrc"
+dst = "~/.vimrc"
+
+[providers.winget]
+id = "vim.vim"
+
+# Windows: winget's user-scope vim (vim.vim) installs here without touching PATH.
+[platform.windows.env]
+path = ["~/AppData/Local/Programs/Vim"]

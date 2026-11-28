@@ -1,0 +1,11 @@
+schema = 1
+name = "gh-stack"
+description = "gh stack"
+when = 'not(tag = "sandbox")'
+providers_only = true
+requires = ["gh"]
+
+# Needs gh auth / the API, so not in sandboxes.
+[providers.gh-ext]
+name = "github/gh-stack"
+

@@ -1,0 +1,13 @@
+schema = 1
+name = "fontforge"
+when = 'any(os = "macos", os = "windows")'
+bin = "fontforge"
+
+[providers.brew]
+
+[providers.winget]
+id = "FontForge.FontForge"
+
+# Windows: the FontForgeBuilds installer does not add bin/ to PATH.
+[platform.windows.env]
+path = ["C:/Program Files/FontForgeBuilds/bin"]

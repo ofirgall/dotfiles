@@ -1,0 +1,8 @@
+schema = 1
+name = "jq"
+bin = "jq"
+[providers.brew]
+[providers.apt]
+
+[providers.winget]
+id = "jqlang.jq"

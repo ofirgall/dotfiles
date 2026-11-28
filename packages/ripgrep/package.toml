@@ -1,0 +1,14 @@
+schema = 1
+name = "ripgrep"
+bin = "rg"
+
+[providers.brew]
+
+[providers.apt]
+
+[[files]]
+src = "ripgreprc"
+dst = "~/.ripgreprc"
+
+[providers.winget]
+id = "BurntSushi.ripgrep.MSVC"

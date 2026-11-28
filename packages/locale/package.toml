@@ -1,0 +1,11 @@
+schema = 1
+name = "locale"
+description = "en_US.UTF-8 locale (zsh-conf exports LC_ALL=en_US.UTF-8; containers ship without it)"
+when = 'os = "linux"'
+requires = ["locales"]    # locale-gen comes from the apt `locales` package
+
+[providers.script]
+needs_root   = true
+check       = "locale -a | grep -qix 'en_US.utf-\\?8'"
+versionless = true
+install     = "locale-gen en_US.UTF-8"

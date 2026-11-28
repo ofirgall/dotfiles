@@ -1,0 +1,8 @@
+schema = 1
+# ubuntu-24.04/aarch64 container used by dots-manager/scripts/docker-test.sh.
+# `fonts` is left out on purpose: the Nordwand font build needs about 4 GB of RAM.
+bundles = ["base", "dev", "agents"]
+tags = ["sandbox"]
+
+[facts]
+gui = false

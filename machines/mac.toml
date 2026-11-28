@@ -1,0 +1,4 @@
+schema = 1
+# This MacBook.
+bundles = ["base", "dev", "agents", "gui-apps", "fonts", "mac-desktop", "mac-extra", "work"]
+tags = ["work"]

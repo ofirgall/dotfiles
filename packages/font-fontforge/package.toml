@@ -1,0 +1,11 @@
+schema = 1
+name = "font-fontforge"
+when = 'os = "linux"'
+description = "fontforge, needed to patch Nerdwand/Lyth (Linux; macOS uses the mac-extra `fontforge` package)"
+bin = "fontforge"
+
+[providers.brew]
+name = "fontforge"
+
+[providers.apt]
+name = "fontforge"

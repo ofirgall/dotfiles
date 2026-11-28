@@ -1,0 +1,116 @@
+{
+  "env": {
+    "CLAUDE_CODE_DISABLE_SUBSTITUTION_RM_PROMPT": "1",
+    "CLAUDE_CODE_DISABLE_INLINE_SHELL_RM_PROMPT": "1",
+    "CLAUDE_CODE_DISABLE_MOUNTED_DRIVE_RM_PROMPT": "1",
+    "CLAUDE_CODE_SCROLL_SPEED": "2"
+  },
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  },
+  "model": "opus",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/ofirg/.claude/hooks/herdr-agent-state.sh' session",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash ~/.claude/statusline-command.sh"
+  },
+  "enabledPlugins": {
+    "lua-lsp@claude-plugins-official": true,
+    "clangd-lsp@claude-plugins-official": true,
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": true,
+    "superpowers@claude-plugins-official": false,
+    "atlassian-mcp@anthropic-plugin-directory": true,
+    "question-frame@ofir-mods": true,
+    "prismantis@prismantis": true,
+    "markdown-preview@claude-markdown-viewer": true,
+    "slack@anthropic-plugin-directory": true,
+    "chrome-devtools-mcp@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "ofir-mods": {
+      "source": {
+        "source": "directory",
+        "path": "~/.claude/mods"
+      }
+    },
+    "prismantis": {
+      "source": {
+        "source": "github",
+        "repo": "ofirgall/prismantis"
+      }
+    },
+    "claude-markdown-viewer": {
+      "source": {
+        "source": "github",
+        "repo": "ofirgall/claude-markdown-viewer"
+      }
+    }
+  },
+  "syntaxHighlightingDisabled": false,
+  "alwaysThinkingEnabled": true,
+  "effortLevel": "high",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium",
+      "autoCompactWindow": 300000
+    }
+  },
+  "pluginConfigs": {
+    "markdown-preview": {
+      "options": {
+        "theme": "github-dark-ofir"
+      }
+    },
+    "markdown-preview@claude-markdown-viewer": {
+      "options": {
+        "theme": "github-dark-ofir"
+      }
+    },
+    "prismantis@prismantis": {
+      "options": {
+        "theme": "catppuccin-mocha",
+        "promptStyle": "wide",
+        "toolOutput": "quiet",
+        "clock": "24h",
+        "codeStyle": "filled",
+        "tableStyle": "box",
+        "taskStyle": "progress",
+        "listMarker": "dots",
+        "headingStyle": "banner",
+        "copyButtonStyle": "hover",
+        "replyStyle": "off",
+        "bubbleLabels": "off",
+        "toolStyle": "tree-dim",
+        "diffStyle": "full",
+        "pieStyle": "round",
+        "mermaid": false,
+        "inlineCodeColor": "#cba6f7",
+        "strongColor": "#7a9cff",
+        "shellOutput": "dim",
+        "spaceAfterTools": true,
+        "diffFold": "always"
+      }
+    }
+  },
+  "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true,
+  "theme": "dark",
+  "editorMode": "vim",
+  "autoCompactEnabled": true,
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true
+}

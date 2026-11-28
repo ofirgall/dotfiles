@@ -1,0 +1,18 @@
+schema = 1
+name = "dict-moby-thesaurus"
+description = "Moby thesaurus for dictd (part of nvim-dict). Not in Ubuntu 24.04: the old installer dpkg -i'd the pool .deb."
+when = 'os = "linux"'
+providers_only = true
+requires = ["dict-wn", "curl"]
+
+# dpkg -i needs root; apt batches never run alongside scripts, so no dpkg lock retry is needed.
+# TODO(dots-migration): archive provider handles `.deb` (task 7.1)
+[providers.script]
+needs_root  = true
+check       = "dpkg -s dict-moby-thesaurus >/dev/null 2>&1"
+versionless = true
+install = '''
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+curl -fsSL -o "$tmp/m.deb" http://archive.ubuntu.com/ubuntu/pool/main/d/dict-moby-thesaurus/dict-moby-thesaurus_1.0-6.4_all.deb
+dpkg -i "$tmp/m.deb"
+'''

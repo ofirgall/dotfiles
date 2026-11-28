@@ -1,0 +1,469 @@
+onboarding = false
+
+# ofirkai dark_blue theme — from ofirkai.nvim extras/herdr/ofirkai-darkblue
+[theme]
+name = "catppuccin" # every token is overridden below, the base does not matter
+
+[theme.custom]
+panel_bg      = "#080c10"   # background         (lua/ofirkai/themes/dark_blue.lua)
+sidebar_bg    = "#0e141b"   # sidebar_bg #131a24 at 75% (dark_blue.lua)
+surface_dim   = "#253b52"   # vert_split_fg — WinSeparator (dark_blue.lua)
+surface0      = "#15162a"   # buffer_line.bg — inactive buffers (dark_blue.lua)
+surface1      = "#14364e"   # visual_bg / search_bg   (dark_blue.lua)
+active_row_bg = "#272942"   # buffer_line.selected_bg #1c1e38 at 105% toward white (dark_blue.lua)
+selection_bg  = "#14364e"   # same as surface1
+overlay0      = "#5c6fae"   # line_fg #3f478f (LineNr) at 120%, shifted slightly bluer
+overlay1      = "#8f908a"   # grey               (lua/ofirkai/design.lua)
+text          = "#e9e9e9"   # white #d7d7d7 at 145% toward white (dark_blue.lua)
+subtext0      = "#b5b8bb"   # comment_fg #9ca0a4 at 125% toward white (design.lua)
+accent        = "#58a8e1"   # aqua shifted to hue 205 (dark_blue.lua #58cbe1)
+teal          = "#58cbe1"   # idle unseen: aqua (dark_blue.lua)
+blue          = "#909ef5"   # cursor_linenr_fg   (dark_blue.lua)
+mauve         = "#a97cfa"   # purple             (dark_blue.lua)
+green         = "#9eda26"   # green              (dark_blue.lua)
+yellow        = "#f8921a"   # working state: orange (peach, dark_blue.lua)
+peach         = "#f8921a"   # orange             (dark_blue.lua)
+red           = "#ea417e"   # light_red lifted 20% toward white, for contrast
+                             # against herdr's inverted-text pills/badges
+# Space jump numbers in blue (the agent purples #714fb0 / #c6a6ff moved to hue
+# 220), so the purple numbers belong to agents only
+index         = "#4f72b0"
+index_focused = "#a6c4ff"
+# Sidebar tab names (tab / tab_stripped tokens) in the same purples:
+# tab for every tab, tab_focused for the focused agent's tab
+tab           = "#714fb0"
+tab_focused   = "#c6a6ff"
+# Subagent rows under an agent in yellow, apart from the purple tab names:
+# subagent for every agent, subagent_focused for the focused agent's subagents
+subagent         = "#968e4b"   # yellow #e6db74 at 65% (design.lua)
+subagent_focused = "#e6db74"   # yellow             (design.lua)
+# Background shell rows under an agent in aqua, apart from the yellow subagent
+# rows: shell for every agent, shell_focused for the focused agent's shells
+shell         = "#398492"   # aqua #58cbe1 at 65% (dark_blue.lua)
+shell_focused = "#58cbe1"   # aqua               (dark_blue.lua)
+
+[update]
+version_check = false
+
+[terminal]
+new_cwd = "follow"
+
+[ui]
+pane_outer_borders = false
+pane_gaps = false
+tab_bar_position = "bottom"
+prompt_new_tab_name = false
+confirm_close = false
+pane_scrollbars = false
+agent_panel_sort = "priority"
+status_indicators = "symbols"
+sidebar_max_width = 50 # default = 36
+# sidebar_collapsed_mode = "hidden"
+
+[keys]
+prefix = "ctrl+b"
+
+split_vertical = "alt+shift+e"
+split_horizontal = "prefix+o"
+close_pane = ""
+zoom = "alt+shift+z"
+
+new_tab = "alt+t"
+switch_tab = "alt+1..9"
+previous_tab = "alt+comma"
+next_tab = "alt+."
+close_tab = "alt+shift+w"
+move_tab_previous = "alt+<"
+move_tab_next = "alt+>"
+
+new_workspace = "prefix+ctrl+n"
+workspace_picker = "prefix+w"
+
+focus_pane_left = "alt+shift+h"
+focus_pane_down = "alt+shift+j"
+focus_pane_up = "alt+shift+k"
+focus_pane_right = "alt+shift+l"
+
+swap_pane_left = "prefix+shift+h"
+swap_pane_down = "prefix+shift+j"
+swap_pane_up = "prefix+shift+k"
+swap_pane_right = "prefix+shift+l"
+
+resize_pane_left = "prefix+ctrl+h"
+resize_pane_down = "prefix+ctrl+j"
+resize_pane_up = "prefix+ctrl+k"
+resize_pane_right = "prefix+ctrl+l"
+
+copy_mode = "alt+c"
+last_pane = "ctrl+`"
+reload_config = ""
+detach = "prefix+d"
+toggle_sidebar = "ctrl+m"
+# ctrl+ for agents (purple tree numbers), ctrl+alt+ for spaces (blue numbers)
+focus_agent = "ctrl+1..9"
+switch_workspace = "ctrl+alt+0..9" # ctrl+alt+0 reaches the tenth numbered space
+toggle_space_index = "prefix+-"
+close_workspace = "prefix+x"
+# ctrl+,/. steps agent to agent down the space tree, skipping space rows
+previous_agent = "ctrl+,"
+next_agent = "ctrl+."
+previous_workspace = "ctrl+alt+,"
+next_workspace = "ctrl+alt+."
+previous_sidebar_entry = ""
+next_sidebar_entry = ""
+edit_scrollback = "prefix+c"
+
+
+[ui.toast]
+delivery = "system"
+
+# Nvim-aware binds via herdr-nvim-aware plugin
+[[keys.command]]
+key = "ctrl+h"
+type = "plugin_action"
+command = "herdr-nvim-aware.left"
+
+[[keys.command]]
+key = "ctrl+j"
+type = "plugin_action"
+command = "herdr-nvim-aware.down"
+
+[[keys.command]]
+key = "ctrl+k"
+type = "plugin_action"
+command = "herdr-nvim-aware.up"
+
+[[keys.command]]
+key = "ctrl+l"
+type = "plugin_action"
+command = "herdr-nvim-aware.right"
+
+[[keys.command]]
+key = "alt+e"
+type = "plugin_action"
+command = "herdr-nvim-aware.split_v"
+
+[[keys.command]]
+key = "alt+o"
+type = "plugin_action"
+command = "herdr-nvim-aware.split_h"
+
+[[keys.command]]
+key = "alt+w"
+type = "plugin_action"
+command = "herdr-nvim-aware.close"
+
+[[keys.command]]
+key = "alt+q"
+type = "plugin_action"
+command = "herdr-nvim-aware.quit"
+
+[[keys.command]]
+key = "alt+z"
+type = "plugin_action"
+command = "herdr-nvim-aware.zoom"
+
+# Sidekick agent actions; other panes receive the original key.
+[[keys.command]]
+key = "ctrl+e"
+type = "shell"
+command = '"$HOME/.local/bin/sidekick-herdr-minimize" edit'
+
+[[keys.command]]
+key = "alt+a"
+type = "shell"
+command = '"$HOME/.local/bin/sidekick-herdr-minimize"'
+
+# Popups
+[[keys.command]]
+key = "prefix+ctrl+e"
+type = "popup"
+command = "bash ~/.config/herdr/scripts/explain-agent.sh 2>&1; read -r"
+width = "80%"
+height = "60%"
+
+[[keys.command]]
+key = "prefix+ctrl+shift+e"
+type = "popup"
+command = "bash ~/.config/herdr/scripts/read-agent-ansi.sh 2>&1; read -r"
+width = "80%"
+height = "60%"
+
+[[keys.command]]
+key = "prefix+n"
+type = "popup"
+command = "ez --on-create herdr session new"
+width = "65%"
+height = "65%"
+
+[[keys.command]]
+key = "prefix+shift+n"
+type = "popup"
+command = "ez session note open"
+width = "65%"
+height = "65%"
+
+[[keys.command]]
+key = "ctrl+space"
+type = "plugin_action"
+command = "herdr-nvim-aware.extrakto"
+
+[[keys.command]]
+key = "ctrl+shift+space"
+type = "plugin_action"
+command = "extrakto-herdr.open"
+
+[[keys.command]]
+key = "prefix+u"
+type = "plugin_action"
+command = "extrakto-herdr.open-url"
+
+# Last-tab (like tmux last-window)
+[[keys.command]]
+key = "alt+`"
+type = "shell"
+command = "herdr-last-tab"
+
+[[keys.command]]
+key = "alt+="
+type = "shell"
+command = "herdr-last-tab"
+
+[[keys.command]]
+key = "alt+-"
+type = "shell"
+command = "herdr-last-tab"
+
+[[keys.command]]
+key = "prefix+e"
+type = "popup"
+command = "ez -a --on-enter herdr"
+width = "80%"
+height = "80%"
+
+[[keys.command]]
+key = "prefix+shift+e"
+type = "popup"
+command = "ez --on-enter herdr"
+width = "80%"
+height = "80%"
+
+# Navigator
+[[keys.command]]
+key = "prefix+space"
+type = "plugin_action"
+command = "herdr-navigator.open"
+
+# Workspace move (reorder the current workspace)
+[[keys.command]]
+key = "ctrl+alt+<" # ctrl+shift+alt+,
+type = "plugin_action"
+command = "herdr-workspace-move.up"
+description = "move workspace up"
+
+[[keys.command]]
+key = "ctrl+alt+>" # ctrl+shift+alt+.
+type = "plugin_action"
+command = "herdr-workspace-move.down"
+description = "move workspace down"
+
+# Reviewr
+[[keys.command]]
+key = "prefix+g"
+type = "plugin_action"
+command = "persiyanov.reviewr.toggle"
+
+# Re-render config with dots + reload
+[[keys.command]]
+key = "prefix+r"
+type = "shell"
+command = "dots apply herdr --files-only --yes && herdr server reload-config"
+
+# Automatic rename
+[[keys.command]]
+key = "prefix+alt+n"
+type = "plugin_action"
+command = "herdr-automatic-rename.reset"
+
+# Github PRs status
+[[keys.command]]
+key = "prefix+p"
+type = "plugin_action"
+command = "herdr-pr-tracker.toggle"
+description = "toggle PR tracker board"
+
+[[keys.command]]
+key = "prefix+shift+p"
+type = "plugin_action"
+command = "herdr-pr-tracker.refresh"
+description = "refresh PR status"
+
+[[keys.command]]
+key = "prefix+ctrl+p"
+type = "plugin_action"
+command = "herdr-pr-tracker.view-toggle"
+description = "toggle PR view"
+
+# Notify (watch a pane's running command, notify on finish)
+[[keys.command]]
+key = "prefix+m"
+type = "plugin_action"
+command = "herdr-notify.toggle"
+description = "toggle notify when the running command finishes"
+
+[ui.sidebar]
+token_link_underline = false # linked tokens ($pr_id) keep their colour, no underline
+
+[ui.sidebar.spaces]
+agents = "expanded"                 # "off" | "collapsed" | "expanded"
+show_status = false                 # hide the space row status; agent children keep theirs
+row_gap = 1                         # blank line after each top-level space
+subspace_row_gap = 1                # and after each worktree subspace
+row_gap_after_agents_only = true    # gaps only after spaces showing their agents
+# tab_stripped drops the rename plugin's "N| " (INDEX_FORMAT='%s| ')
+# Agents nested under spaces get one number down the whole tree (1..N) when the
+# agents section is disabled, matching focus_agent / next_agent / previous_agent.
+# The number is purple, brighter and bold on the focused agent.
+agent_rows = [[
+  {token = "agent_index", fg = "#714fb0", focused = {fg = "#c6a6ff", bold = true}},
+  "state_icon",
+  {token = "tab_stripped", prefix = "{}| "},
+]]
+# herdr draws the jump numbers (index token): they follow skipped spaces and
+# the tenth-space 0. The rename plugin leaves workspace names unnumbered.
+# Branch and git status sit on the label line; worktree children hide them
+# anyway. state_icon is dropped to stay within 16 tokens per row
+# (show_status = false hides it here), and $pr_queued to make room for index.
+rows = [
+  [{token = "index", format = "{}"}, "workspace", "branch", "git_status",
+    {token = "$notify", fg = "#f8921a", bold = true},
+    "spacer",  # right-align the PR status
+    {token = "$pr_conflict", fg = "#f38ba8", bold = true},
+    {token = "$pr_ci_run",   fg = "#f8921a"},
+    {token = "$pr_ci_pass",  fg = "#a6e3a1"},
+    {token = "$pr_ci_fail",  fg = "#f38ba8", bold = true},
+    {token = "$pr_approved", fg = "#a6e3a1"},
+    {token = "$pr_changes",  fg = "#f38ba8", bold = true},
+    {token = "$pr_human_threads",  fg = "#f9e2af", bold = true},
+    {token = "$pr_bot_threads",  fg = "#f9e2af", bold = true},
+    {token = "$pr_merged",   fg = "#cba6f7", bold = true},
+    {token = "$pr_review",   fg = "#89b4fa", bold = true},
+    {token = "$pr_id",   fg = "#5c6fae", bold = false},
+  ],
+]
+
+# The tab's "N| " number is stripped (tab_stripped).
+[ui.sidebar.agents]
+enabled = false  # the native pull requests section replaces it
+rows = [[
+  {token = "agent_index", fg = "#8763c8", bold = true}, # ofirkai purple (mauve #a97cfa) at 80%
+  "state_icon",
+  "workspace",
+  {token = "tab_stripped", prefix = "{}| "}
+], [
+  "agent",
+    "spacer",  # right-align the PR status
+    {token = "$pr_conflict", fg = "#f38ba8", bold = true},
+    {token = "$pr_ci_run",   fg = "#f8921a"},
+    {token = "$pr_ci_pass",  fg = "#a6e3a1"},
+    {token = "$pr_ci_fail",  fg = "#f38ba8", bold = true},
+    {token = "$pr_approved", fg = "#a6e3a1"},
+    {token = "$pr_changes",  fg = "#f38ba8", bold = true},
+    {token = "$pr_human_threads",  fg = "#f9e2af", bold = true},
+    {token = "$pr_bot_threads",  fg = "#f9e2af", bold = true},
+    {token = "$pr_merged",   fg = "#cba6f7", bold = true},
+    {token = "$pr_queued",   fg = "#f8921a", bold = true},
+    {token = "$pr_review",   fg = "#89b4fa", bold = true},
+  "$pr_id"
+]]
+
+# Tree connectors: rounded corners for worktree spaces, dotted lines for the
+# agents listed under each space.
+[ui.sidebar.tree.worktrees]
+last = "╰─"
+
+[ui.sidebar.tree.agents]
+branch = "├╌"
+last = "╰╌"
+rail = "┆"
+
+########### CUSTOM SETTINGS FROM FORK  ###########
+
+# Agent status in tab labels: glyph prefix, unfocused tabs tinted and dimmed
+# Native pull requests section in place of the agents section. herdr polls
+# `gh api graphql` for each repo's open PRs by `user` (`@me` = the active gh
+# account), plus those merged in the last merged_hours (default 5).
+# (the agents section is turned off in [ui.sidebar.agents] above)
+[ui.sidebar.pull_requests]
+enabled = true
+
+# Same colors as the herdr-pr-tracker $pr_* tokens in common-config.toml.
+[ui.sidebar.pull_requests.colors]
+conflict      = "#f38ba8"
+approved      = "#a6e3a1"
+changes       = "#f38ba8"
+review        = "#89b4fa"
+human_threads = "#f9e2af"
+bot_threads   = "#f9e2af"
+ci_pass       = "#a6e3a1"
+ci_fail       = "#f38ba8"
+ci_run        = "#f8921a"
+queued        = "#f8921a"
+merged        = "#cba6f7"
+id            = "#5c6fae"
+
+[pull_requests]
+poll_seconds = 60
+
+[[pull_requests.repos]]
+path = "~/workspace/work/drift"
+user = "@me"
+
+[ui.tab_status]
+enabled = true
+inactive_dim = 42 # % fade toward the tab background, 0 = off (agents-status tmux dims to 0.58)
+fg = "#11111b" # dark text like tmux design3 @c_text_dark
+
+# Colors from agents-status (core/server.py _STATUS_COLORS)
+[ui.tab_status.colors]
+blocked = "#cf1313" # WAITING
+working = "#fa7900" # INPROGRESS
+done    = "#1e88ff" # DONE
+idle    = "#5CB317" # IDLE
+
+# Agent status glyphs (override status_indicators per state, keep single-cell)
+# symbols
+# [ui.status_icons]
+# blocked = "×"
+# working = "◐"
+# done    = "✓"
+# idle    = "○"
+# unknown = "·"
+# dots
+# [ui.status_icons]
+# blocked = "●"
+# working = "●"
+# done    = "●"
+# idle    = "○"
+# unknown = "·"
+
+# The working glyph animates: the list cycles every animation_interval_ms.
+[ui.status_icons]
+blocked = ""
+working = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+animation_interval_ms = 80
+done    = ""
+idle    = ""
+# done    = "󰇮"
+# idle    = "" #  󰊫 󰇯
+unknown = " "
+
+# Restore agents inside KoalaVim: kv --ai -- <tool> --resume <id>
+[session]
+resume_command_prefix = ["kv", "--ai", "--"]
+
+# Resume Claude through cswap; kv supplies the account from .kvim.conf:
+# kv --ai -- cswap --resume <id>
+[session.resume_executable]
+claude = ["cswap"]
+
