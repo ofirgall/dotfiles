@@ -42,7 +42,7 @@ bundles/            Named package sets (see below)
 packages/<name>/    One package each: package.toml, its config files, manual/*.md
 lib/                Shared shell helpers for package scripts ($DOTS_LIB)
 docs/               mac/ (system notes) and keyboards/ (keyboard layouts)
-legacy/windows/     Windows, still driven by dotbot (dots has no Windows support yet)
+legacy/windows/     The old dotbot setup for Windows, kept for reference (Windows now runs on dots)
 dotbot/             dotbot submodule, used only by legacy/windows
 openspec/           Specs and change tracking
 ```
@@ -65,6 +65,10 @@ Submodules live inside their package: `packages/zsh/zsh-conf`, `packages/koala-c
 | `linux-desktop` | Hyprland, Awesome, autolock, ACPI, xdg defaults |
 | `gaming` | Steam stack (tag `gaming`): openbox, gamescope, Proton-GE; in no profile |
 | `optional` | sublime, taskwarrior, firefox from the PPA, vicinae, fusuma; in no profile |
+| `windows-base` | PowerShell and its config, git, toolchains, core CLI (winget, cargo, uv, scripts) |
+| `windows-dev` | KoalaVim and kv, node, TUIs, ez-workspaces, gh and extensions |
+| `windows-agents` | claude, cursor, pi, agents-status, herdr and its plugins |
+| `windows-desktop` | Komorebi, whkd, Yasb, Kanata, Flow Launcher, terminals, fonts |
 
 ### Profiles (`machines/`)
 
@@ -74,6 +78,7 @@ Submodules live inside their package: `packages/zsh/zsh-conf`, `packages/koala-c
 | `linux-desktop` | base dev agents gui-apps fonts linux-desktop | add `dell` or `thinkpad` per laptop, `gaming` is opt-in |
 | `docker` | base dev agents | `sandbox`; `gui = false` |
 | `remote` | base | `remote` |
+| `windows` | windows-base windows-dev windows-agents windows-desktop | |
 
 ## Install
 
@@ -94,7 +99,9 @@ explicit `bundles` list). `make plan` and `make apply` are shortcuts for the las
 - Linux: tags replace the old marker files. `remote` replaces `~/.remote_indicator`, `[facts] sudo = false`
   replaces `~/.no_sudo_indicator`, `sandbox` is a throwaway container with no ssh keys or private repos.
 - Docker: `make docker` runs the `docker` profile in an Ubuntu 24.04 container (needs `~/workspace/personal/dots-manager`).
-- Windows: see [legacy/windows/README.md](legacy/windows/README.md) (dotbot, `./legacy/windows/install-windows`).
+- Windows: the `windows` profile. Run `dots apply` from a normal, not elevated, PowerShell: an elevated session
+  cannot follow the links a normal one creates. The old dotbot setup is in [legacy/windows/](legacy/windows/), and the tag
+  `before-dotrobot` marks the last master before the move to dots.
 
 ## Git Setup
 
@@ -130,5 +137,5 @@ make foreach CMD='<cmd>'    # Run a command in each submodule
 make plan / make apply      # dots plan / dots apply
 ```
 
-Configs are deployed by [dots](https://github.com/ofirgall/dots-manager) (`dots.toml`, `bundles/`, `packages/`);
-only the Windows legacy setup still uses [Dotbot](https://github.com/anishathalye/dotbot).
+Configs are deployed by [dots](https://github.com/ofirgall/dots-manager) (`dots.toml`, `bundles/`, `packages/`) on
+macOS, Linux and Windows. Until the tag `before-dotrobot` they were deployed by [Dotbot](https://github.com/anishathalye/dotbot).
