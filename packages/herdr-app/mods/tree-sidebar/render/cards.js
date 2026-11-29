@@ -255,16 +255,14 @@ function spaceCard(t, cfg, n, ctx, sub) {
   const working = urgent === "working" ? (statusColor(t, cfg.colors, "working") || t.working) : null;
   const radius = sub ? 6 : 7;
   const card = v_flex().id(`cards-space-${n.id}`).relative().overflow_hidden().rounded(radius).border_1().min_w(0)
-    .border_color(n.active ? alpha(accent, 0.45) : blocked ? alpha(blocked, 0.35) : alpha(t.foreground, 0.07))
-    .bg(n.active ? alpha(accent, 0.07) : alpha(t.foreground, 0.025))
+    .border_color(n.active ? accent : blocked ? alpha(blocked, 0.35) : alpha(t.foreground, 0.07))
+    .bg(alpha(t.foreground, 0.025))
     .when(!n.active, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.05)).border_color(alpha(t.foreground, 0.12))))
-    .when(n.active, (el) => el.child(gradient(alpha(accent, 0.18), alpha(accent, 0), 90)))
     .when(Boolean(blocked), (el) => el
       .child(gradient(alpha(blocked, 0.13), alpha(blocked, 0), 180))
       .child(div().absolute().top(0).left(0).size_full().rounded(radius).border_1().border_color(blocked)
         .loop("opacity", { from: 0.1, to: 0.9, period: 1600 })))
     .when(Boolean(working), (el) => el.child(shimmer(working)))
-    .when(n.active, (el) => el.child(div().absolute().left(0).top(6).w(3).h(14).rounded_r(2).bg(accent)))
     .when(h.faded, (el) => el.opacity(0.45))
     .when(Boolean(h.drop), (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))

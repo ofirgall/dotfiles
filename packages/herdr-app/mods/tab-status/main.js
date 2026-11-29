@@ -123,12 +123,13 @@ export default class Tabs extends View {
       const name = label(c, lead);
       const look = tabLook(tabStatus(all, c.id, subs), t, sp, c.active, t.chrome);
       const mark = look && (look.glyph.frames
-        ? div().flex_none().font_family(sp.font).text_color(look.fg).frames(look.glyph.frames, sp.animationMs)
-        : div().flex_none().font_family(sp.font).text_color(look.fg).child(look.glyph.text));
+        ? div().flex_none().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
+        : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
       return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-        .border(1).border_color(look ? look.bg : c.active ? t.border : t.chrome).bg(look ? look.bg : c.active ? t.raised : t.chrome).text_color(look ? look.fg : c.active ? t.foreground : t.muted)
+                // An agent's status colors only the border (and its mark); the tab keeps its own fill.
+        .border(1).border_color(look ? look.bg : c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
@@ -137,6 +138,8 @@ export default class Tabs extends View {
           else run("tab.select", { id: c.id });
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+        // The tab's position in its space, like the TUI's "1|" prefix.
+        .child(div().flex_none().text_color(c.active ? t.accent : t.dim).when(c.active, el => el.font_bold()).child(String(i + 1)))
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
