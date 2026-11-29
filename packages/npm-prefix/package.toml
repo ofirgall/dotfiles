@@ -1,9 +1,13 @@
 schema = 1
 name = "npm-prefix"
-description = "Linux: global npm installs go to ~/.npm-packages (was `npm config set prefix`)"
-when = 'os = "linux"'
+description = "Where the dots `npm` provider puts global installs: ~/.npm-packages on Linux, brew's prefix on macOS, %APPDATA%\\npm on Windows (was `npm config set prefix`)"
+when = 'any(os = "linux", os = "macos", os = "windows")'
 after = ["node"]
 
+# The `npm` provider reads NPM_CONFIG_PREFIX from the environment dots runs in (the `[env]` vars of active
+# packages only reach the shells, via env.sh), and falls back to ~/.npm-packages. Linux: that default.
+# macOS: the globals were always brew's (node comes from brew, and kv's node shadows it on PATH), so the prefix
+# is brew's. Windows: where `npm install -g` already puts them.
 [env]
 vars = { NPM_CONFIG_PREFIX = "~/.npm-packages" }
 path = ["~/.npm-packages/bin"]
@@ -11,3 +15,12 @@ path = ["~/.npm-packages/bin"]
 [[files]]
 mode = "dir"
 dst  = "~/.npm-packages"
+when = 'os = "linux"'
+
+[platform.macos.env]
+vars = { NPM_CONFIG_PREFIX = "/opt/homebrew" }
+path = ["/opt/homebrew/bin"]
+
+[platform.windows.env]
+vars = { NPM_CONFIG_PREFIX = "~/AppData/Roaming/npm" }
+path = ["~/AppData/Roaming/npm"]
