@@ -1,6 +1,6 @@
 schema = 1
 name = "font-fontconfig"
-description = "fc-cache, run once by fonts-cache"
+description = "fc-cache, which the font provider runs once per run after placing fonts"
 when = 'os = "linux"'
 bin = "fc-cache"
 

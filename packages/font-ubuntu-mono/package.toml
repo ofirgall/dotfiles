@@ -1,20 +1,25 @@
 schema = 1
 name = "font-ubuntu-mono"
 description = "UbuntuMono Nerd Font"
+requires = [{ name = "font-fontconfig", when = 'os = "linux"' }]
 
 [providers.brew]
 name = "font-ubuntu-mono-nerd-font"
 cask = true
 
-# Linux: release archive from nerd-fonts into a dots-owned font dir; `fonts-cache` refreshes fc-cache.
-# TODO(dots-migration): replace with the `font` provider (ARCH 5.2.4, task 7.1)
-[providers.script]
-when    = 'os = "linux"'
-check   = '[ "$(cat "$HOME/.local/share/fonts/dots/font-ubuntu-mono/.version" 2>/dev/null)" = "3.4.0" ]'
-version = 'cat "$HOME/.local/share/fonts/dots/font-ubuntu-mono/.version"'
-install = '''
-d="$HOME/.local/share/fonts/dots/font-ubuntu-mono"
-rm -rf "$d"; mkdir -p "$d"
-curl -fsSL "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/UbuntuMono.tar.xz" | tar -xJ -C "$d"
-echo "3.4.0" > "$d/.version"
-'''
+# Linux and Windows: the nerd-fonts release archive, placed by the `font` provider in the per-user font dir
+# (Linux runs `fc-cache -f` once per run). macOS takes the cask above ([priority] prefers brew).
+# `version` is a label (the release tag); bump it together with the url. It is set per OS because a
+# package-level version would rule the cask out on macOS.
+[providers.font]
+url = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/UbuntuMono.tar.xz"
+
+[platform.linux]
+version = "3.4.0"
+
+# The PC's fonts were installed from the 3.3.0 zips (the old fonts-windows script): same files, so dots adopts them.
+[platform.windows]
+version = "3.3.0"
+
+[platform.windows.providers.font]
+url = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.3.0/UbuntuMono.zip"

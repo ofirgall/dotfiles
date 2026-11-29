@@ -1,0 +1,9 @@
+schema = 1
+name = "font-cilantro-code-regular"
+description = "Cilantro Code Mono Regular (a loose .ttf release asset; not on Homebrew)"
+requires = [{ name = "font-fontconfig", when = 'os = "linux"' }]
+
+# The release has no archive, only one .ttf per style, and a font package takes one url: one package per style,
+# gathered by font-cilantro-code.
+[providers.font]
+url = "https://github.com/DraftingDreamer/FontCilantroCode/releases/download/v1.000/CilantroCodeMono-Regular.ttf"

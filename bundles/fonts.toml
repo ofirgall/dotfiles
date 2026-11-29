@@ -5,5 +5,4 @@ packages = [
   "font-caskaydia-cove", "font-ubuntu-mono", "font-jetbrains-mono",
   "font-iosevka-term", "font-commit-mono", "font-0xproto", "font-recursive-mono", "font-maple-mono",
   "font-nordwand-mono", "font-paper-mono", "font-cilantro-code", "font-nerdwand-lyth",
-  "fonts-cache",
 ]
