@@ -416,10 +416,10 @@ prefix         = ""   # text before each subagent description, e.g. "@ "
 # Subagent row status glyphs: a string or a list of frames that animates.
 # Unset states use the agent glyphs ([ui.status_icons]) and `!` for interrupted.
 [ui.sidebar.subagents.status_icons]
-running = ["⠉", "⠘", "⠰", "⢠", "⣀", "⡄", "⠆", "⠃"]   # two-dot snake
+running = ["⠙", "⠸", "⢰", "⣠", "⣄", "⡆", "⠇", "⠋"]   # three-dot snake
 done    = "✓"
 interrupted = "!"
-animation_interval_ms = 100
+animation_interval_ms = 160
 # stagger = false   # per-type override; unset follows [ui.status_icons] stagger
 
 # Background shell rows: `$ ` marker, own spinner; unset states follow the
@@ -428,11 +428,11 @@ animation_interval_ms = 100
 prefix = "$ "
 
 [ui.sidebar.shells.status_icons]
-running = ["\U000F0A9E", "\U000F0A9F", "\U000F0AA0", "\U000F0AA1", "\U000F0AA2", "\U000F0AA3", "\U000F0AA4", "\U000F0AA5", "\U000F0AA4", "\U000F0AA3", "\U000F0AA2", "\U000F0AA1", "\U000F0AA0", "\U000F0A9F"]   # slices fill/empty (nerd font circle_slice_1..8..2)
+running = ["⠂", "⠒", "⠲", "⠶", "⠶", "⠶", "⠴", "⠤", "⠄", "⠀"]   # center fill clockwise hold
 done    = "✓"
 failed  = "✗"
 killed  = "⊘"
-animation_interval_ms = 150
+animation_interval_ms = 120
 stagger = false   # e.g. keep shell spinners in sync while agents and subagents stagger
 
 # Agent status in tab labels: glyph prefix, unfocused tabs tinted and dimmed

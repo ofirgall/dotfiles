@@ -29,6 +29,26 @@ NERD_SLICES = [chr(0xF0A9E + i) for i in range(8)]  # nf-md-circle_slice_1..8
 # Grains falling into a pile, dot by dot, then the same pile draining.
 SAND = list("⠁⠂⠄⡀⡈⡐⡠⣀⣁⣂⣄⣌⣔⣤⣥⣦⣮⣶⣷⣿")
 SAND_DRAIN = list("⣾⣶⣴⣤⣠⣀⢀")  # top row first: dots 1,4,2,5,3,6,7
+# The four center dots of a braille cell: 2 and 3 (left column), 5 and 6
+# (right column).
+def braille(*dots):
+    bits = {1: 0x01, 2: 0x02, 3: 0x04, 4: 0x08, 5: 0x10, 6: 0x20, 7: 0x40, 8: 0x80}
+    return chr(0x2800 + sum(bits[d] for d in dots))
+
+
+def build_up(order):
+    """Frames adding one dot at a time in `order`."""
+    return [braille(*order[: i + 1]) for i in range(len(order))]
+
+
+def drain(order):
+    """Frames removing dots from a full set, in `order`."""
+    return [braille(*order[i + 1:]) for i in range(len(order) - 1)]
+
+
+CENTER_UP = build_up([3, 2, 6, 5])          # left column bottom-up, then right
+CENTER_DOWN = build_up([2, 3, 5, 6])        # left column top-down, then right
+CENTER_CW = build_up([2, 5, 6, 3])          # clockwise from top-left
 CANDIDATES = [
     ("yours", "agent working", list("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"), 80),
     ("yours", "subagent arc", list("◜◠◝◞◡◟"), 120),
@@ -40,6 +60,7 @@ CANDIDATES = [
     ("braille", "orbiting dot", list("⠁⠂⠄⡀⢀⠠⠐⠈"), 100),
     ("braille", "orbit reverse", list("⠁⠈⠐⠠⢀⡀⠄⠂"), 100),
     ("braille", "two-dot snake", list("⠉⠘⠰⢠⣀⡄⠆⠃"), 100),
+    ("braille", "three-dot snake", list("⠙⠸⢰⣠⣄⡆⠇⠋"), 100),
     ("braille", "bounce", list("⠁⠂⠄⠂"), 150),
     ("braille", "fill", list("⣀⣄⣤⣦⣶⣷⣿⣷⣶⣦⣤⣄"), 90),
     ("braille", "column grow", list("⠁⠃⠇⡇⡏⡟⡿⣿⡿⡟⡏⡇⠇⠃"), 80),
@@ -49,6 +70,15 @@ CANDIDATES = [
     ("sand", "sand two-way fast", SAND + SAND[-2:0:-1], 50),
     ("sand", "sand drain top-down", SAND + SAND_DRAIN, 80),
     ("sand", "sand drain hold", SAND + ["⣿"] * 4 + SAND_DRAIN + ["⠀"] * 2, 80),
+    ("center", "center column fill up", CENTER_UP + CENTER_UP[-2:0:-1], 120),
+    ("center", "center column fill up hold", CENTER_UP + [CENTER_UP[-1]] * 2 + CENTER_UP[-2:0:-1] + [CENTER_UP[0]], 120),
+    ("center", "center column fill down", CENTER_DOWN + CENTER_DOWN[-2:0:-1], 120),
+    ("center", "center column fill/drain", CENTER_UP + drain([3, 2, 6, 5]), 120),
+    ("center", "center fill clockwise", CENTER_CW + drain([2, 5, 6, 3]), 120),
+    ("center", "center fill clockwise hold", CENTER_CW + [CENTER_CW[-1]] * 2 + drain([2, 5, 6, 3]) + [braille()] , 120),
+    ("center", "center columns swap", [braille(2, 3), braille(2, 3, 5, 6), braille(5, 6), braille()], 200),
+    ("center", "center dot orbit", [braille(d) for d in (2, 5, 6, 3)], 150),
+    ("center", "center pair orbit", [braille(2, 5), braille(5, 6), braille(6, 3), braille(3, 2)], 150),
     ("circles", "arc", list("◜◠◝◞◡◟"), 120),
     ("circles", "quarters", list("◴◷◶◵"), 150),
     ("circles", "halves", list("◐◓◑◒"), 150),
