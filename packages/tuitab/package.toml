@@ -6,3 +6,4 @@ bins = ["tuitab", "ttab", "ttb"]
 providers_only = true
 
 [providers.cargo]
+locked = false  # its lockfile pins deps that no longer build on current rustc
