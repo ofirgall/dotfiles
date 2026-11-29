@@ -13,6 +13,7 @@ export const MAX_TAB_PREFIX_CHARS = 32;
 export const DEFAULTS = {
   space_rows: [["status", "name"], ["branch", "git_status"]],
   agent_rows: [["status", "tab"]],
+  style: "tree",
   agent_children: "expanded",
   show_space_status: true,
   show_default_branch: false,
@@ -209,6 +210,7 @@ export function resolveProps(raw, theme) {
   const cfg = {
     space_rows: normalizeRows(p.space_rows, D.space_rows, SPACE_TOKENS, "space_rows", warnings),
     agent_rows: normalizeRows(p.agent_rows, D.agent_rows, AGENT_TOKENS, "agent_rows", warnings),
+    style: oneOf(p.style, ["tree", "cards"], D.style, "style", warnings),
     agent_children: oneOf(p.agent_children, ["off", "collapsed", "expanded"], D.agent_children, "agent_children", warnings),
     show_space_status: bool(p.show_space_status, D.show_space_status, "show_space_status", warnings),
     show_default_branch: bool(p.show_default_branch, D.show_default_branch, "show_default_branch", warnings),

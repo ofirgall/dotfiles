@@ -123,7 +123,8 @@
                     "subagent_focused": "#e6db74",
                     "shell": "#398492",
                     "shell_focused": "#58cbe1"
-                  }
+                  },
+                  "style": "cards"
                 }
               }
             },

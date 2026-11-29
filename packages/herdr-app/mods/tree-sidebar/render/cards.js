@@ -1,0 +1,299 @@
+// The "cards" style: one card per space (its worktrees' cards hang below it on drawn elbows), a
+// colored tile, the branch and PR tokens on one header line, agents as one-line rows with live
+// status marks; a blocked agent makes its card glow, a working one shimmers. Numbers are plain;
+// the rest lives in tooltips. gpui-kit only; main.js hands over the tree, state and handlers.
+
+import { div, svg, PathBuilder, Background } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { statusColor } from "../glyphs.js";
+import { alpha, agentText, age, statusSummary } from "../cards-model.js";
+import { prTokens } from "../pr-tokens.js";
+import { foldList, treeShape } from "./activity-rows.js";
+
+const MONO = "Menlo";
+const ICONS = "mods/workspace-chrome";
+const RECT = () => PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+/** A layer filling its (relative) parent with a gradient. */
+const gradient = (from, to, angle = 90) =>
+  window.paint_path(RECT(), Background.linear_gradient(angle, Background.stop(from, 0), Background.stop(to, 100)))
+    .absolute().top(0).left(0).size_full();
+/** A thin bar across the top whose middle glows, for a card with a working agent. */
+const shimmer = (color) =>
+  window.paint_path(RECT(), Background.linear_gradient(90, Background.stop(alpha(color, 0), 0), Background.stop(color, 50), Background.stop(alpha(color, 0), 100)))
+    .absolute().top(0).left(0).w_full().h(2).loop("opacity", { from: 0.15, to: 1, period: 1200 });
+
+const stop = (_e, cx) => cx.stop_propagation();
+const firstLine = (s) => String(s ?? "").split("\n")[0];
+
+/** The status mark of an agent: a spinning ring, a pulsing dot, a check or a quiet ring. */
+function statusMark(t, cfg, status, size = 12) {
+  const color = statusColor(t, cfg.colors, status) || t.dim;
+  const box = () => h_flex().flex_none().size(size).items_center().justify_center();
+  switch (status) {
+    case "working":
+      return box().child(svg(`${ICONS}/spinner.svg`).size(size).text_color(color).spin(900));
+    case "blocked":
+      return box().relative()
+        .child(div().absolute().size(size).rounded(size / 2).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
+        .child(div().size(Math.round(size * 0.55)).rounded(size).bg(color));
+    case "done":
+      return box().child(svg(`${ICONS}/check.svg`).size(size).text_color(color));
+    case "idle":
+      return box().child(div().size(Math.round(size * 0.55)).rounded(size).border_1().border_color(alpha(color, 0.8)));
+    default:
+      return box().child(div().size(4).rounded(2).bg(t.dim));
+  }
+}
+
+/** A soft pill: text on its color at low alpha. */
+function pill(color, text, mono = false) {
+  const el = div().flex_none().h(17).px(6).flex().items_center().rounded(9).bg(alpha(color, 0.16))
+    .text_size(10.5).text_color(color).child(text);
+  return mono ? el.font_family(MONO) : el;
+}
+
+// ---- activity (subagents and background shells)
+
+function activityIcon(t, color, state, failed) {
+  if (failed) return div().flex_none().w(12).text_size(11).text_color(t.blocked).child("✕");
+  if (state === "interrupted") return div().flex_none().w(12).text_size(11).text_color(t.working).child("!");
+  if (state === "running") return h_flex().flex_none().w(12).justify_center().child(svg(`${ICONS}/spinner.svg`).size(10).text_color(color).spin(1100));
+  return h_flex().flex_none().w(12).justify_center().child(svg(`${ICONS}/check.svg`).size(10).text_color(alpha(color, 0.7)));
+}
+
+function activityLine(t, id, { icon, chip, text, mono, timing, color, tooltip, depth, focus, live }) {
+  const row = h_flex().id(id).h(20).gap(6).items_center().min_w(0).pl(depth * 12).rounded(5)
+    .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.05)))
+    .on_click((e, cx) => { cx.stop_propagation(); focus(e, cx); })
+    .child(icon);
+  if (chip) row.child(chip);
+  row.child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(live ? alpha(color, 0.95) : alpha(color, 0.6))
+    .when(Boolean(mono), (el) => el.font_family(MONO).text_size(11)).child(text));
+  if (timing) row.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.dim).child(timing));
+  if (tooltip) row.tooltip(tooltip);
+  return row;
+}
+
+function foldButton(t, id, label, onClick) {
+  return div().id(id).h(20).px(6).flex().items_center().rounded(5).text_size(11).text_color(t.dim)
+    .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.06)).text_color(t.foreground))
+    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); }).child(label);
+}
+
+/**
+ * The agent's subagent and shell block, or null. Returns { block, controls, live }.
+ * snapshot: activity.snapshot(address); view/actions as activityRows takes them.
+ */
+export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
+  if (!snapshot) return null;
+  const { current, history, shells, historyShells } = snapshot;
+  if (!current.length && !history.length && !shells.length && !historyShells.length) return null;
+  const expanded = view.expanded !== false;
+  const inHistory = view.history === true;
+  const subs = inHistory ? history : current;
+  const shellList = inHistory ? historyShells : shells;
+  const running = current.filter((r) => r.state === "running").length + shells.filter((r) => r.state === "running").length;
+  const subColor = (a.focused ? cfg.colors.subagent_focused : cfg.colors.subagent) || t.muted;
+  const shellColor = (a.focused ? cfg.colors.shell_focused : cfg.colors.shell) || subColor;
+  const id = `cards-act-${a.address}`;
+
+  const controls = h_flex().flex_none().gap(2).items_center()
+    .when(running > 0, (el) => el.child(div().id(`${id}-count`).flex_none().on_mouse_down("left", stop).on_mouse_up("left", stop)
+      .on_click((_e, cx) => { cx.stop_propagation(); actions.toggleExpanded(a.address); })
+      .tooltip(expanded ? "Hide subagents and shells" : "Show subagents and shells")
+      .child(div().px(3).text_size(11.5).font_weight(600).text_color(t.working).child(String(running)))))
+    .child(div().id(`${id}-history`).flex_none().size(18).flex().items_center().justify_center().rounded(5)
+      .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
+      .tooltip(inHistory ? "Show current subagents" : "Show subagent history")
+      .on_mouse_down("left", stop).on_mouse_up("left", stop)
+      .on_click((_e, cx) => { cx.stop_propagation(); actions.toggleHistory(a.address); })
+      .child(svg(`${ICONS}/clock.svg`).size(11).text_color(inHistory ? t.accent : t.dim)))
+    .child(div().id(`${id}-chevron`).flex_none().size(18).flex().items_center().justify_center().rounded(5)
+      .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
+      .on_mouse_down("left", stop).on_mouse_up("left", stop)
+      .on_click((_e, cx) => { cx.stop_propagation(); actions.toggleExpanded(a.address); })
+      .child(svg(`${ICONS}/chevron-${expanded ? "down" : "right"}.svg`).size(11).text_color(t.dim)));
+  if (!expanded) return { block: null, controls, live: false };
+
+  const limit = cfg.subagent_fold || 10;
+  const lines = [];
+  let live = false;
+  const sf = foldList(subs, limit, view.showAllSubagents);
+  if (sf.fold) lines.push(foldButton(t, `${id}-fold`, sf.hidden > 0 ? `+${sf.hidden} more` : "show fewer", () => actions.toggleShowAll("subagents", a.address)));
+  treeShape(sf.rows).forEach(({ row: r }, i) => {
+    if (!inHistory) live = true;
+    const text = r.description ? firstLine(r.description) : r.kind;
+    lines.push(activityLine(t, `${id}-sub-${r.id}-${i}`, {
+      icon: activityIcon(t, subColor, r.state, false),
+      chip: r.description ? pill(subColor, r.kind) : null,
+      text, timing: r.timing, color: subColor, depth: r.depth, focus, live: r.state === "running",
+      tooltip: r.description ? `${r.kind}: ${firstLine(r.description)}` : r.kind,
+    }));
+  });
+  const hf = foldList(shellList, limit, view.showAllShells);
+  if (hf.fold) lines.push(foldButton(t, `${id}-shellfold`, hf.hidden > 0 ? `+${hf.hidden} more` : "show fewer", () => actions.toggleShowAll("shells", a.address)));
+  hf.rows.forEach((s, i) => {
+    if (!inHistory) live = true;
+    const failed = s.state === "failed" || s.state === "killed";
+    const state = s.state === "running" ? "running" : s.state === "interrupted" ? "interrupted" : "done";
+    lines.push(activityLine(t, `${id}-shell-${s.id}-${i}`, {
+      icon: activityIcon(t, shellColor, state, failed),
+      chip: div().flex_none().font_family(MONO).text_size(11).font_bold().text_color(shellColor).child(s.kind === "monitor" ? "~" : "$"),
+      text: s.description ? firstLine(s.description) : firstLine(s.command), mono: !s.description,
+      timing: s.timing, color: shellColor, depth: 0, focus, live: s.state === "running",
+      tooltip: `${s.kind === "monitor" ? "monitor" : "shell"}: ${firstLine(s.command)}`,
+    }));
+  });
+  if (!lines.length) return { block: null, controls, live };
+  const block = v_flex().ml(22).pl(8).border_l(1).border_color(alpha(subColor, 0.25)).gap(0).children(lines);
+  return { block, controls, live };
+}
+
+// ---- pieces
+
+/** A number (jump or agent number) in a fixed column at a row's left. */
+const number = (color, text, on) => div().flex_none().w(10).text_size(11).font_family(MONO)
+  .when(Boolean(on), (el) => el.font_weight(700)).text_color(color).child(String(text));
+
+function chevron(t, id, open, onClick) {
+  return div().id(id).flex_none().size(16).flex().items_center().justify_center().rounded(4)
+    .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
+    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
+    .child(svg(`${ICONS}/chevron-${open ? "down" : "right"}.svg`).size(10).text_color(t.dim));
+}
+
+// ---- agents
+
+function agentRow(t, cfg, a, ctx) {
+  const program = ctx.programOf(a.address);
+  const { name, detail, programName } = agentText(a, program);
+  const n = ctx.numbers.get(a.address) ?? null;
+  const color = statusColor(t, cfg.colors, a.status) || t.dim;
+  const focusColor = cfg.colors.tab_focused || t.accent;
+  const since = age(a.since, ctx.now);
+  const act = ctx.activityOf(a);
+  const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`].filter(Boolean).join("\n");
+
+  const head = h_flex().h(22).gap(7).items_center().min_w(0)
+    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", a.focused))
+    .child(statusMark(t, cfg, a.status, 11))
+    .child(div().flex_initial().min_w(0).truncate().text_size(12.5)
+      .text_color(a.focused ? focusColor : alpha(focusColor, 0.85))
+      .when(a.focused, (el) => el.font_bold()).child(name))
+    .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(detail)))
+    .child(div().flex_1())
+    .when(Boolean(act?.controls), (el) => el.child(act.controls));
+
+  const row = v_flex().id(`cards-agent-${a.address}`).relative().px(7).rounded(6).min_w(0).cursor_pointer()
+    .tooltip(tip)
+    .when(a.focused, (el) => el.bg(alpha(focusColor, 0.1)))
+    .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
+    .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
+    .on_click(() => ctx.focusAgent(a.address))
+    .when(a.focused, (el) => el.child(div().absolute().left(0).top(5).h(12).w(2).rounded(1).bg(focusColor)))
+    .child(head);
+  if (act?.block) row.child(act.block);
+  return row;
+}
+
+// ---- spaces
+
+function prBits(t, cfg, pr) {
+  const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, index: cfg.colors.index || t.accent };
+  return prTokens(pr).map((k) => {
+    const el = h_flex().id(`pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(11)
+      .text_color(tone[k.tone] ?? t.muted).tooltip(k.tip)
+      .when(Boolean(k.pulse), (x) => x.loop("opacity", { from: 0.35, to: 1, period: 1200 }))
+      .child(div().font_family(cfg.glyph_font).child(k.text))
+      .when(Boolean(k.count), (x) => x.child(div().font_weight(600).child(String(k.count))));
+    if (!k.url) return el;
+    return el.cursor_pointer().rounded(4).px(3).font_family(MONO).hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
+      .on_mouse_down("left", stop).on_mouse_up("left", stop)
+      .on_click((_e, cx) => { cx.stop_propagation(); cx.open_url(k.url); });
+  });
+}
+
+function summaryDots(t, cfg, agents) {
+  return h_flex().flex_none().gap(5).items_center().children(statusSummary(agents).map(({ status, count }) =>
+    h_flex().gap(2).items_center().child(statusMark(t, cfg, status, 9))
+      .when(count > 1, (el) => el.child(div().text_size(10.5).font_family(MONO).text_color(t.dim).child(String(count))))));
+}
+
+/** One space's card. `sub`: a worktree card under its main space's. */
+function spaceCard(t, cfg, n, ctx, sub) {
+  const accent = cfg.colors.index_focused || t.accent;
+  const jump = ctx.jumps.get(n.id) ?? null;
+  const showAgents = n.expanded && n.agents.length > 0;
+  const h = ctx.handlers(n);
+  const branch = n.git?.branch ?? n.branch ?? null;
+  const showBranch = branch && branch !== n.name && (cfg.show_default_branch || !["main", "master"].includes(branch));
+  const g = n.git;
+  const pr = ctx.prOf(branch);
+
+  const header = h_flex().h(26).gap(6).items_center().min_w(0).px(6)
+    .tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n"))
+    // Each level has its own hue: main spaces white, worktrees blue,
+    // agents purple, branches gray. The app's Geist has no loaded bold face, so color and size
+    // carry the hierarchy.
+    .child(div().flex_none().w(10).text_size(11).font_family(MONO).font_weight(sub ? 400 : 700)
+      .text_color(sub ? (n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim) : alpha(t.foreground, n.active ? 1 : 0.6)).child(String(jump ?? "")))
+    .child(div().when(Boolean(showBranch), (el) => el.flex_none()).when(!showBranch, (el) => el.flex_initial().min_w(0).truncate())
+      .text_size(sub ? 12.5 : 14.5).font_weight(sub ? 400 : 700)
+      .text_color(sub ? alpha(cfg.colors.index_focused || t.accent, n.active ? 1 : 0.85) : t.foreground).child(n.name))
+    .when(Boolean(showBranch), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(10.5).font_family(MONO).text_color(alpha(t.foreground, 0.38)).child(branch)))
+    .when(g?.ahead > 0, (el) => el.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.idle).child(`↑${g.ahead}`)))
+    .when(g?.behind > 0, (el) => el.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.blocked).child(`↓${g.behind}`)))
+    .child(div().flex_1())
+    .when(!showAgents && n.agents.length > 0, (el) => el.child(summaryDots(t, cfg, n.agents)))
+    .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr))))
+    .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
+
+  // The most urgent agent status colors the card: blocked glows, working shimmers.
+  const urgent = statusSummary(n.agents)[0]?.status ?? null;
+  const blocked = urgent === "blocked" ? (statusColor(t, cfg.colors, "blocked") || t.blocked) : null;
+  const working = urgent === "working" ? (statusColor(t, cfg.colors, "working") || t.working) : null;
+  const radius = sub ? 6 : 7;
+  const card = v_flex().id(`cards-space-${n.id}`).relative().overflow_hidden().rounded(radius).border_1().min_w(0)
+    .border_color(n.active ? alpha(accent, 0.45) : blocked ? alpha(blocked, 0.35) : alpha(t.foreground, 0.07))
+    .bg(n.active ? alpha(accent, 0.07) : alpha(t.foreground, 0.025))
+    .when(!n.active, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.05)).border_color(alpha(t.foreground, 0.12))))
+    .when(n.active, (el) => el.child(gradient(alpha(accent, 0.18), alpha(accent, 0), 90)))
+    .when(Boolean(blocked), (el) => el
+      .child(gradient(alpha(blocked, 0.13), alpha(blocked, 0), 180))
+      .child(div().absolute().top(0).left(0).size_full().rounded(radius).border_1().border_color(blocked)
+        .loop("opacity", { from: 0.1, to: 0.9, period: 1600 })))
+    .when(Boolean(working), (el) => el.child(shimmer(working)))
+    .when(n.active, (el) => el.child(div().absolute().left(0).top(6).w(3).h(14).rounded_r(2).bg(accent)))
+    .when(h.faded, (el) => el.opacity(0.45))
+    .when(Boolean(h.drop), (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
+      .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))
+    .on_mouse_down("left", h.down)
+    .on_mouse_up("left", h.up)
+    .on_mouse_move(h.move)
+    .on_mouse_down("right", h.menu)
+    .child(header);
+  if (showAgents) card.child(v_flex().px(3).pb(3).children(n.agents.map((a) => agentRow(t, cfg, a, ctx))));
+  return card;
+}
+
+/**
+ * cardGroup(group, ctx) -> element: a space's card with its worktrees' cards hanging below it
+ * on drawn elbows. ctx: { t, cfg, jumps, numbers, now, programOf(address),
+ * prOf(branch), activityOf(agent), focusAgent(address), handlers(node) }.
+ */
+export function cardGroup({ main, worktrees }, ctx) {
+  const { t, cfg } = ctx;
+  const group = v_flex().gap(2).min_w(0).child(spaceCard(t, cfg, main, ctx, false));
+  worktrees.forEach((w, i) => {
+    const last = i === worktrees.length - 1;
+    const line = alpha(t.foreground, 0.14);
+    group.child(h_flex().items_start().min_w(0)
+      .child(div().relative().flex_none().w(18).self_stretch()
+        .child(div().absolute().left(11).top(-2).w(7).h(15).border_l(1).border_b(1).rounded_bl(6).border_color(line))
+        .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-2).w(1).bg(line))))
+      .child(div().flex_1().min_w(0).child(spaceCard(t, cfg, w, ctx, true))));
+  });
+  return group;
+}

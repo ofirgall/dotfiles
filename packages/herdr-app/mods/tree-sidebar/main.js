@@ -15,8 +15,11 @@ import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks, spaceLinks } from "./links.js";
 import { makeDoc } from "./doc.js";
+import { PR_DOC, prsByBranch } from "./pr-tokens.js";
 import { makeActivity } from "./activity.js";
 import { treeRow, gapRow } from "./render/rows.js";
+import { cardGroup, cardActivity } from "./render/cards.js";
+import { cardGroups } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
@@ -111,6 +114,7 @@ export default class TreeSidebar extends View {
     if (!this.expanded || typeof this.expanded !== "object" || Array.isArray(this.expanded)) this.expanded = {};
     this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
     this.meta = null;
+    this.prs = new Map(); // open pull requests by head branch (doc ofir.pull-requests)
     this.hidden = { subagents: new Set(), history: new Set() }; // per agent address, for the activity rows
     this.doc = makeDoc({ exec });
     this.machines = [];
@@ -126,6 +130,7 @@ export default class TreeSidebar extends View {
     cx.timer.every(250, (cx) => this.checkNew(cx));
     if (!checking()) {
       this.followMeta(cx);
+      this.followPrs(cx);
       this.startCommands(cx);
       // ACTIVITY HOOK: per-agent subagent/shell tracking, kept in step with the terminals' labels.
       if (ACTIVITY_ENABLED) {
@@ -475,6 +480,25 @@ export default class TreeSidebar extends View {
     });
   }
 
+  // The pull-requests mod polls GitHub into a shared doc; the cards style shows its tokens.
+  followPrs(cx) {
+    cx.spawn(async (cx) => {
+      for (;;) {
+        try {
+          const { value } = await this.doc.get(PR_DOC);
+          this.prs = prsByBranch(value);
+          cx.notify();
+        } catch {
+          await this.sleep(30000, cx);
+          continue;
+        }
+        const started = Date.now();
+        await this.doc.follow(PR_DOC);
+        if (Date.now() - started < 2000) await this.sleep(5000, cx);
+      }
+    });
+  }
+
   toggleSkip(id, cx) {
     cx.spawn(async (cx) => {
       try {
@@ -627,6 +651,59 @@ export default class TreeSidebar extends View {
     return out;
   }
 
+  // The cards style: one element per space group (render/cards.js); its key list holds the
+  // space, worktree and agent row keys, so reveal and scrolling find them.
+  drawCards(nodes, { t, cfg, jumps, numbers }) {
+    const programs = new Map(terminals().map((x) => [x.address, x.program ?? null]));
+    const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
+    const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
+    const ctx = {
+      t, cfg, jumps, numbers, now: Date.now(),
+      programOf: (address) => programs.get(address) ?? null,
+      prOf: (branch) => (branch ? this.prs.get(branch) ?? null : null),
+      focusAgent: (address) => run("agent.focus", { terminal: address }),
+      activityOf: (a) => {
+        if (!this.activity) return null;
+        const view = {
+          expanded: !this.hidden.subagents.has(a.address), history: this.hidden.history.has(a.address),
+          showAllSubagents: this.fold.subagents.has(a.address), showAllShells: this.fold.shells.has(a.address),
+        };
+        const r = cardActivity(t, cfg, a, this.activity.snapshot(a.address), view, this.activityActions, () => run("agent.focus", { terminal: a.address }));
+        if (r?.live) this.runningDrawn = true;
+        return r;
+      },
+      handlers: (s) => {
+        const idx = spaceIndex(s.id);
+        const dropping = this.pressed !== null && this.over === s.id && this.pressed !== s.id;
+        return {
+          faded: this.pressed === s.id && this.over !== s.id,
+          drop: dropping ? (fromIndex < idx ? "below" : "above") : null,
+          down: () => { this.pressed = s.id; this.over = s.id; },
+          move: (_e, cx) => {
+            const source = spaces().find((x) => x.id === this.pressed);
+            const over = source && (source.machine ?? null) === (s.machine ?? null) ? s.id : null;
+            if (this.pressed !== null && this.over !== over) { this.over = over; cx.notify(); }
+          },
+          up: (_e, cx) => {
+            const from = this.pressed, over = this.over;
+            this.pressed = null; this.over = null;
+            if (from !== null && over === s.id && from !== s.id) {
+              const index = spaceIndex(s.id);
+              if (index !== -1) run("space.move", { id: from, index: index + 1 });
+            } else if (from === s.id) run("space.select", { id: s.id });
+            cx.notify();
+          },
+          menu: () => this.menu(s),
+          toggle: (_e, cx) => this.toggleExpanded(s, cx),
+        };
+      },
+    };
+    return cardGroups(nodes).map((g) => {
+      const keys = [g.main, ...g.worktrees].flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
+      return [div().pb(4).min_w(0).child(cardGroup(g, ctx)), keys];
+    });
+  }
+
   // The rows, under a header per machine once one isn't this computer. Returns [element, rowKey|null] pairs.
   grouped(t, collapsed, cfg) {
     const rows = this.ordered(cfg.compact_tree);
@@ -637,7 +714,9 @@ export default class TreeSidebar extends View {
     const numbers = agentNumbers(tree);
     const drawNodes = (nodes) => (collapsed
       ? nodes.map((n) => [this.compact(n, jumps, t), `space:${n.id}`])
-      : this.drawNodes(nodes, { t, cfg, jumps, numbers }));
+      : cfg.style === "cards"
+        ? this.drawCards(nodes, { t, cfg, jumps, numbers })
+        : this.drawNodes(nodes, { t, cfg, jumps, numbers }));
     const loading = m => {
       const layout = machines().find(k => k.name === m)?.layout;
       return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
@@ -752,7 +831,7 @@ export default class TreeSidebar extends View {
     if (this.activity && this.runningDrawn && !this.clockWanted) { this.clockWanted = true; this.clockWake?.(); }
     const list = pairs.map((p) => p[0]);
     this.rowIndex = new Map();
-    pairs.forEach(([, key], i) => { if (key) this.rowIndex.set(key, i); });
+    pairs.forEach(([, key], i) => { for (const k of [].concat(key ?? [])) this.rowIndex.set(k, i); });
 
     // The built-in agent.next / agent.select follow the numbers drawn here.
     const order = this.tree.flatMap((s) => (s.expanded ? s.agents.map((a) => a.address) : []));
