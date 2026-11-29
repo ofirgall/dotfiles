@@ -300,6 +300,16 @@
           "content": {
             "mod": "nvim-aware"
           }
+        },
+        {
+          "id": "ez-popup",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "ez-popup"
+          }
         }
       ]
     }

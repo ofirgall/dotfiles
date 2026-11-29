@@ -139,7 +139,11 @@
     "alt-o": "nvim-aware.split_h",
     "alt-w": "nvim-aware.close",
     "alt-q": "nvim-aware.quit",
-    "alt-z": "nvim-aware.zoom"
+    "alt-z": "nvim-aware.zoom",
+    "ctrl-b e": "ez-popup.pick",
+    "ctrl-b shift-e": "ez-popup.pick-repo",
+    "ctrl-b n": "ez-popup.new",
+    "ctrl-b shift-n": "ez-popup.note"
   },
   "terminal": {
     "cmd-f": "terminal.search",
