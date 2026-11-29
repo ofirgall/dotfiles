@@ -416,10 +416,11 @@ prefix         = ""   # text before each subagent description, e.g. "@ "
 # Subagent row status glyphs: a string or a list of frames that animates.
 # Unset states use the agent glyphs ([ui.status_icons]) and `!` for interrupted.
 [ui.sidebar.subagents.status_icons]
-running = ["◜", "◠", "◝", "◞", "◡", "◟"]
+running = ["⠙", "⠸", "⢰", "⣠", "⣄", "⡆", "⠇", "⠋"]   # three-dot snake
 done    = "✓"
 interrupted = "!"
-animation_interval_ms = 120
+animation_interval_ms = 160
+# stagger = false   # per-type override; unset follows [ui.status_icons] stagger
 
 # Background shell rows: `$ ` marker, own spinner; unset states follow the
 # subagent glyphs, failed/killed default to ✗.
@@ -427,11 +428,12 @@ animation_interval_ms = 120
 prefix = "$ "
 
 [ui.sidebar.shells.status_icons]
-running = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"]
+running = ["⠂", "⠒", "⠲", "⠶", "⠶", "⠶", "⠴", "⠤", "⠄", "⠀"]   # center fill clockwise hold
 done    = "✓"
 failed  = "✗"
 killed  = "⊘"
-animation_interval_ms = 100
+animation_interval_ms = 120
+stagger = false   # e.g. keep shell spinners in sync while agents and subagents stagger
 
 # Agent status in tab labels: glyph prefix, unfocused tabs tinted and dimmed
 # Native pull requests section in place of the agents section. herdr polls
@@ -494,8 +496,9 @@ idle    = "#5CB317" # IDLE
 # The working glyph animates: the list cycles every animation_interval_ms.
 [ui.status_icons]
 blocked = ""
-working = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+working = ["⠁", "⠂", "⠄", "⡀", "⡈", "⡐", "⡠", "⣀", "⣁", "⣂", "⣄", "⣌", "⣔", "⣤", "⣥", "⣦", "⣮", "⣶", "⣷", "⣿", "⣿", "⣿", "⣿", "⣿", "⣷", "⣶", "⣮", "⣦", "⣥", "⣤", "⣔", "⣌", "⣄", "⣂", "⣁", "⣀", "⡠", "⡐", "⡈", "⡀", "⠄", "⠂", "⠁", "⠁", "⠁"]   # sand two-way hold
 animation_interval_ms = 80
+stagger = true   # each row at its own step (pane, workspace, tab, subagent or shell id)
 done    = ""
 idle    = ""
 # done    = "󰇮"

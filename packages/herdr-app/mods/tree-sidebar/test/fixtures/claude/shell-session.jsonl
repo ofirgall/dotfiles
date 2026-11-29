@@ -1,0 +1,6 @@
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_s1","name":"Bash","input":{"command":"npm run dev\n--port 1","run_in_background":true}}]}}
+{"type":"user","timestamp":"2026-11-26T12:00:00.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_s1"}]},"toolUseResult":{"backgroundTaskId":"b1"}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_s2","name":"Bash","input":{"command":"ls","description":"list","run_in_background":true}}]}}
+{"type":"user","timestamp":"2026-11-26T12:01:00.000Z","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_s2"}]},"toolUseResult":{"backgroundTaskId":"b2"}}
+{"type":"user","message":"unrelated line"}
+{"type":"queue-operation","operation":"enqueue","timestamp":"2026-11-26T12:02:00.000Z","content":"<task-notification>\n<task-id>b1</task-id>\n<status>failed</status>\n</task-notification>"}

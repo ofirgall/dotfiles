@@ -1,0 +1,70 @@
+#!/bin/sh
+# ofir-link <token> <url>                    label this terminal: ofir.link.<token>=<url>
+# ofir-link --space <space-id> <token> <url> update ofir.space-meta (compare-and-set)
+# An empty url clears the link. Only http/https urls are accepted.
+usage() { echo "usage: ofir-link [--space <space-id>] <token> <url>" >&2; exit 2; }
+HC=${HC:-hc}
+space=""
+if [ "${1:-}" = "--space" ]; then
+  [ $# -eq 4 ] || usage
+  space=$2; shift 2
+fi
+[ $# -eq 2 ] || usage
+token=$1; url=$2
+case "$token" in ""|*[!A-Za-z0-9_-]*) echo "ofir-link: bad token" >&2; exit 2 ;; esac
+case "$url" in ""|http://?*|https://?*) ;; *) echo "ofir-link: url must be http or https" >&2; exit 2 ;; esac
+
+if [ -z "$space" ]; then
+  [ -n "${HC_TERMINAL_ID:-}" ] || { echo "ofir-link: HC_TERMINAL_ID not set" >&2; exit 1; }
+  exec "$HC" label "$HC_TERMINAL_ID" "ofir.link.$token=$url"
+fi
+
+command -v python3 >/dev/null 2>&1 || { echo "ofir-link: python3 required for --space" >&2; exit 1; }
+rpc() { printf '%s\n' "$1" | "$HC" connect; }
+try=0
+while [ $try -lt 3 ]; do
+  try=$((try + 1))
+  got=$(rpc '{"jsonrpc":"2.0","id":1,"method":"doc.get","params":{"name":"ofir.space-meta"}}') || exit 1
+  req=$(printf '%s' "$got" | python3 -I -c '
+import sys, json
+r = json.load(sys.stdin)
+if "error" in r:
+    sys.stderr.write("ofir-link: doc.get: %s\n" % r["error"].get("message")); sys.exit(1)
+res = r["result"]
+v = res["value"]
+if not isinstance(v, dict) or not isinstance(v.get("spaces"), dict):
+    v = {"v": 1, "spaces": {}}
+space, token, url = sys.argv[1:4]
+ent = v["spaces"].get(space)
+if not isinstance(ent, dict):
+    ent = {}
+links = ent.get("links")
+if not isinstance(links, dict):
+    links = {}
+if url:
+    links[token] = url
+else:
+    links.pop(token, None)
+if links:
+    ent["links"] = links
+else:
+    ent.pop("links", None)
+if ent:
+    v["spaces"][space] = ent
+else:
+    v["spaces"].pop(space, None)
+print(json.dumps({"jsonrpc": "2.0", "id": 2, "method": "doc.set",
+                  "params": {"name": "ofir.space-meta", "value": v, "version": res["version"]}}))
+' "$space" "$token" "$url") || exit 1
+  out=$(rpc "$req") || exit 1
+  kind=$(printf '%s' "$out" | python3 -I -c '
+import sys, json
+r = json.load(sys.stdin)
+print("ok" if "result" in r else (r.get("error") or {}).get("kind", "error"))')
+  case "$kind" in
+    ok) exit 0 ;;
+    conflict) continue ;;
+    *) echo "ofir-link: $out" >&2; exit 1 ;;
+  esac
+done
+echo "ofir-link: too many conflicts" >&2; exit 1

@@ -1,0 +1,25 @@
+// Port of the TUI's herdr-nvim-aware plugin: each action hands its key to Neovim
+// when Neovim runs in the focused terminal, otherwise runs the herdr command.
+export const ACTIONS = {
+  left: { key: "ctrl-h", run: ["pane.go", { direction: "left" }] },
+  down: { key: "ctrl-j", run: ["pane.go", { direction: "down" }] },
+  up: { key: "ctrl-k", run: ["pane.go", { direction: "up" }] },
+  right: { key: "ctrl-l", run: ["pane.go", { direction: "right" }] },
+  split_v: { key: "alt-e", run: ["pane.split", { direction: "right" }] },
+  split_h: { key: "alt-o", run: ["pane.split", { direction: "down" }] },
+  close: { key: "alt-w", run: ["pane.close", {}] },
+  quit: { key: "alt-q", run: ["pane.close", {}] },
+  zoom: { key: "alt-z", run: ["pane.zoom", {}] },
+};
+
+const VIM_KEYS = new Set(["nvim", "vim", "neovim"]);
+
+/** What to do for `name`: {send: key} to Neovim, {run: [command, args]}, or null. */
+export function plan(name, focusedInfo, terminalList) {
+  const action = ACTIONS[name];
+  if (!action) return null;
+  const id = focusedInfo?.shown ?? focusedInfo?.terminal;
+  const term = id ? terminalList.find((t) => t.address === id || t.id === id) : null;
+  if (term && VIM_KEYS.has(term.program?.key)) return { send: action.key, terminal: id };
+  return { run: action.run };
+}

@@ -1,0 +1,315 @@
+{
+  "id": "root",
+  "type": "row",
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    16
+  ],
+  "background": "canvas",
+  "terminal_padding": [
+    14,
+    12
+  ],
+  "divider": {
+    "width": 1,
+    "color": "border"
+  },
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "size": {
+        "px": 268
+      },
+      "min": 44,
+      "max": 480,
+      "background": "chrome",
+      "resizable": false,
+      "children": [
+        {
+          "id": "brand",
+          "type": "block",
+          "size": {
+            "px": 46
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "workspace-chrome"
+          }
+        },
+        {
+          "id": "sidebar-lists",
+          "type": "column",
+          "children": [
+            {
+              "id": "tree-sidebar",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "min": 90,
+              "content": {
+                "mod": "tree-sidebar",
+                "props": {
+                  "space_rows": [
+                    [
+                      {
+                        "token": "index",
+                        "format": "{}"
+                      },
+                      "name",
+                      "branch",
+                      "git_status"
+                    ]
+                  ],
+                  "agent_rows": [
+                    [
+                      {
+                        "token": "agent_index",
+                        "fg": "#714fb0",
+                        "focused": {
+                          "fg": "#c6a6ff",
+                          "bold": true
+                        }
+                      },
+                      "status",
+                      {
+                        "token": "tab_stripped",
+                        "prefix": "{}| "
+                      }
+                    ]
+                  ],
+                  "agent_children": "expanded",
+                  "show_space_status": false,
+                  "row_gap": 1,
+                  "subspace_row_gap": 1,
+                  "row_gap_after_agents_only": true,
+                  "compact_tree": true,
+                  "tree_worktrees": {
+                    "last": "╰─"
+                  },
+                  "tree_agents": {
+                    "branch": "├╌",
+                    "last": "╰╌",
+                    "rail": "┆"
+                  },
+                  "status_glyphs": {
+                    "blocked": "",
+                    "working": [
+                      "⠋",
+                      "⠙",
+                      "⠹",
+                      "⠸",
+                      "⠼",
+                      "⠴",
+                      "⠦",
+                      "⠧",
+                      "⠇",
+                      "⠏"
+                    ],
+                    "done": "",
+                    "idle": "",
+                    "unknown": " "
+                  },
+                  "status_animation_ms": 80,
+                  "token_link_underline": false,
+                  "colors": {
+                    "index": "#4f72b0",
+                    "index_focused": "#a6c4ff",
+                    "tab": "#714fb0",
+                    "tab_focused": "#c6a6ff",
+                    "subagent": "#968e4b",
+                    "subagent_focused": "#e6db74",
+                    "shell": "#398492",
+                    "shell_focused": "#58cbe1"
+                  }
+                }
+              }
+            },
+            {
+              "id": "pull-requests",
+              "type": "block",
+              "size": {
+                "weight": 1
+              },
+              "min": 60,
+              "content": {
+                "mod": "pull-requests",
+                "props": {
+                  "poll_seconds": 60,
+                  "merged_hours": 5,
+                  "user": "@me",
+                  "colors": {
+                    "conflict": "#f38ba8",
+                    "approved": "#a6e3a1",
+                    "changes": "#f38ba8",
+                    "review": "#89b4fa",
+                    "human_threads": "#f9e2af",
+                    "bot_threads": "#f9e2af",
+                    "ci_pass": "#a6e3a1",
+                    "ci_fail": "#f38ba8",
+                    "ci_run": "#f8921a",
+                    "queued": "#f8921a",
+                    "merged": "#cba6f7",
+                    "id": "#5c6fae"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "sidebar-footer",
+          "type": "block",
+          "size": {
+            "px": 69
+          },
+          "content": {
+            "mod": "workspace-chrome",
+            "props": {
+              "footer": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "resizable": false,
+      "children": [
+        {
+          "id": "work-body",
+          "type": "row",
+          "padding": 8,
+          "gap": 8,
+          "children": [
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 8,
+                  "radius": 10,
+                  "background": "background",
+                  "lone": true,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "accent"
+                  },
+                  "header": {
+                    "content": {
+                      "mod": "pane"
+                    },
+                    "height": 30,
+                    "position": "top",
+                    "reveal": "always"
+                  }
+                }
+              }
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "hidden": true,
+              "size": {
+                "px": 368
+              },
+              "min": 280,
+              "max": 900,
+              "children": [
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "active": "files",
+                  "children": [
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "files"
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "changes"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "tab-status",
+          "type": "block",
+          "size": {
+            "px": 42
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "tab-status",
+            "props": {
+              "status_glyphs": {
+                "blocked": "",
+                "working": [
+                  "⠋",
+                  "⠙",
+                  "⠹",
+                  "⠸",
+                  "⠼",
+                  "⠴",
+                  "⠦",
+                  "⠧",
+                  "⠇",
+                  "⠏"
+                ],
+                "done": "",
+                "idle": "",
+                "unknown": " "
+              },
+              "status_animation_ms": 80,
+              "status_colors": {
+                "blocked": "#cf1313",
+                "working": "#fa7900",
+                "done": "#1e88ff",
+                "idle": "#5CB317"
+              },
+              "inactive_dim": 42,
+              "fg": "#11111b"
+            }
+          }
+        },
+        {
+          "id": "status",
+          "type": "block",
+          "size": {
+            "px": 28
+          },
+          "content": {
+            "mod": "workspace-status"
+          }
+        },
+        {
+          "id": "nvim-aware",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "nvim-aware"
+          }
+        }
+      ]
+    }
+  ]
+}

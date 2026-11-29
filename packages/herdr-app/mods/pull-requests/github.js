@@ -1,0 +1,375 @@
+// GraphQL documents and response mapping for `gh api graphql`. Pure; ported
+// from the fork's src/app/pull_requests/github.rs. A poll runs in two tiers:
+// one cheap listing of every repo (with a per-PR fingerprint), then a details
+// document only for open PRs whose fingerprint changed (or all on a full
+// refresh). Review threads and check names live in the details.
+
+export const MAX_OPEN = 25;
+export const MAX_MERGED = 10;
+export const MAX_REVIEW_THREADS = 30;
+export const MAX_DETAILS_PER_DOCUMENT = 40;
+export const MAX_ERROR_CHARS = 200;
+
+export function isRateLimit(err) {
+  const text = String(err && err.message !== undefined ? err.message : err).toLowerCase();
+  return text.includes("rate limit") || text.includes("abuse detection");
+}
+
+export function searchQuery(slug, user) {
+  return "repo:" + slug + " is:pr is:open author:" + user + " archived:false";
+}
+
+export function mergedQuery(slug, user, since) {
+  return "repo:" + slug + " is:pr is:merged author:" + user + " merged:>=" + since + " archived:false";
+}
+
+// "YYYY-MM-DDTHH:MM:SSZ" `hours` before `now` (epoch ms), or null when 0.
+export function mergedSince(hours, now) {
+  if (!(hours > 0)) return null;
+  return new Date(now - hours * 3600000).toISOString().slice(0, 19) + "Z";
+}
+
+// Searches for a poll: open ones first, then merged ones (when `since`).
+// Returns [{ slug, kind: "open"|"merged", query, first }].
+export function buildSearches(slugs, user, since) {
+  const out = slugs.map((slug) => ({ slug, kind: "open", query: searchQuery(slug, user), first: MAX_OPEN }));
+  if (since) {
+    for (const slug of slugs) {
+      out.push({ slug, kind: "merged", query: mergedQuery(slug, user, since), first: MAX_MERGED });
+    }
+  }
+  return out;
+}
+
+// A JSON string literal is a valid GraphQL string literal.
+const lit = (s) => JSON.stringify(String(s));
+
+const SUMMARY_FRAGMENT = `fragment Summary on PullRequest {
+  number title url isDraft createdAt updatedAt mergeable headRefName headRefOid reviewDecision
+  author { login }
+  mergeQueueEntry { state }
+  commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 1) {
+    checkRunCountsByState { state count }
+    statusContextCountsByState { state count }
+  } } } } }
+}
+`;
+const MERGED_FRAGMENT =
+  "fragment Merged on PullRequest { number title url merged mergedAt headRefName author { login } }\n";
+
+// The listing document: each search aliased r0, r1, ... with viewer and rate
+// limit. `searches` is [{ query, first, kind }]. Only used fragments are
+// defined (GitHub rejects unused ones).
+export function listDocument(searches) {
+  let doc = "query {\n  viewer { login }\n  rateLimit { cost remaining resetAt }\n";
+  searches.forEach((s, i) => {
+    const fragment = s.kind === "merged" ? "Merged" : "Summary";
+    doc += "  r" + i + ": search(query: " + lit(s.query) + ", type: ISSUE, first: " + s.first +
+      ") { nodes { ..." + fragment + " } }\n";
+  });
+  doc += "}\n";
+  if (searches.some((s) => s.kind !== "merged")) doc += SUMMARY_FRAGMENT;
+  if (searches.some((s) => s.kind === "merged")) doc += MERGED_FRAGMENT;
+  return doc;
+}
+
+// Index of each request's repository alias: requests of one repo share one.
+function detailAliases(requests) {
+  const repos = [];
+  return requests.map((r) => {
+    let i = repos.indexOf(r.slug);
+    if (i < 0) {
+      repos.push(r.slug);
+      i = repos.length - 1;
+    }
+    return i;
+  });
+}
+
+// The details document for requests [{ slug, number }]: repos aliased d0..,
+// each PR p<number>.
+export function detailDocument(requests) {
+  const aliases = detailAliases(requests);
+  let doc = "query {\n  rateLimit { cost remaining resetAt }\n";
+  const count = aliases.length ? Math.max(...aliases) + 1 : 0;
+  for (let alias = 0; alias < count; alias++) {
+    const first = requests[aliases.indexOf(alias)];
+    const [owner, name] = first.slug.split("/");
+    doc += "  d" + alias + ": repository(owner: " + lit(owner) + ", name: " + lit(name) + ") {";
+    requests.forEach((r, i) => {
+      if (aliases[i] === alias) doc += " p" + r.number + ": pullRequest(number: " + r.number + ") { ...Detail }";
+    });
+    doc += " }\n";
+  }
+  doc += "}\n";
+  doc += `fragment Detail on PullRequest {
+  reviewRequests(first: 1) { totalCount }
+  latestOpinionatedReviews(first: 20) { nodes { state } }
+  reviewThreads(first: ${MAX_REVIEW_THREADS}) {
+    nodes { isResolved comments(last: 1) { nodes { author { __typename login } } } }
+  }
+  commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+    __typename
+    ... on CheckRun { name conclusion status detailsUrl }
+    ... on StatusContext { context state targetUrl }
+  } } } } } }
+}
+`;
+  return doc;
+}
+
+// Arguments for exec("gh", ghArgs(document)).
+export function ghArgs(document) {
+  return ["api", "graphql", "-f", "query=" + document];
+}
+
+function cleanError(text) {
+  const line = String(text).split("\n").find((l) => l.trim() !== "") || "";
+  return line.trim().slice(0, MAX_ERROR_CHARS);
+}
+
+function firstError(value) {
+  const e = value && value.errors;
+  if (Array.isArray(e) && e.length && e[0] && typeof e[0].message === "string") return cleanError(e[0].message);
+  return null;
+}
+
+// "pass" | "fail" | "pending" | "none" (cancelled/skipped carry no signal).
+function stateOutcome(state) {
+  switch (state) {
+    case "SKIPPED": case "NEUTRAL": case "CANCELLED": case "STALE":
+      return "none";
+    case "FAILURE": case "TIMED_OUT": case "ACTION_REQUIRED": case "STARTUP_FAILURE": case "ERROR":
+      return "fail";
+    case "IN_PROGRESS": case "QUEUED": case "PENDING": case "WAITING": case "REQUESTED": case "EXPECTED":
+      return "pending";
+    default:
+      return "pass";
+  }
+}
+
+function checkOutcome(ctx) {
+  const running = typeof ctx.status === "string" && ctx.status !== "COMPLETED";
+  const outcome = ctx.conclusion || ctx.state;
+  if (running || !outcome) return "pending";
+  return stateOutcome(outcome);
+}
+
+function countsFrom(connection) {
+  const counts = { pass: 0, fail: 0, pending: 0, skipped: 0 };
+  const lists = ["checkRunCountsByState", "statusContextCountsByState"]
+    .map((k) => connection && connection[k])
+    .filter(Array.isArray);
+  for (const list of lists) {
+    for (const entry of list) {
+      const outcome = stateOutcome(entry.state || "");
+      const n = Number(entry.count) || 0;
+      counts[outcome === "none" ? "skipped" : outcome] += n;
+    }
+  }
+  return counts;
+}
+
+function rollup(counts) {
+  if (counts.fail > 0) return "fail";
+  if (counts.pending > 0) return "pending";
+  if (counts.pass > 0) return "pass";
+  return "none";
+}
+
+function decisionOf(node) {
+  switch (node.reviewDecision) {
+    case "APPROVED": return "approved";
+    case "CHANGES_REQUESTED": return "changes";
+    case "REVIEW_REQUIRED": return "required";
+    default: return null;
+  }
+}
+
+// One listing node -> { pr, fingerprint, sortKey } or null (not a PR).
+function summaryFrom(node) {
+  if (!node || typeof node.number !== "number") return null;
+  const str = (k) => (typeof node[k] === "string" ? node[k] : "");
+  const author = node.author && node.author.login ? node.author.login : null;
+  const base = {
+    number: node.number,
+    title: str("title").trim(),
+    url: str("url"),
+    branch: str("headRefName"),
+    author,
+  };
+  if (node.merged === true) {
+    return {
+      sortKey: str("mergedAt"),
+      fingerprint: "",
+      pr: {
+        ...base,
+        draft: false,
+        review: null,
+        ci: "none",
+        ci_counts: { pass: 0, fail: 0, pending: 0, skipped: 0 },
+        checks: [],
+        threads: { human: 0, bot: 0 },
+        conflict: false,
+        queued: null,
+        merged_at: str("mergedAt") || null,
+      },
+    };
+  }
+  const nodes = node.commits && node.commits.nodes;
+  const rollupNode = nodes && nodes[0] && nodes[0].commit && nodes[0].commit.statusCheckRollup;
+  const counts = countsFrom(rollupNode && rollupNode.contexts);
+  const fingerprint = [
+    str("updatedAt"),
+    str("headRefOid"),
+    (rollupNode && rollupNode.state) || "",
+    str("reviewDecision"),
+    counts.pass + "," + counts.fail + "," + counts.pending + "," + counts.skipped,
+  ].join("|");
+  return {
+    sortKey: str("createdAt"),
+    fingerprint,
+    pr: {
+      ...base,
+      draft: node.isDraft === true,
+      // UNKNOWN is computed lazily by GitHub; only CONFLICTING is news.
+      conflict: node.mergeable === "CONFLICTING",
+      queued: node.mergeQueueEntry ? node.mergeQueueEntry.state || "QUEUED" : null,
+      review: decisionOf(node),
+      ci: rollup(counts),
+      ci_counts: counts,
+      checks: [],
+      threads: { human: 0, bot: 0 },
+      merged_at: null,
+    },
+  };
+}
+
+// Reads the rate-limit window of a response: { remaining, reset_at (epoch ms) } | null.
+export function rateFrom(value) {
+  const rl = value && value.data && value.data.rateLimit;
+  if (!rl || typeof rl.remaining !== "number" || typeof rl.resetAt !== "string") return null;
+  const reset = Date.parse(rl.resetAt);
+  return Number.isFinite(reset) ? { remaining: rl.remaining, reset_at: reset } : null;
+}
+
+// The GraphQL window of a REST `gh api rate_limit` answer (costs no points).
+export function rateFromRest(value) {
+  const g = value && value.resources && value.resources.graphql;
+  if (!g || typeof g.remaining !== "number" || typeof g.reset !== "number") return null;
+  return { remaining: g.remaining, reset_at: g.reset * 1000 };
+}
+
+// Parses a listing response for `searches` (as given to listDocument, with
+// slug and kind). Returns
+//   { repos: { slug: { open, merged, error } }, rate, viewer, fingerprints }
+// Open PRs are sorted oldest first, merged by merge time. `fingerprints` maps
+// "slug#number" to the fingerprint used to decide which details to refetch.
+// A repo with a failed search gets `error` and empty lists.
+export function parse(value, searches) {
+  const fallback = firstError(value) || "no search result";
+  const repos = {};
+  const fingerprints = {};
+  searches.forEach((s, i) => {
+    const entry = repos[s.slug] || (repos[s.slug] = { open: [], merged: [], error: null });
+    const nodes = value && value.data && value.data["r" + i] && value.data["r" + i].nodes;
+    if (!Array.isArray(nodes)) {
+      entry.error = entry.error || fallback;
+      return;
+    }
+    const sums = nodes.map(summaryFrom).filter(Boolean);
+    sums.sort((a, b) => (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0));
+    for (const sum of sums) {
+      const pr = sum.pr;
+      if (s.kind === "merged") entry.merged.push(pr);
+      else {
+        entry.open.push(pr);
+        fingerprints[s.slug + "#" + pr.number] = sum.fingerprint;
+      }
+    }
+  });
+  for (const slug of Object.keys(repos)) {
+    if (repos[slug].error) {
+      repos[slug].open = [];
+      repos[slug].merged = [];
+    }
+  }
+  const viewer = (value && value.data && value.data.viewer && value.data.viewer.login) || "";
+  return { repos, rate: rateFrom(value), viewer, fingerprints };
+}
+
+// Open PRs whose details must be fetched: [{ slug, number, fingerprint }].
+// `cached` maps "slug#number" to a detail with a `fingerprint`.
+export function detailRequests(repos, fingerprints, cached, full) {
+  const out = [];
+  for (const slug of Object.keys(repos)) {
+    for (const pr of repos[slug].open) {
+      const key = slug + "#" + pr.number;
+      const fingerprint = fingerprints[key] || "";
+      const have = cached && cached[key];
+      if (full || !have || have.fingerprint !== fingerprint) out.push({ slug, number: pr.number, fingerprint });
+    }
+  }
+  return out;
+}
+
+function derivedReview(node) {
+  const states = ((node.latestOpinionatedReviews && node.latestOpinionatedReviews.nodes) || []).map((r) => r.state);
+  if (states.includes("CHANGES_REQUESTED")) return "changes";
+  if (states.includes("APPROVED")) return "approved";
+  if (node.reviewRequests && node.reviewRequests.totalCount > 0) return "required";
+  return null;
+}
+
+function checksOf(contexts) {
+  const rank = { fail: 0, pending: 1 };
+  const runs = [];
+  for (const ctx of contexts) {
+    const state = checkOutcome(ctx);
+    if (state !== "fail" && state !== "pending") continue;
+    const name = ctx.name || ctx.context;
+    if (!name) continue;
+    runs.push({ name, state, url: ctx.detailsUrl || ctx.targetUrl || null });
+  }
+  runs.sort((a, b) => rank[a.state] - rank[b.state] || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return runs;
+}
+
+function detailFrom(node, viewer, fingerprint) {
+  let human = 0;
+  let bot = 0;
+  const threads = (node.reviewThreads && node.reviewThreads.nodes) || [];
+  for (const t of threads) {
+    if (t.isResolved !== false) continue;
+    const c = t.comments && t.comments.nodes && t.comments.nodes[0];
+    const author = c && c.author;
+    if (viewer && author && author.login === viewer) continue;
+    if (author && author.__typename === "Bot") bot++;
+    else human++;
+  }
+  const commits = node.commits && node.commits.nodes;
+  const roll = commits && commits[0] && commits[0].commit && commits[0].commit.statusCheckRollup;
+  const contexts = (roll && roll.contexts && roll.contexts.nodes) || [];
+  return { fingerprint, review: derivedReview(node), threads: { human, bot }, checks: checksOf(contexts) };
+}
+
+// Details of each request, in order: { detail } or { error }.
+export function parseDetails(value, requests, viewer) {
+  const fallback = firstError(value) || "no pull request result";
+  const aliases = detailAliases(requests);
+  return requests.map((r, i) => {
+    const node = value && value.data && value.data["d" + aliases[i]] && value.data["d" + aliases[i]]["p" + r.number];
+    if (!node || typeof node !== "object") return { error: fallback };
+    return { detail: detailFrom(node, viewer, r.fingerprint) };
+  });
+}
+
+// Joins a detail into an open PR (in place). GitHub's reviewDecision wins
+// over the review derived from the details.
+export function applyDetail(pr, detail) {
+  if (!detail) return pr;
+  pr.threads = { human: detail.threads.human, bot: detail.threads.bot };
+  pr.checks = detail.checks.map((c) => ({ ...c }));
+  if (pr.review === null) pr.review = detail.review;
+  return pr;
+}

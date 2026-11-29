@@ -1,0 +1,37 @@
+#!/bin/sh
+# Publishes the Claude transcript path (and session start time) as hc labels so
+# the herdr-app mods can find it. Never fails Claude.
+[ -n "${HC_TERMINAL_ID:-}" ] || exit 0
+exec 2>/dev/null
+input=$(cat) || exit 0
+# Terminals don't always have hc on PATH (dev cores, Finder-started apps). HC_SESSION
+# and HC_TERMINAL_SOCKET in the env route any build to the right core.
+hc=$(command -v hc 2>/dev/null)
+for c in "${HC_BIN:-}" "$HOME/.local/bin/hc" "$HOME/workspace/personal/herdr-core/.local/dev-bin/hc"; do
+  [ -n "$hc" ] && break
+  [ -n "$c" ] && [ -x "$c" ] && hc=$c
+done
+[ -n "$hc" ] || exit 0
+
+path=""; source=""
+if command -v jq >/dev/null 2>&1; then
+  path=$(printf '%s' "$input" | jq -r '.transcript_path // empty')
+  source=$(printf '%s' "$input" | jq -r '.source // empty')
+elif command -v python3 >/dev/null 2>&1; then
+  path=$(printf '%s' "$input" | python3 -I -c 'import sys,json;print(json.load(sys.stdin).get("transcript_path") or "")')
+  source=$(printf '%s' "$input" | python3 -I -c 'import sys,json;print(json.load(sys.stdin).get("source") or "")')
+else
+  path=$(printf '%s' "$input" | sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+  source=$(printf '%s' "$input" | sed -n 's/.*"source"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+fi
+[ -n "$path" ] || exit 0
+
+run() {
+  if command -v timeout >/dev/null 2>&1; then timeout 5 "$@"; else "$@"; fi
+}
+
+case "$source" in
+  startup|resume|clear) run "$hc" label "$HC_TERMINAL_ID" "claude.transcript=$path" "claude.started=$(date +%s)000" >/dev/null ;;
+  *) run "$hc" label "$HC_TERMINAL_ID" "claude.transcript=$path" >/dev/null ;;
+esac
+exit 0

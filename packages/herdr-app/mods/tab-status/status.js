@@ -1,0 +1,81 @@
+// Per-tab agent status for the tab bar. Pure: no imports outside this mod folder.
+import { animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "./glyphs.js";
+
+/** The most urgent status (blocked > working > done > idle) among the agents in `tabId`, or null.
+ *  `skip` (optional Set of addresses) drops agents such as kept sub-agents. Not tab.status, whose
+ *  order is blocked > done > working > idle. */
+export function tabStatus(agents, tabId, skip) {
+  if (!Array.isArray(agents)) return null;
+  const found = [];
+  for (const a of agents) {
+    if (!a || a.tab !== tabId) continue;
+    if (skip && skip.has(a.address)) continue;
+    found.push(a.status);
+  }
+  return mostUrgent(found);
+}
+
+export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null };
+
+/** raw: the mod's layout props. Invalid values fall back to the defaults. */
+export function resolveProps(raw) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  const dim = typeof p.inactive_dim === "number" && Number.isFinite(p.inactive_dim) ? p.inactive_dim : DEFAULT_PROPS.inactive_dim;
+  const colors = p.status_colors && typeof p.status_colors === "object" && !Array.isArray(p.status_colors) ? p.status_colors : {};
+  return {
+    glyphs: normalizeGlyphMap(p.status_glyphs),
+    animationMs: animationMs(p.status_animation_ms),
+    font: typeof p.glyph_font === "string" && p.glyph_font.trim() ? p.glyph_font.trim() : DEFAULT_PROPS.glyph_font,
+    position: p.glyph_position === "after" ? "after" : "before",
+    colors,
+    dim: Math.min(100, Math.max(0, Math.round(dim))),
+    fg: parseHex(p.fg) ? p.fg.trim() : null,
+  };
+}
+
+function parseHex(c) {
+  const m = typeof c === "string" ? /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(c.trim()) : null;
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+const hex = (rgb) => "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
+
+/** `color` faded toward `base` by `pct` percent (fork blend_color). Unparseable input returns `color`. */
+export function blendHex(color, base, pct) {
+  const a = parseHex(color), b = parseHex(base);
+  if (!a || !b) return color;
+  const t = Math.min(100, Math.max(0, pct)) / 100;
+  return hex(a.map((v, i) => v * (1 - t) + b[i] * t));
+}
+
+function luminance(rgb) {
+  const f = (v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+}
+
+function contrast(a, b) {
+  const [hi, lo] = luminance(a) >= luminance(b) ? [a, b] : [b, a];
+  return (luminance(hi) + 0.05) / (luminance(lo) + 0.05);
+}
+
+/** Whichever of `a` / `b` reads better on `bg`; `a` when a color cannot be parsed. */
+export function readableFg(bg, a, b) {
+  const c = parseHex(bg), x = parseHex(a), y = parseHex(b);
+  if (!c || !x || !y) return a;
+  return contrast(c, x) >= contrast(c, y) ? a : b;
+}
+
+/** The look of a tab with agent status `status`: `{bg, fg, glyph:{text,frames}}`, or null for a tab
+ *  without one. The background is the status color, faded toward `base` (the plain tab color)
+ *  by `dim` percent when the tab is not active. */
+export function tabLook(status, theme, props, active, base) {
+  if (!status) return null;
+  const color = statusColor(theme, props.colors, status);
+  if (!color) return null;
+  const bg = active || props.dim === 0 ? color : blendHex(color, base, props.dim);
+  // Fixed `fg` prop, else whichever of the theme's light and dark reads better.
+  const fg = props.fg ?? readableFg(bg, theme.foreground, theme.background);
+  return { bg, fg, glyph: glyphFor(props.glyphs, status) };
+}
