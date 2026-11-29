@@ -132,13 +132,13 @@
                                 "type": "basic",
                                 "from": { "key_code": "c", "modifiers": { "mandatory": ["left_control", "shift"] } },
                                 "to": [{ "key_code": "c", "modifiers": ["left_command"] }],
-                                "conditions": [{ "type": "frontmost_application_if", "bundle_identifiers": ["^com\\.mitchellh\\.ghostty$", "^com\\.apple\\.Terminal$", "^com\\.googlecode\\.iterm2$"] }]
+                                "conditions": [{ "type": "frontmost_application_if", "bundle_identifiers": ["^com\\.mitchellh\\.ghostty$", "^com\\.apple\\.Terminal$", "^com\\.googlecode\\.iterm2$", "^dev\\.herdr\\.app$"], "file_paths": ["/herdr-app$"] }]
                             },
                             {
                                 "type": "basic",
                                 "from": { "key_code": "v", "modifiers": { "mandatory": ["left_control", "shift"] } },
                                 "to": [{ "key_code": "v", "modifiers": ["left_command"] }],
-                                "conditions": [{ "type": "frontmost_application_if", "bundle_identifiers": ["^com\\.mitchellh\\.ghostty$", "^com\\.apple\\.Terminal$", "^com\\.googlecode\\.iterm2$"] }]
+                                "conditions": [{ "type": "frontmost_application_if", "bundle_identifiers": ["^com\\.mitchellh\\.ghostty$", "^com\\.apple\\.Terminal$", "^com\\.googlecode\\.iterm2$", "^dev\\.herdr\\.app$"], "file_paths": ["/herdr-app$"] }]
                             }
                         ]
                     },
