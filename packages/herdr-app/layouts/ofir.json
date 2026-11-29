@@ -124,7 +124,8 @@
                     "shell": "#398492",
                     "shell_focused": "#58cbe1"
                   },
-                  "style": "cards"
+                  "style": "cards",
+                  "glyph_font": "Nerdwand Mono"
                 }
               }
             },
@@ -154,7 +155,8 @@
                     "queued": "#f8921a",
                     "merged": "#cba6f7",
                     "id": "#5c6fae"
-                  }
+                  },
+                  "glyph_font": "Nerdwand Mono"
                 }
               }
             }
@@ -286,7 +288,8 @@
                 "idle": "#5CB317"
               },
               "inactive_dim": 42,
-              "fg": "#11111b"
+              "fg": "#11111b",
+              "glyph_font": "Nerdwand Mono"
             }
           }
         },

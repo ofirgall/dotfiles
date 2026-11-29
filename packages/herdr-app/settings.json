@@ -12,5 +12,6 @@
   "font": "Nerdwand Mono",
   "font_size": 15,
   "pane_scrollbars": false,
-  "option_as_alt": "on"
+  "option_as_alt": "on",
+  "ui_font": "Nerdwand Mono"
 }

@@ -10,7 +10,7 @@ import { alpha, agentText, age, statusSummary } from "../cards-model.js";
 import { prTokens } from "../pr-tokens.js";
 import { foldList, treeShape } from "./activity-rows.js";
 
-const MONO = "Menlo";
+const MONO = "Nerdwand Mono";
 const ICONS = "mods/workspace-chrome";
 const RECT = () => PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
 /** A layer filling its (relative) parent with a gradient. */
@@ -234,11 +234,10 @@ function spaceCard(t, cfg, n, ctx, sub) {
 
   const header = h_flex().h(26).gap(6).items_center().min_w(0).px(6)
     .tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n"))
-    // Each level has its own hue: main spaces white, worktrees blue,
-    // agents purple, branches gray. The app's Geist has no loaded bold face, so color and size
-    // carry the hierarchy.
+    // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
+    // are blue, agent numbers purple; size and color carry the hierarchy.
     .child(div().flex_none().w(10).text_size(11).font_family(MONO).font_weight(sub ? 400 : 700)
-      .text_color(sub ? (n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim) : alpha(t.foreground, n.active ? 1 : 0.6)).child(String(jump ?? "")))
+      .text_color(n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim).child(String(jump ?? "")))
     .child(div().when(Boolean(showBranch), (el) => el.flex_none()).when(!showBranch, (el) => el.flex_initial().min_w(0).truncate())
       .text_size(sub ? 12.5 : 14.5).font_weight(sub ? 400 : 700)
       .text_color(sub ? alpha(cfg.colors.index_focused || t.accent, n.active ? 1 : 0.85) : t.foreground).child(n.name))
