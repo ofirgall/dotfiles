@@ -7,7 +7,7 @@ migrated from dotbot and what is still open.
 ## Repo Layout
 
 ```
-dots.toml              Manifest: provider priority, tags, interim custom providers (npm-g, gh-ext, herdr-plugin, code-ext)
+dots.toml              Manifest: provider priority, tags, the bundled providers in use (gh-ext, herdr-plugin, pi-package, hyprpm, psmodule)
 machines/              Profiles: mac, linux-desktop, docker, remote, windows
 bundles/               Package sets (base, dev, agents, gui-apps, fonts, mac-desktop, mac-extra, work, linux-desktop, gaming, optional; windows-base/-dev/-agents/-desktop)
 packages/<name>/       One package: package.toml + its config files + manual/*.md

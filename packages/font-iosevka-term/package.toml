@@ -4,6 +4,7 @@ description = "IosevkaTerm Nerd Font"
 requires = [{ name = "font-fontconfig", when = 'os = "linux"' }]
 
 [providers.brew]
+when = 'os = "macos"'
 name = "font-iosevka-term-nerd-font"
 cask = true
 
@@ -12,6 +13,7 @@ cask = true
 # `version` is a label (the release tag); bump it together with the url. It is set per OS because a
 # package-level version would rule the cask out on macOS.
 [providers.font]
+when = 'not(os = "macos")'
 url = "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.4.0/IosevkaTerm.tar.xz"
 
 [platform.linux]
