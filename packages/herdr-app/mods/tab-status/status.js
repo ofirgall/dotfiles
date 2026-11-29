@@ -79,3 +79,17 @@ export function tabLook(status, theme, props, active, base) {
   const fg = props.fg ?? readableFg(bg, theme.foreground, theme.background);
   return { bg, fg, glyph: glyphFor(props.glyphs, status) };
 }
+
+// The notify mod's watch mark (tree-sidebar's notify-mark.js has the same).
+export const NOTIFY_KEY = "notify.watched";
+export const NOTIFY_GLYPH = "\u{EB7C}";
+export const NOTIFY_COLOR = "#f8921a";
+
+/** Ids of the tabs with a watched terminal. watched: shared("notify.watched"). */
+export function watchedTabs(watched, paneList) {
+  const set = new Set(Array.isArray(watched) ? watched : []);
+  const out = new Set();
+  if (!set.size) return out;
+  for (const p of paneList) if (p.terminal && set.has(p.terminal)) out.add(p.tab);
+  return out;
+}

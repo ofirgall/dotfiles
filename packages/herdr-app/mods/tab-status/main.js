@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, agents, terminals, props } from "herdr";
-import { tabStatus, resolveProps, tabLook } from "./status.js";
+import { tabStatus, resolveProps, tabLook, watchedTabs, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR } from "./status.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -115,6 +115,7 @@ export default class Tabs extends View {
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
     const subs = new Set(terminals().filter(x => x.parent).map(x => x.address));
     const all = agents();
+    const watched = watchedTabs(shared(NOTIFY_KEY), panes());
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, i) => {
@@ -144,6 +145,8 @@ export default class Tabs extends View {
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(mark && sp.position === "after", el => el.child(mark))
+        .when(watched.has(c.id), el => el.child(div().id(`notify-${c.id}`).flex_none().font_family(sp.font).font_weight(700).text_color(NOTIFY_COLOR)
+          .tooltip("Watching a command: you'll be notified when it finishes").child(NOTIFY_GLYPH)))
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
