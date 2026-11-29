@@ -47,8 +47,28 @@ src = "mods/sidebar-footer"
 dst = "~/.config/herdr-app/mods/sidebar-footer"
 
 [[files]]
-src = "mods/ez-popup"
-dst = "~/.config/herdr-app/mods/ez-popup"
+src = "mods/popup"
+dst = "~/.config/herdr-app/mods/popup"
+
+[[files]]
+src = "mods/history"
+dst = "~/.config/herdr-app/mods/history"
+
+[[files]]
+src = "mods/extrakto"
+dst = "~/.config/herdr-app/mods/extrakto"
+
+[[files]]
+src = "mods/navigator"
+dst = "~/.config/herdr-app/mods/navigator"
+
+[[files]]
+src = "mods/auto-rename"
+dst = "~/.config/herdr-app/mods/auto-rename"
+
+[[files]]
+src = "mods/notify"
+dst = "~/.config/herdr-app/mods/notify"
 
 # `ofir-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links).
 [[files]]

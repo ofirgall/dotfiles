@@ -8,6 +8,7 @@ import { h_flex, v_flex } from "gpui-base";
 import { statusColor } from "../glyphs.js";
 import { alpha, agentText, age, statusSummary } from "../cards-model.js";
 import { prTokens } from "../pr-tokens.js";
+import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 
 const MONO = "Nerdwand Mono";
@@ -244,6 +245,9 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(Boolean(showBranch), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(10.5).font_family(MONO).text_color(alpha(t.foreground, 0.38)).child(branch)))
     .when(g?.ahead > 0, (el) => el.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.idle).child(`↑${g.ahead}`)))
     .when(g?.behind > 0, (el) => el.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.blocked).child(`↓${g.behind}`)))
+    // The notify mod watches one of its terminals (ctrl-b m): the TUI's orange $notify bell.
+    .when(Boolean(ctx.watched?.(n.id)), (el) => el.child(div().id(`cards-notify-${n.id}`).flex_none().text_size(11.5).font_family(MONO).font_weight(700)
+      .text_color(NOTIFY_COLOR).tooltip("Watching a command: you'll be notified when it finishes").child(NOTIFY_GLYPH)))
     .child(div().flex_1())
     .when(!showAgents && n.agents.length > 0, (el) => el.child(summaryDots(t, cfg, n.agents)))
     .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr))))
@@ -278,7 +282,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
 /**
  * cardGroup(group, ctx) -> element: a space's card with its worktrees' cards hanging below it
  * on drawn elbows. ctx: { t, cfg, jumps, numbers, now, programOf(address),
- * prOf(branch), activityOf(agent), focusAgent(address), handlers(node) }.
+ * prOf(branch), watched(spaceId), activityOf(agent), focusAgent(address), handlers(node) }.
  */
 export function cardGroup({ main, worktrees }, ctx) {
   const { t, cfg } = ctx;

@@ -1,21 +1,32 @@
-// ctrl-b e/E/n/N (keys.json): ez in a floating terminal that closes when ez exits.
+// ctrl-b e/E/n/N, c, ctrl-e, ctrl-shift-e (keys.json): a command in a floating terminal that
+// closes when it exits, as the TUI's popup keys.
 import { View, div } from "gpui-kit";
-import { focused, home, appHome, hc, openOverlay, nextCommand, notify } from "herdr";
-import { COMMANDS, runArgs } from "./commands.js";
+import { focused, home, appHome, hc, exec, openOverlay, nextCommand, notify } from "herdr";
+import { COMMANDS, BACKGROUND, runArgs } from "./commands.js";
+
+// The app reloads saved settings, keys, layouts and mods itself; this regenerates them.
+async function background(name) {
+  const b = BACKGROUND[name];
+  const r = await exec("zsh", ["-lc", b.cmd], { timeout: 120000 });
+  const tail = (r.code === 0 ? r.stdout : r.stderr || r.stdout).trim().split("\n").slice(-3).join("\n");
+  notify({ title: b.title, body: tail || (r.code === 0 ? "done" : `exit ${r.code}`), level: r.code === 0 ? "success" : "error" });
+}
 
 async function open(name) {
-  const args = runArgs(name, { cwd: focused()?.cwd ?? home(), appHome: appHome() });
-  if (!args) return console.warn(`ez-popup: unknown command "${name}"`);
+  if (BACKGROUND[name]) return background(name);
+  const f = focused();
+  const args = runArgs(name, { cwd: f?.cwd ?? home(), appHome: appHome(), terminal: f?.shown ?? f?.terminal });
+  if (!args) return console.warn(`popup: nothing to run for "${name}"`);
   const r = await hc(args);
   const address = r.code === 0 ? JSON.parse(r.stdout)?.address : null;
-  if (!address) return notify({ title: "ez", body: (r.stderr || r.stdout).trim() || "could not start ez", level: "error" });
-  const size = COMMANDS[name].size;
-  // A layout overlay closes itself when its terminal ends; modal, so a stray click can't strand ez.
-  openOverlay({ kind: "dialog", modal: true, width: size, height: size, layout: { type: "block", content: { terminal: address } } });
+  if (!address) return notify({ title: "popup", body: (r.stderr || r.stdout).trim() || `could not start ${name}`, level: "error" });
+  const c = COMMANDS[name];
+  // A layout overlay closes itself when its terminal ends; modal, so a stray click can't strand it.
+  openOverlay({ kind: "dialog", modal: true, width: c.size, height: c.height ?? c.size, layout: { type: "block", content: { terminal: address } } });
 }
 
 // No UI: a zero-size block in the layout keeps one copy shown so it gets key commands.
-export default class EzPopup extends View {
+export default class Popup extends View {
   init(_props, cx) {
     cx.spawn(async () => {
       for (;;) {
@@ -23,7 +34,7 @@ export default class EzPopup extends View {
         try {
           await open(name);
         } catch (e) {
-          console.warn(`ez-popup ${name}: ${e?.message ?? e}`);
+          console.warn(`popup ${name}: ${e?.message ?? e}`);
         }
       }
     });

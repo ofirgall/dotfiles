@@ -19,8 +19,9 @@ if [[ -n "${HERDR_PANE_ID:-}" ]]; then
 	fi
 fi
 
-# herdr-notify: command-finished notifications (hook symlinked by the plugin)
-if [[ -n "${HERDR_PANE_ID:-}" ]]; then
+# herdr-notify: command-finished notifications (hook symlinked by the plugin),
+# in herdr TUI panes and herdr-app terminals
+if [[ -n "${HERDR_PANE_ID:-}${HC_TERMINAL_ID:-}" ]]; then
 	local _notify_hook="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-notify/hook.zsh"
 	[[ -f "$_notify_hook" ]] && source "$_notify_hook"
 fi

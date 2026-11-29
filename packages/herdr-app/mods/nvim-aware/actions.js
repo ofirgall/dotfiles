@@ -10,6 +10,8 @@ export const ACTIONS = {
   close: { key: "alt-w", run: ["pane.close", {}] },
   quit: { key: "alt-q", run: ["pane.close", {}] },
   zoom: { key: "alt-z", run: ["pane.zoom", {}] },
+  // Outside Neovim: the extrakto mod's picker (a mod command, through run()).
+  extrakto: { key: "ctrl-space", run: ["extrakto.open", {}] },
 };
 
 const VIM_KEYS = new Set(["nvim", "vim", "neovim"]);

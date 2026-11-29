@@ -21,3 +21,8 @@ test("a shown terminal wins over the pane's own", () => {
 test("unknown commands plan nothing", () => {
   expect(plan("sideways", { terminal: "t1" }, [nvim])).toBeNull();
 });
+
+test("extrakto: ctrl-space to neovim, else the extrakto mod", () => {
+  expect(plan("extrakto", { terminal: "t1" }, [nvim, zsh])).toEqual({ send: "ctrl-space", terminal: "t1" });
+  expect(plan("extrakto", { terminal: "t2" }, [nvim, zsh])).toEqual({ run: ["extrakto.open", {}] });
+});

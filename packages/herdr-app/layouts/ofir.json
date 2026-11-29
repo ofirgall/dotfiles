@@ -61,7 +61,12 @@
                       },
                       "name",
                       "branch",
-                      "git_status"
+                      "git_status",
+                      {
+                        "token": "$notify",
+                        "fg": "#f8921a",
+                        "bold": true
+                      }
                     ]
                   ],
                   "agent_rows": [
@@ -302,13 +307,63 @@
           }
         },
         {
-          "id": "ez-popup",
+          "id": "popup",
           "type": "block",
           "size": {
             "px": 0
           },
           "content": {
-            "mod": "ez-popup"
+            "mod": "popup"
+          }
+        },
+        {
+          "id": "history",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "history"
+          }
+        },
+        {
+          "id": "extrakto",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "extrakto"
+          }
+        },
+        {
+          "id": "navigator",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "navigator"
+          }
+        },
+        {
+          "id": "auto-rename",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "auto-rename"
+          }
+        },
+        {
+          "id": "notify",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "notify"
           }
         }
       ]

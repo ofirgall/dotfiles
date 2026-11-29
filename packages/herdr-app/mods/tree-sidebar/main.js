@@ -16,6 +16,7 @@ import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks, spaceLinks } from "./links.js";
 import { makeDoc } from "./doc.js";
 import { PR_DOC, prsByBranch } from "./pr-tokens.js";
+import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity } from "./render/cards.js";
@@ -583,6 +584,7 @@ export default class TreeSidebar extends View {
     const out = [];
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
     const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
+    const watched = watchedSpaces(shared(NOTIFY_KEY), panes(), spaces());
     for (const row of flattenRows(nodes, cfg)) {
       if (row.kind === "gap") { out.push([gapRow(row), row.key]); continue; }
       if (row.kind === "space") {
@@ -591,7 +593,7 @@ export default class TreeSidebar extends View {
         let lines = this.lines(cfg.space_rows, {
           kind: "space", name: s.name, jump: jumps.get(s.id) ?? null, branch: g?.branch ?? s.branch ?? null,
           git: g ? { ahead: g.ahead, behind: g.behind } : null, status: s.status, showStatus: cfg.show_space_status,
-          focused: row.focused, suppressGit: false, showDefaultBranch: cfg.show_default_branch, links: spaceLinks(this.meta, s.id), labels: {},
+          focused: row.focused, suppressGit: false, showDefaultBranch: cfg.show_default_branch, links: spaceLinks(this.meta, s.id), labels: watched.has(s.id) ? { notify: NOTIFY_GLYPH } : {},
           glyphs: cfg.status_glyphs, colors: cfg.colors, theme: t,
         });
         if (!lines.length) lines = [[{ kind: "text", token: "name", text: s.name, frames: null, color: null, bold: false, dim: false, link: null }]];
@@ -661,6 +663,7 @@ export default class TreeSidebar extends View {
       t, cfg, jumps, numbers, now: Date.now(),
       programOf: (address) => programs.get(address) ?? null,
       prOf: (branch) => (branch ? this.prs.get(branch) ?? null : null),
+      watched: ((set) => (id) => set.has(id))(watchedSpaces(shared(NOTIFY_KEY), panes(), spaces())),
       focusAgent: (address) => run("agent.focus", { terminal: address }),
       activityOf: (a) => {
         if (!this.activity) return null;
