@@ -20,6 +20,6 @@ thinkpad = "ThinkPad ACPI events"
 
 # Bundled declarative definitions (shipped in the dots binary; see docs/providers.md "Bundled definitions").
 # gh-ext: `gh extension list/install`; herdr-plugin: `herdr plugin list --json/install --yes/link`;
-# pi-package: `pi list/install` (serialized by `lock = "pi"`); hyprpm: `hyprpm list/add` (Linux).
+# pi-package: `pi list/install` (serialized by `lock = "pi"`); hyprpm: `hyprpm list/add` (Linux); psmodule: PowerShell Gallery modules (Windows).
 [providers]
-use = ["gh-ext", "herdr-plugin", "pi-package", "hyprpm"]
+use = ["gh-ext", "herdr-plugin", "pi-package", "hyprpm", "psmodule"]
