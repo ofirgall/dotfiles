@@ -169,10 +169,7 @@
             "px": 69
           },
           "content": {
-            "mod": "workspace-chrome",
-            "props": {
-              "footer": true
-            }
+            "mod": "sidebar-footer"
           }
         }
       ]
@@ -291,16 +288,6 @@
               "fg": "#11111b",
               "glyph_font": "Nerdwand Mono"
             }
-          }
-        },
-        {
-          "id": "status",
-          "type": "block",
-          "size": {
-            "px": 28
-          },
-          "content": {
-            "mod": "workspace-status"
           }
         },
         {
