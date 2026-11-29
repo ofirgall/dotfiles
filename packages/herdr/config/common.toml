@@ -282,12 +282,6 @@ type = "plugin_action"
 command = "herdr-workspace-move.down"
 description = "move workspace down"
 
-# Reviewr
-[[keys.command]]
-key = "prefix+g"
-type = "plugin_action"
-command = "persiyanov.reviewr.toggle"
-
 # Re-render config with dots + reload
 [[keys.command]]
 key = "prefix+r"
@@ -299,25 +293,6 @@ command = "dots apply herdr --files-only --yes && herdr server reload-config"
 key = "prefix+alt+n"
 type = "plugin_action"
 command = "herdr-automatic-rename.reset"
-
-# Github PRs status
-[[keys.command]]
-key = "prefix+p"
-type = "plugin_action"
-command = "herdr-pr-tracker.toggle"
-description = "toggle PR tracker board"
-
-[[keys.command]]
-key = "prefix+shift+p"
-type = "plugin_action"
-command = "herdr-pr-tracker.refresh"
-description = "refresh PR status"
-
-[[keys.command]]
-key = "prefix+ctrl+p"
-type = "plugin_action"
-command = "herdr-pr-tracker.view-toggle"
-description = "toggle PR view"
 
 # Notify (watch a pane's running command, notify on finish)
 [[keys.command]]

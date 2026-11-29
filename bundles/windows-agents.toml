@@ -11,5 +11,5 @@ packages = [
   # herdr
   "herdr-zig", "herdr", "herdr-last-tab",
   "herdr-nvim-aware", "extrakto-herdr", "herdr-automatic-rename", "herdr-navigator",
-  "herdr-reviewr", "herdr-pr-tracker",
+  "herdr-pr-tracker",
 ]
