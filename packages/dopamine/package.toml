@@ -1,12 +1,16 @@
 schema = 1
 name = "dopamine"
-description = "Dopamine music player: latest .dmg from GitHub releases, verified against SHA256SUMS.txt (no Homebrew cask)"
+description = "Dopamine music player built from our fork (ofirgall/dopamine) in ~/workspace/personal/dopamine"
 when = 'os = "macos"'
+requires = ["git", "node"]
 providers_only = true
 
-# TODO(dots-migration): replace with archive provider (task 7.1, ARCH 5.2.5): dmg asset + SHA256SUMS.txt
+# The clone is a working copy we customize in: install pulls only when the tree is clean and on master, then
+# builds whatever is checked out. version is the commit the installed app was built from (written by install.sh,
+# `-dirty` when built with uncommitted changes); latest is the fork's pushed master, so `dots outdated` shows a
+# rebuild is due after a push. The upstream release app, if kept, lives at ~/Applications/Dopamine-official.app.
 [providers.script]
-check   = "test -d /Applications/Dopamine.app"
-version = "/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' /Applications/Dopamine.app/Contents/Info.plist"
-latest  = "curl -fsSL https://api.github.com/repos/digimezzo/dopamine/releases/latest | grep -m1 '\"tag_name\"' | sed -E 's/.*\"tag_name\": *\"v?([^\"]+)\".*/\\1/'"
+check   = "test -d /Applications/Dopamine.app && test -s $HOME/.local/state/dopamine/built-commit"
+version = "cat $HOME/.local/state/dopamine/built-commit"
+latest  = "git ls-remote https://github.com/ofirgall/dopamine refs/heads/master | cut -c1-7"
 install = "install.sh"
