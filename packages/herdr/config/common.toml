@@ -41,6 +41,12 @@ subagent_focused = "#e6db74"   # yellow             (design.lua)
 # rows: shell for every agent, shell_focused for the focused agent's shells
 shell         = "#398492"   # aqua #58cbe1 at 65% (dark_blue.lua)
 shell_focused = "#58cbe1"   # aqua               (dark_blue.lua)
+# Subagent controls at the right edge of an agent row: the history icon dim
+# blue while showing the current list, subagent yellow while showing history,
+# and the chevron in the accent aqua-blue
+subagent_history_icon        = "#5c6fae"   # overlay0 (line_fg at 120%)
+subagent_history_icon_active = "#e6db74"   # yellow, as subagent_focused (design.lua)
+subagent_chevron             = "#58a8e1"   # accent
 
 [update]
 version_check = false
@@ -388,6 +394,14 @@ last = "╰╌"
 rail = "┆"
 
 ########### CUSTOM SETTINGS FROM FORK  ###########
+
+# Glyphs of the subagent controls on agent rows (one column each): the icon
+# switching subagent/shell rows between current and history, and the chevron
+# expanding/collapsing them. Colors: subagent_* tokens in [theme.custom].
+[ui.sidebar.subagents]
+history_icon   = ""
+expanded_icon  = "▾"
+collapsed_icon = "▸"
 
 # Agent status in tab labels: glyph prefix, unfocused tabs tinted and dimmed
 # Native pull requests section in place of the agents section. herdr polls
