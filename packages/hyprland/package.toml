@@ -2,7 +2,9 @@ schema = 1
 name = "hyprland"
 description = "Hyprland desktop config (hypr-dots submodule). Hyprland itself is a manual install"
 when = 'all(os = "linux", gui)'
-requires = ["pinta", "wayfreeze", "wf-recorder", "hyprland-plugins"]
+# hyprland-plugins (hyprpm plugins) is in the linux-desktop bundle, not required here: the bundled `hyprpm`
+# provider bootstraps from this package, so requiring it back would be a cycle.
+requires = ["pinta", "wayfreeze", "wf-recorder"]
 
 # The old install_hyprland.sh never installed Hyprland itself; see manual/install.md.
 [[files]]

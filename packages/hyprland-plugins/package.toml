@@ -1,13 +1,12 @@
 schema = 1
 name = "hyprland-plugins"
-description = "hyprpm plugins (virtual-desktops, monocle) and the waybar-vd build"
+description = "the hyprpm plugins (virtual-desktops, monocle) and the waybar-vd build"
 when = 'all(os = "linux", gui)'
-requires = ["git"]
-# `hyprland-plugin-deps` (apt meta package needed to build the plugins) comes with the Hyprland install, see
-# ../hyprland/manual/install.md; it is not in Ubuntu's archive, so it cannot be an apt package here.
+requires = ["git", "hyprland-virtual-desktops", "hyprland-monocle"]
 
-# TODO(dots-migration): replace with the `hyprpm` bundled provider (task 7.11)
+# The hyprpm repositories are the two packages above (bundled `hyprpm` provider). waybar-vd is a git clone
+# plus a build script, so it stays a script.
 [providers.script]
-check       = 'command -v hyprpm >/dev/null && hyprpm list | grep -q virtual-desktops && hyprpm list | grep -q monocle && test -d "$HOME/.local/share/waybar-vd/.git"'
+check       = 'test -d "$HOME/.local/share/waybar-vd/.git"'
 versionless = true
 install     = "install.sh"
