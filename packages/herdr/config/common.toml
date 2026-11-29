@@ -47,6 +47,15 @@ shell_focused = "#58cbe1"   # aqua               (dark_blue.lua)
 subagent_history_icon        = "#5c6fae"   # overlay0 (line_fg at 120%)
 subagent_history_icon_active = "#e6db74"   # yellow, as subagent_focused (design.lua)
 subagent_chevron             = "#58a8e1"   # accent
+# Status glyph colors of subagent rows (yellow family, like their text) and
+# shell rows (aqua family). Unset shell states follow the subagent ones.
+subagent_running     = "#e6db74"   # yellow             (design.lua)
+subagent_done        = "#9eda26"   # green              (dark_blue.lua)
+subagent_interrupted = "#f8921a"   # orange             (dark_blue.lua)
+shell_running        = "#58cbe1"   # aqua               (dark_blue.lua)
+shell_done           = "#9eda26"   # green              (dark_blue.lua)
+shell_failed         = "#ea417e"   # red, as theme red
+shell_killed         = "#8f908a"   # grey: stopped on purpose, not a failure
 
 [update]
 version_check = false
@@ -402,6 +411,27 @@ rail = "┆"
 history_icon   = ""
 expanded_icon  = "▾"
 collapsed_icon = "▸"
+prefix         = ""   # text before each subagent description, e.g. "@ "
+
+# Subagent row status glyphs: a string or a list of frames that animates.
+# Unset states use the agent glyphs ([ui.status_icons]) and `!` for interrupted.
+[ui.sidebar.subagents.status_icons]
+running = ["◜", "◠", "◝", "◞", "◡", "◟"]
+done    = "✓"
+interrupted = "!"
+animation_interval_ms = 120
+
+# Background shell rows: `$ ` marker, own spinner; unset states follow the
+# subagent glyphs, failed/killed default to ✗.
+[ui.sidebar.shells]
+prefix = "$ "
+
+[ui.sidebar.shells.status_icons]
+running = ["⣾", "⣽", "⣻", "⢿", "⡿", "⣟", "⣯", "⣷"]
+done    = "✓"
+failed  = "✗"
+killed  = "⊘"
+animation_interval_ms = 100
 
 # Agent status in tab labels: glyph prefix, unfocused tabs tinted and dimmed
 # Native pull requests section in place of the agents section. herdr polls
