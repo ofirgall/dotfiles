@@ -8,7 +8,7 @@ requires = ["rustup", "herdr-zig"]
 git = "https://github.com/ofirgall/herdr"
 # Head of the fork-v0.9.x branch (the default branch is upstream master, 0.8.x).
 # dots cargo has no `branch =` yet: bump this rev to update herdr.
-rev = "69500f76a73dccb9169327685e98b0376abd8de6"
+rev = "48f92251b6851671edc906be69c76ed64e0ee03b"
 
 # ~/.config/herdr is a REAL directory owned by herdr (sockets, logs, sessions, plugins/,
 # plugins.json, .locks/ all land there). Only the entries below are managed by dots, so the repo

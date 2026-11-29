@@ -7,9 +7,12 @@ so you see it in your real font and colors before putting it in the config.
 keys:
   j/k, arrows     move
   +/-             change the selected animation's interval (10 ms steps)
-  t               switch the mock rows between subagent and shell
+  t               switch the mock rows: agent -> subagent -> shell
   enter           quit and print the TOML for the selection
   q, esc          quit
+
+usage: preview-spinners.py [FILTER] [--agent|--shell]
+  FILTER keeps candidates whose group or name contains it (e.g. "sand").
 """
 
 import os
@@ -23,6 +26,9 @@ import unicodedata
 
 # (group, name, frames, interval_ms). Static glyphs have one frame.
 NERD_SLICES = [chr(0xF0A9E + i) for i in range(8)]  # nf-md-circle_slice_1..8
+# Grains falling into a pile, dot by dot, then the same pile draining.
+SAND = list("⠁⠂⠄⡀⡈⡐⡠⣀⣁⣂⣄⣌⣔⣤⣥⣦⣮⣶⣷⣿")
+SAND_DRAIN = list("⣾⣶⣴⣤⣠⣀⢀")  # top row first: dots 1,4,2,5,3,6,7
 CANDIDATES = [
     ("yours", "agent working", list("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"), 80),
     ("yours", "subagent arc", list("◜◠◝◞◡◟"), 120),
@@ -37,7 +43,12 @@ CANDIDATES = [
     ("braille", "bounce", list("⠁⠂⠄⠂"), 150),
     ("braille", "fill", list("⣀⣄⣤⣦⣶⣷⣿⣷⣶⣦⣤⣄"), 90),
     ("braille", "column grow", list("⠁⠃⠇⡇⡏⡟⡿⣿⡿⡟⡏⡇⠇⠃"), 80),
-    ("braille", "sand", list("⠁⠂⠄⡀⡈⡐⡠⣀⣁⣂⣄⣌⣔⣤⣥⣦⣮⣶⣷⣿"), 80),
+    ("sand", "sand (one way)", SAND, 80),
+    ("sand", "sand two-way", SAND + SAND[-2:0:-1], 80),
+    ("sand", "sand two-way hold", SAND + ["⣿"] * 4 + SAND[-2:0:-1] + ["⠁"] * 3, 80),
+    ("sand", "sand two-way fast", SAND + SAND[-2:0:-1], 50),
+    ("sand", "sand drain top-down", SAND + SAND_DRAIN, 80),
+    ("sand", "sand drain hold", SAND + ["⣿"] * 4 + SAND_DRAIN + ["⠀"] * 2, 80),
     ("circles", "arc", list("◜◠◝◞◡◟"), 120),
     ("circles", "quarters", list("◴◷◶◵"), 150),
     ("circles", "halves", list("◐◓◑◒"), 150),
@@ -90,6 +101,7 @@ CANDIDATES = [
 COLORS = {
     "bg": "#0e141b", "sel": "#272942", "tree": "#5c6fae", "dim": "#8f908a",
     "head": "#58a8e1", "warn": "#f8921a",
+    "agent_glyph": "#fa7900", "agent_text": "#a35000",
     "subagent_glyph": "#e6db74", "subagent_text": "#968e4b",
     "shell_glyph": "#58cbe1", "shell_text": "#398492",
 }
@@ -146,14 +158,22 @@ def width_note(frames):
     return "{} cols here, shifts the row text".format("/".join(map(str, wide)))
 
 
+# table -> (config table, animated state key, static states)
+TABLES = {
+    "agent": ("ui.status_icons", "working", "done / blocked / idle"),
+    "subagent": ("ui.sidebar.subagents.status_icons", "running", "done / interrupted"),
+    "shell": ("ui.sidebar.shells.status_icons", "running", "done / failed / killed / interrupted"),
+}
+CYCLE = {"agent": "subagent", "subagent": "shell", "shell": "agent"}
+
+
 def toml_for(cand, interval, table):
     group, _name, frames, _ = cand
-    path = "ui.sidebar.subagents.status_icons" if table == "subagent" else "ui.sidebar.shells.status_icons"
+    path, running, states = TABLES[table]
     if len(frames) == 1:
-        states = "done / interrupted" if table == "subagent" else "done / failed / killed / interrupted"
         return "[{}]\n{} = {}   # or any of: {}".format(path, "done", '"' + frames[0] + '"', states)
     quoted = ", ".join('"' + f.replace("\\", "\\\\") + '"' for f in frames)
-    return "[{}]\nrunning = [{}]\nanimation_interval_ms = {}".format(path, quoted, interval)
+    return "[{}]\n{} = [{}]\nanimation_interval_ms = {}".format(path, running, quoted, interval)
 
 
 def render(state, now):
@@ -162,7 +182,7 @@ def render(state, now):
     glyph_color = fg(table + "_glyph")
     text_color = fg(table + "_text")
     prefix = "$ " if table == "shell" else ""
-    label = "npm run dev" if table == "shell" else "explore auth flow"
+    label = {"shell": "npm run dev", "subagent": "explore auth flow", "agent": "claude  herdr"}[table]
     out = ["\x1b[H", bg("bg")]
     measured = "widths measured" if MEASURED else "widths guessed (terminal did not answer)"
     out.append("{}{} herdr row glyph preview \x1b[0m{}{}  mock rows: {}  ·  {}  ·  j/k move  +/- interval  t subagent/shell  enter print TOML  q quit\x1b[K\n".format(
@@ -220,8 +240,17 @@ def main():
     if not sys.stdin.isatty():
         print(__doc__)
         return 1
+    args = sys.argv[1:]
+    table = "agent" if "--agent" in args else "shell" if "--shell" in args else "subagent"
+    words = [a.lower() for a in args if not a.startswith("--")]
+    if words:
+        kept = [c for c in CANDIDATES if all(w in (c[0] + " " + c[1]).lower() for w in words)]
+        if not kept:
+            print("no candidate matches " + " ".join(words))
+            return 1
+        CANDIDATES[:] = kept
     state = {
-        "sel": 0, "top": 0, "table": "subagent", "t0": time.monotonic(),
+        "sel": 0, "top": 0, "table": table, "t0": time.monotonic(),
         "intervals": [c[3] for c in CANDIDATES],
     }
     fd = sys.stdin.fileno()
@@ -253,7 +282,7 @@ def main():
                     # herdr raises intervals below 16 ms to 16 ms
                     state["intervals"][state["sel"]] = max(16, state["intervals"][state["sel"]] - 10)
             elif key == "t":
-                state["table"] = "shell" if state["table"] == "subagent" else "subagent"
+                state["table"] = CYCLE[state["table"]]
             elif key in ("\r", "\n"):
                 result = toml_for(CANDIDATES[state["sel"]], state["intervals"][state["sel"]], state["table"])
                 break

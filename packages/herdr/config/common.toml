@@ -496,7 +496,7 @@ idle    = "#5CB317" # IDLE
 # The working glyph animates: the list cycles every animation_interval_ms.
 [ui.status_icons]
 blocked = ""
-working = ["⠁", "⠂", "⠄", "⡀", "⡈", "⡐", "⡠", "⣀", "⣁", "⣂", "⣄", "⣌", "⣔", "⣤", "⣥", "⣦", "⣮", "⣶", "⣷", "⣿"]   # sand
+working = ["⠁", "⠂", "⠄", "⡀", "⡈", "⡐", "⡠", "⣀", "⣁", "⣂", "⣄", "⣌", "⣔", "⣤", "⣥", "⣦", "⣮", "⣶", "⣷", "⣿", "⣿", "⣿", "⣿", "⣿", "⣷", "⣶", "⣮", "⣦", "⣥", "⣤", "⣔", "⣌", "⣄", "⣂", "⣁", "⣀", "⡠", "⡐", "⡈", "⡀", "⠄", "⠂", "⠁", "⠁", "⠁"]   # sand two-way hold
 animation_interval_ms = 80
 stagger = true   # each row at its own step (pane, workspace, tab, subagent or shell id)
 done    = ""
