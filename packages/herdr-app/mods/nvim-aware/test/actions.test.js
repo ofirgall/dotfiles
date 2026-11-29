@@ -1,0 +1,23 @@
+import { test, expect } from "bun:test";
+import { plan, ACTIONS } from "../actions.js";
+
+const nvim = { address: "t1", program: { key: "nvim" } };
+const zsh = { address: "t2", program: { key: "shell" } };
+
+test("sends the key to neovim", () => {
+  expect(plan("left", { terminal: "t1" }, [nvim, zsh])).toEqual({ send: "ctrl-h", terminal: "t1" });
+  expect(plan("split_v", { terminal: "t1" }, [nvim])).toEqual({ send: "alt-e", terminal: "t1" });
+});
+
+test("runs the herdr command elsewhere", () => {
+  expect(plan("left", { terminal: "t2" }, [nvim, zsh])).toEqual({ run: ACTIONS.left.run });
+  expect(plan("zoom", null, [])).toEqual({ run: ["pane.zoom", {}] });
+});
+
+test("a shown terminal wins over the pane's own", () => {
+  expect(plan("up", { terminal: "t2", shown: "t1" }, [nvim, zsh]).send).toBe("ctrl-k");
+});
+
+test("unknown commands plan nothing", () => {
+  expect(plan("sideways", { terminal: "t1" }, [nvim])).toBeNull();
+});

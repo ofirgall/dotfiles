@@ -16,4 +16,6 @@ packages = [
   "herdr-reviewr", "herdr-pr-tracker", "herdr-notify", "herdr-workspace-move", "herdr-pr-board",
   "herdr-collie",
   "herdr-collie-setup",
+  # Herdr 2 desktop app (built from source)
+  "herdr-app",
 ]

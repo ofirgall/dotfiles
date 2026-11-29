@@ -1,0 +1,54 @@
+schema = 1
+name = "herdr-app"
+description = "Herdr 2 desktop app config: settings, keys, ofirkai theme, ofir layout and personal mods (port of the herdr TUI config)"
+# herdr-app is built from source (~/workspace/personal/herdr-app, branch ofir/port: `make install`), so no provider.
+# TODO(dots-windows): the app home is %APPDATA%\herdr-app there; link the same files once the PC runs Herdr 2.
+when = 'os = "macos"'
+
+# ~/.config/herdr-app is a REAL directory owned by the app (socket, data/, frame/, *.d.ts, telemetry,
+# window.json, shipped mods and layouts). Only the entries below are managed by dots. The app writes
+# settings.json, keys.json and layouts through symlinks (resolve_target in its persist.rs), so they are links.
+# Mods reached through a link reload on app restart, not on save: the dev window copies them (`make sync-mods`).
+
+[[files]]
+src = "settings.json"
+dst = "~/.config/herdr-app/settings.json"
+
+[[files]]
+src = "keys.json"
+dst = "~/.config/herdr-app/keys.json"
+
+[[files]]
+src = "themes/ofirkai.json"
+dst = "~/.config/herdr-app/themes/ofirkai.json"
+
+[[files]]
+src = "layouts/ofir.json"
+dst = "~/.config/herdr-app/layouts/ofir.json"
+
+[[files]]
+src = "mods/tree-sidebar"
+dst = "~/.config/herdr-app/mods/tree-sidebar"
+
+[[files]]
+src = "mods/pull-requests"
+dst = "~/.config/herdr-app/mods/pull-requests"
+
+[[files]]
+src = "mods/tab-status"
+dst = "~/.config/herdr-app/mods/tab-status"
+
+[[files]]
+src = "mods/nvim-aware"
+dst = "~/.config/herdr-app/mods/nvim-aware"
+
+# `ofir-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links).
+[[files]]
+src = "bin/ofir-link"
+dst = "~/.local/bin/ofir-link"
+
+# Claude SessionStart hook (registered in packages/claude/settings.json): publishes the transcript path as an
+# hc label so tree-sidebar can show subagents and background shells.
+[[files]]
+src = "hooks/herdr-transcript.sh"
+dst = "~/.claude/hooks/herdr-transcript.sh"

@@ -1,0 +1,168 @@
+import { describe, expect, test } from "bun:test";
+import { buildTree } from "../tree.js";
+import { agentNumbers, currentEntry, entries, jumpNumbers, moveAction, spaceForJump, step } from "../numbering.js";
+import { agent, gitInfo, space } from "./tree-fixtures.js";
+
+const ids = (n) => Array.from({ length: n }, (_, i) => space(`s${i + 1}`));
+const obj = (m) => Object.fromEntries(m);
+
+describe("jumpNumbers", () => {
+  test("numbers 1..9 then 0 for the tenth", () => {
+    const m = jumpNumbers(buildTree({ spaces: ids(11) }), new Set());
+    expect(obj(m).s1).toBe("1");
+    expect(obj(m).s9).toBe("9");
+    expect(obj(m).s10).toBe("0");
+    expect(m.has("s11")).toBe(false);
+  });
+  test("a skipped space shows none and the next shifts up", () => {
+    const m = jumpNumbers(buildTree({ spaces: ids(3) }), new Set(["s2"]));
+    expect(m.has("s2")).toBe(false);
+    expect(m.get("s3")).toBe("2");
+  });
+  test("the 0 command selects the tenth space", () => {
+    const t = buildTree({ spaces: ids(10) });
+    expect(spaceForJump(t, new Set(), 0)).toBe("s10");
+    expect(spaceForJump(t, new Set(), "2")).toBe("s2");
+    expect(spaceForJump(buildTree({ spaces: ids(3) }), new Set(), 5)).toBeNull();
+  });
+  test("skip given as array; skipped ten leaves 0 for the next", () => {
+    const t = buildTree({ spaces: ids(11) });
+    expect(spaceForJump(t, ["s1"], 0)).toBe("s11");
+  });
+  test("numbers follow tree order including worktrees", () => {
+    const spaces = [space("m"), space("o"), space("w")];
+    const git = { m: gitInfo("/r/.git", false), w: gitInfo("/r/.git", true) };
+    const m = jumpNumbers(buildTree({ spaces, git }), new Set());
+    expect(obj(m)).toEqual({ m: "1", w: "2", o: "3" });
+  });
+});
+
+describe("agentNumbers", () => {
+  test("numbered across the tree", () => {
+    const t = buildTree({
+      spaces: [space("s1"), space("s2")],
+      agents: [agent("a", "s1", 1), agent("b", "s1", 2), agent("c", "s2", 1)],
+    });
+    expect(obj(agentNumbers(t))).toEqual({ a: 1, b: 2, c: 3 });
+  });
+  test("collapsed spaces do not count", () => {
+    const t = buildTree({
+      spaces: [space("s1"), space("s2")],
+      agents: [agent("a", "s1", 1), agent("c", "s2", 1)],
+      expandedOverrides: { s1: false },
+    });
+    expect(obj(agentNumbers(t))).toEqual({ c: 1 });
+  });
+});
+
+describe("entries, currentEntry and step", () => {
+  const t = () => buildTree({
+    spaces: [space("s1", { active: true }), space("s2")],
+    agents: [agent("a", "s1", 1), agent("b", "s1", 2, { focused: true }), agent("c", "s2", 1)],
+  });
+  test("entries in tree order", () => {
+    expect(entries(t()).map((e) => e.id ?? e.address)).toEqual(["s1", "a", "b", "s2", "c"]);
+  });
+  test("current is the focused agent, else the active space", () => {
+    expect(currentEntry(t())).toEqual({ kind: "agent", address: "b", space: "s1" });
+    const none = buildTree({ spaces: [space("s1", { active: true })], agents: [agent("a", "s1", 1)] });
+    expect(currentEntry(none)).toEqual({ kind: "space", id: "s1" });
+    expect(currentEntry(buildTree({ spaces: [space("s1")] }))).toBeNull();
+    expect(currentEntry(t(), { agent: "c", space: "s2" }).address).toBe("c");
+  });
+  test("next entry from a space whose second agent is focused skips its agents", () => {
+    const list = entries(t());
+    const e = step(list, { kind: "space", id: "s1" }, 1, { focusedAgent: "b" });
+    expect(e).toEqual({ kind: "space", id: "s2" });
+    // and from the agent itself
+    expect(step(list, currentEntry(t()), 1)).toEqual({ kind: "space", id: "s2" });
+  });
+  test("prev from the first agent passes its own space row", () => {
+    const list = entries(t());
+    expect(step(list, { kind: "agent", address: "a", space: "s1" }, -1)).toEqual({ kind: "agent", address: "c", space: "s2" });
+  });
+  test("wraps both ways", () => {
+    const list = entries(t());
+    expect(step(list, { kind: "agent", address: "c", space: "s2" }, 1)).toEqual({ kind: "space", id: "s1" });
+    expect(step(list, { kind: "space", id: "s1" }, -1)).toEqual({ kind: "agent", address: "c", space: "s2" });
+  });
+  test("no wrap stops at the ends", () => {
+    const list = entries(t());
+    expect(step(list, { kind: "agent", address: "c", space: "s2" }, 1, { wrap: false })).toBeNull();
+    expect(step(list, { kind: "space", id: "s1" }, -1, { wrap: false })).toBeNull();
+  });
+  test("agentsOnly follows agent order and wraps", () => {
+    const list = entries(t());
+    const opts = { agentsOnly: true };
+    expect(step(list, { kind: "agent", address: "b", space: "s1" }, 1, opts).address).toBe("c");
+    expect(step(list, { kind: "agent", address: "c", space: "s2" }, 1, opts).address).toBe("a");
+    expect(step(list, { kind: "agent", address: "a", space: "s1" }, -1, opts).address).toBe("c");
+    expect(step(list, { kind: "space", id: "s2" }, 1, opts).address).toBe("c");
+    expect(step(list, null, 1, opts).address).toBe("a");
+    expect(step(list, null, -1, opts).address).toBe("c");
+    expect(step(entries(buildTree({ spaces: [space("x")] })), null, 1, opts)).toBeNull();
+  });
+  test("no current: forward starts first, backward last", () => {
+    const list = entries(t());
+    expect(step(list, null, 1)).toEqual({ kind: "space", id: "s1" });
+    expect(step(list, null, -1).address).toBe("c");
+  });
+  test("a single space steps to nothing new", () => {
+    expect(step(entries(buildTree({ spaces: [space("x")] })), { kind: "space", id: "x" }, 1)).toBeNull();
+  });
+});
+
+describe("moveAction", () => {
+  test("agent in tab 1 of 2 moves down to tab position 2", () => {
+    const a = agent("a", "s1", 1), b = agent("b", "s1", 2);
+    const t = buildTree({ spaces: [space("s1")], agents: [a, b] });
+    expect(moveAction(t, { kind: "agent", address: "a", space: "s1" }, 1)).toEqual({ run: ["tab.move", { id: a.tab, index: 2 }] });
+    expect(moveAction(t, { kind: "agent", address: "a", space: "s1" }, -1)).toBeNull();
+    expect(moveAction(t, { kind: "agent", address: "b", space: "s1" }, -1)).toEqual({ run: ["tab.move", { id: b.tab, index: 1 }] });
+  });
+  test("agent move passes tabs without shown agents and agents sharing its tab", () => {
+    const t = buildTree({
+      spaces: [space("s1")],
+      agents: [agent("a", "s1", 1), agent("a2", "s1", 1), agent("b", "s1", 4)],
+    });
+    expect(moveAction(t, { kind: "agent", address: "a", space: "s1" }, 1).run[1].index).toBe(4);
+  });
+  test("collapsed space gives no agent move", () => {
+    const t = buildTree({ spaces: [space("s1")], agents: [agent("a", "s1", 1), agent("b", "s1", 2)], mode: "collapsed" });
+    expect(moveAction(t, { kind: "agent", address: "a", space: "s1" }, 1)).toBeNull();
+  });
+  test("space moves with space.move to the neighbour's position", () => {
+    const t = buildTree({ spaces: ids(3) });
+    expect(moveAction(t, { kind: "space", id: "s1" }, 1)).toEqual({ run: ["space.move", { id: "s1", index: 2 }] });
+    expect(moveAction(t, { kind: "space", id: "s3" }, -1)).toEqual({ run: ["space.move", { id: "s3", index: 2 }] });
+    expect(moveAction(t, { kind: "space", id: "s1" }, -1)).toBeNull();
+    expect(moveAction(t, { kind: "space", id: "s3" }, 1)).toBeNull();
+    expect(moveAction(t, null, 1)).toBeNull();
+  });
+  describe("worktree groups", () => {
+    // spaces: [A, m, w1, w2, Z]; m leads a group of three
+    const spaces = ["A", "m", "w1", "w2", "Z"].map((id) => space(id));
+    const git = { m: gitInfo("/r/.git", false), w1: gitInfo("/r/.git", true), w2: gitInfo("/r/.git", true) };
+    const t = buildTree({ spaces, git });
+    test("a main space moves its whole group past the next space", () => {
+      expect(moveAction(t, { kind: "space", id: "m" }, 1)).toEqual({
+        run: ["space.move", { id: "m", index: 3 }],
+        rest: [["space.move", { id: "w1", index: 4 }], ["space.move", { id: "w2", index: 5 }]],
+      });
+    });
+    test("moving up passes the previous space as a block", () => {
+      expect(moveAction(t, { kind: "space", id: "m" }, -1).run).toEqual(["space.move", { id: "m", index: 1 }]);
+    });
+    test("a worktree moves its group, never leaving it", () => {
+      expect(moveAction(t, { kind: "space", id: "w2" }, -1)).toEqual(moveAction(t, { kind: "space", id: "m" }, -1));
+    });
+    test("an outside space steps over the whole group", () => {
+      expect(moveAction(t, { kind: "space", id: "A" }, 1)).toEqual({ run: ["space.move", { id: "A", index: 4 }] });
+      expect(moveAction(t, { kind: "space", id: "Z" }, -1)).toEqual({ run: ["space.move", { id: "Z", index: 2 }] });
+    });
+    test("does not cross into another machine's block", () => {
+      const sp = [space("a"), space("b", { machine: "box" })];
+      expect(moveAction(buildTree({ spaces: sp }), { kind: "space", id: "a" }, 1)).toBeNull();
+    });
+  });
+});

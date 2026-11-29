@@ -1,0 +1,240 @@
+// Prop schema, defaults and validation. Pure.
+import { normalizeGlyphMap, animationMs } from "./glyphs.js";
+
+export const SPACE_TOKENS = ["index", "name", "workspace", "status", "state_icon", "state_text", "branch", "git_status", "spacer"];
+export const AGENT_TOKENS = [
+  "agent_index", "agent_index_focused", "name", "workspace", "tab", "tab_stripped", "status", "state_icon",
+  "state_text", "title", "terminal_title", "pane", "agent", "spacer",
+];
+
+export const MAX_INDEX_FORMAT_CHARS = 16;
+export const MAX_TAB_PREFIX_CHARS = 32;
+
+export const DEFAULTS = {
+  space_rows: [["status", "name"], ["branch", "git_status"]],
+  agent_rows: [["status", "tab"]],
+  agent_children: "expanded",
+  show_space_status: true,
+  show_default_branch: false,
+  row_gap: 0,
+  subspace_row_gap: 0,
+  row_gap_after_agents_only: false,
+  group_gap: null,
+  compact_tree: true,
+  tree_worktrees: { branch: "├─", last: "└─", rail: "│" },
+  tree_agents: { branch: "├─", last: "└─", rail: "│" },
+  connector_width: 2,
+  highlight_from: "row",
+  status_glyphs: {},
+  status_animation_ms: 120,
+  glyph_font: "JetBrainsMono Nerd Font",
+  token_link_click: "click",
+  token_link_underline: true,
+  colors: {},
+  subagent_linger_ms: 30000,
+  subagent_fold: 10,
+  subagent_max_depth: 6,
+  transcript_debounce_ms: 250,
+  transcript_chunk_bytes: 4194304,
+};
+
+// Theme key each color defaults to, with an optional alpha suffix (fork theme.rs:120-130).
+const COLOR_DERIVATION = {
+  index: ["ansi4"],
+  index_focused: ["ansi12"],
+  tab: ["ansi5"],
+  tab_focused: ["ansi13"],
+  agent_index: ["ansi5"],
+  agent_index_focused: ["ansi13"],
+  subagent: ["ansi3", "a6"],
+  subagent_focused: ["ansi11"],
+  shell: ["ansi6", "a6"],
+  shell_focused: ["ansi14"],
+  connector: ["dim"],
+};
+export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
+
+const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+const MODIFIERS = new Set(["ctrl", "control", "alt", "option", "cmd", "command", "super", "meta", "hyper"]);
+
+/** Parses a `{}` template: exactly one `{}`, no other braces, no control characters, at most
+ *  maxChars characters. Returns `{before, after}` or null. */
+export function validateTemplate(str, maxChars) {
+  if (typeof str !== "string") return null;
+  if ([...str].length > maxChars) return null;
+  if (/[\u0000-\u001f\u007f-\u009f]/.test(str)) return null;
+  const at = str.indexOf("{}");
+  if (at < 0) return null;
+  const before = str.slice(0, at);
+  const after = str.slice(at + 2);
+  if (/[{}]/.test(before) || /[{}]/.test(after)) return null;
+  return { before, after };
+}
+
+function normalizeStyle(raw) {
+  const out = {};
+  if (raw && typeof raw === "object") {
+    if (typeof raw.fg === "string") out.fg = raw.fg;
+    if (typeof raw.bold === "boolean") out.bold = raw.bold;
+    if (typeof raw.dim === "boolean") out.dim = raw.dim;
+  }
+  return out;
+}
+
+/** One row spec: string or object -> TokenSpec, or null (with a warning). */
+function normalizeToken(raw, allowed, where, warnings) {
+  const spec = typeof raw === "string" ? { token: raw } : raw;
+  if (!spec || typeof spec !== "object" || typeof spec.token !== "string") {
+    warnings.push(`${where}: ignoring invalid token ${JSON.stringify(raw)}`);
+    return null;
+  }
+  const name = spec.token;
+  if (!allowed.includes(name) && !(name.startsWith("$") && name.length > 1)) {
+    warnings.push(`${where}: unknown token "${name}" ignored`);
+    return null;
+  }
+  const out = { token: name, ...normalizeStyle(spec) };
+  if (spec.focused && typeof spec.focused === "object") out.focused = normalizeStyle(spec.focused);
+  if (spec.format !== undefined) {
+    if (name !== "index") warnings.push(`${where}: "format" only applies to the index token`);
+    else if (validateTemplate(spec.format, MAX_INDEX_FORMAT_CHARS)) out.format = spec.format;
+    else warnings.push(`${where}: index format ${JSON.stringify(spec.format)} must contain exactly one {} (max ${MAX_INDEX_FORMAT_CHARS} chars); using {}`);
+  }
+  if (spec.prefix !== undefined) {
+    if (name !== "tab_stripped") warnings.push(`${where}: "prefix" only applies to the tab_stripped token`);
+    else if (validateTemplate(spec.prefix, MAX_TAB_PREFIX_CHARS)) out.prefix = spec.prefix;
+    else warnings.push(`${where}: tab_stripped prefix ${JSON.stringify(spec.prefix)} must contain exactly one {} (max ${MAX_TAB_PREFIX_CHARS} chars); using the built-in rule`);
+  }
+  return out;
+}
+
+/** A flat token list becomes one row. Invalid input falls back to defaults. */
+function normalizeRows(raw, defaults, allowed, where, warnings) {
+  if (raw === undefined || raw === null) return clone(defaults);
+  if (!Array.isArray(raw)) {
+    warnings.push(`${where}: expected a list of rows; using defaults`);
+    return clone(defaults);
+  }
+  const rows = raw.some((r) => Array.isArray(r)) ? raw : [raw];
+  return rows.map((row, i) => {
+    if (!Array.isArray(row)) {
+      warnings.push(`${where}[${i}]: expected a token list; row dropped`);
+      return [];
+    }
+    return row.map((t) => normalizeToken(t, allowed, `${where}[${i}]`, warnings)).filter(Boolean);
+  }).filter((r) => r.length > 0).map((r) => r);
+}
+
+function clone(rows) {
+  return rows.map((row) => row.map((t) => (typeof t === "string" ? { token: t } : { ...t })));
+}
+
+function int(raw, def, min, name, warnings) {
+  if (raw === undefined || raw === null) return def;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < min) {
+    warnings.push(`${name}: expected a number >= ${min}; using ${def}`);
+    return def;
+  }
+  return Math.floor(raw);
+}
+
+function bool(raw, def, name, warnings) {
+  if (raw === undefined || raw === null) return def;
+  if (typeof raw !== "boolean") {
+    warnings.push(`${name}: expected true or false; using ${def}`);
+    return def;
+  }
+  return raw;
+}
+
+function oneOf(raw, values, def, name, warnings) {
+  if (raw === undefined || raw === null) return def;
+  if (!values.includes(raw)) {
+    warnings.push(`${name}: expected one of ${values.join(", ")}; using ${def}`);
+    return def;
+  }
+  return raw;
+}
+
+function connectors(raw, def, name, warnings) {
+  const out = { ...def };
+  if (raw === undefined || raw === null) return out;
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    warnings.push(`${name}: expected {branch, last, rail}; using defaults`);
+    return out;
+  }
+  for (const k of ["branch", "last", "rail"]) {
+    if (raw[k] === undefined) continue;
+    if (typeof raw[k] === "string" && raw[k].length > 0) out[k] = raw[k];
+    else warnings.push(`${name}.${k}: expected a non-empty string; using "${def[k]}"`);
+  }
+  return out;
+}
+
+function tokenLinkClick(raw, warnings) {
+  if (raw === undefined || raw === null) return "click";
+  if (typeof raw === "string") {
+    const v = raw.trim().toLowerCase();
+    if (v === "click" || v === "off") return v;
+    const parts = v.split("+").map((p) => p.trim());
+    if (parts.length && parts.every((p) => MODIFIERS.has(p))) return parts.join("+");
+  }
+  warnings.push(`token_link_click: expected click, off or a + separated modifier combination; using click`);
+  return "click";
+}
+
+function deriveColors(raw, theme, warnings) {
+  const given = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const t = theme || {};
+  const out = {};
+  for (const key of COLOR_KEYS) {
+    const own = given[key];
+    if (own !== undefined && own !== null) {
+      if (typeof own === "string" && HEX.test(own)) { out[key] = own; continue; }
+      warnings.push(`colors.${key}: expected #rgb, #rrggbb or #rrggbbaa; using the theme color`);
+    }
+    const [themeKey, alpha] = COLOR_DERIVATION[key];
+    const base = t[themeKey];
+    out[key] = typeof base !== "string" || !base ? null : alpha && /^#[0-9a-fA-F]{6}$/.test(base) ? base + alpha : base;
+  }
+  return out;
+}
+
+/** raw: the mod's props. Returns the full resolved config and the list of warnings. */
+export function resolveProps(raw, theme) {
+  const p = raw && typeof raw === "object" ? raw : {};
+  const warnings = [];
+  const D = DEFAULTS;
+  const groupGap = p.group_gap === undefined || p.group_gap === null ? null : int(p.group_gap, null, 0, "group_gap", warnings);
+  const cfg = {
+    space_rows: normalizeRows(p.space_rows, D.space_rows, SPACE_TOKENS, "space_rows", warnings),
+    agent_rows: normalizeRows(p.agent_rows, D.agent_rows, AGENT_TOKENS, "agent_rows", warnings),
+    agent_children: oneOf(p.agent_children, ["off", "collapsed", "expanded"], D.agent_children, "agent_children", warnings),
+    show_space_status: bool(p.show_space_status, D.show_space_status, "show_space_status", warnings),
+    show_default_branch: bool(p.show_default_branch, D.show_default_branch, "show_default_branch", warnings),
+    row_gap: int(p.row_gap, D.row_gap, 0, "row_gap", warnings),
+    subspace_row_gap: int(p.subspace_row_gap, D.subspace_row_gap, 0, "subspace_row_gap", warnings),
+    row_gap_after_agents_only: bool(p.row_gap_after_agents_only, D.row_gap_after_agents_only, "row_gap_after_agents_only", warnings),
+    group_gap: groupGap,
+    compact_tree: bool(p.compact_tree, D.compact_tree, "compact_tree", warnings),
+    tree_worktrees: connectors(p.tree_worktrees, D.tree_worktrees, "tree_worktrees", warnings),
+    tree_agents: connectors(p.tree_agents, D.tree_agents, "tree_agents", warnings),
+    connector_width: int(p.connector_width, D.connector_width, 1, "connector_width", warnings),
+    highlight_from: oneOf(p.highlight_from, ["row", "connector", "after_connector"], D.highlight_from, "highlight_from", warnings),
+    status_glyphs: normalizeGlyphMap(p.status_glyphs),
+    status_animation_ms: animationMs(p.status_animation_ms),
+    glyph_font: typeof p.glyph_font === "string" && p.glyph_font.trim() ? p.glyph_font.trim() : D.glyph_font,
+    token_link_click: tokenLinkClick(p.token_link_click, warnings),
+    token_link_underline: bool(p.token_link_underline, D.token_link_underline, "token_link_underline", warnings),
+    colors: deriveColors(p.colors, theme, warnings),
+    subagent_linger_ms: int(p.subagent_linger_ms, D.subagent_linger_ms, 0, "subagent_linger_ms", warnings),
+    subagent_fold: int(p.subagent_fold, D.subagent_fold, 1, "subagent_fold", warnings),
+    subagent_max_depth: int(p.subagent_max_depth, D.subagent_max_depth, 1, "subagent_max_depth", warnings),
+    transcript_debounce_ms: int(p.transcript_debounce_ms, D.transcript_debounce_ms, 0, "transcript_debounce_ms", warnings),
+    transcript_chunk_bytes: int(p.transcript_chunk_bytes, D.transcript_chunk_bytes, 1024, "transcript_chunk_bytes", warnings),
+  };
+  if (p.status_animation_ms !== undefined && p.status_animation_ms !== null && typeof p.status_animation_ms !== "number") {
+    warnings.push(`status_animation_ms: expected a number; using ${cfg.status_animation_ms}`);
+  }
+  return { cfg, warnings };
+}

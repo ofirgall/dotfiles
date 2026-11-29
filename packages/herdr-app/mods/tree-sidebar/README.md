@@ -1,0 +1,95 @@
+# tree-sidebar
+
+The spaces list as one tree (port of the fork's sidebar): each space is a row, worktree
+spaces hang under their main checkout, and each space's agents hang under it with
+connectors. Agents get one number down the whole tree, spaces get jump numbers, and
+Claude subagents and background shells show beside their agent. Set props in the layout
+file (`content.props` of the `tree-sidebar` block); a layout reload applies them
+(`dev-app do layout.switch --name ofir`; layout files do not hot-reload through symlinks).
+
+## Props
+
+Every prop is optional; an invalid value is reported (`tree-sidebar` warning) and the default is used.
+
+### Rows
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `space_rows` | `[["status","name"],["branch","git_status"]]` | Rows of a space: a list of token lists (a flat list is one row). A token is a name or `{token, fg, bold, dim, focused:{fg,bold,dim}}`. Space tokens: `index name workspace status state_icon state_text branch git_status spacer`, and `$custom` (text from a terminal label of that name). `index` takes `format` (one `{}`, at most 16 chars). |
+| `agent_rows` | `[["status","tab"]]` | Rows of an agent. Tokens: `agent_index agent_index_focused name workspace tab tab_stripped status state_icon state_text title terminal_title pane agent spacer`, `$custom`. `tab_stripped` takes `prefix` (one `{}`, at most 32 chars) and drops a leading `N\| ` from the tab name. |
+| `agent_children` | `"expanded"` | `off` (agents hidden), `collapsed`, or `expanded`. |
+| `show_space_status` | `true` | Show the `status` token on space rows. `false` hides it there; agent rows keep theirs. |
+| `show_default_branch` | `false` | Show the branch token when it is the default branch. |
+
+### Spacing and tree
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `row_gap` | `0` | Blank lines after each top-level space. |
+| `subspace_row_gap` | `0` | Blank lines after each worktree subspace. |
+| `row_gap_after_agents_only` | `false` | Gaps only after spaces that show their agents. |
+| `group_gap` | `null` | Gap between worktree groups; `null` uses `row_gap`. |
+| `compact_tree` | `true` | Compact tree layout. |
+| `tree_worktrees` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for worktree spaces (give only the keys to change). |
+| `tree_agents` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for agents under a space. |
+| `connector_width` | `2` | Width of a connector in columns. |
+| `highlight_from` | `"row"` | Where the focus highlight starts: `row`, `connector`, or `after_connector`. |
+
+### Status glyphs and links
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `status_glyphs` | `{}` | Per status (`blocked working done idle unknown`) a string or a list of frames (animated). Unset statuses use the built-in dots. |
+| `status_animation_ms` | `120` | Frame interval of animated glyphs. |
+| `glyph_font` | `"JetBrainsMono Nerd Font"` | Font of the status glyphs, so Nerd Font icons in `status_glyphs` render (same as pull-requests). |
+| `token_link_click` | `"click"` | What opens a linked token: `click`, `off`, or modifiers such as `cmd` or `ctrl+alt`. |
+| `token_link_underline` | `true` | Underline linked tokens. |
+
+### Colors
+
+`colors` takes `#rgb`, `#rrggbb` or `#rrggbbaa` per key; unset keys derive from the theme.
+
+| Key | Theme default |
+|---|---|
+| `index`, `index_focused` | `ansi4`, `ansi12` |
+| `tab`, `tab_focused` | `ansi5`, `ansi13` |
+| `agent_index`, `agent_index_focused` | `ansi5`, `ansi13` |
+| `subagent`, `subagent_focused` | `ansi3` at 65% alpha (`a6`), `ansi11` |
+| `shell`, `shell_focused` | `ansi6` at 65% alpha, `ansi14` |
+| `connector` | `dim` |
+
+### Subagents and transcripts
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `subagent_linger_ms` | `30000` | How long a finished subagent stays listed. |
+| `subagent_fold` | `10` | Subagent rows shown before folding the rest. |
+| `subagent_max_depth` | `6` | Deepest subagent nesting shown. |
+| `transcript_debounce_ms` | `250` | Wait after a transcript change before reading it. |
+| `transcript_chunk_bytes` | `4194304` | Largest chunk read from a transcript (min 1024). |
+
+## Keys
+
+The bindings live in `.local/keys.json` (shared into the installed home as `~/.config/herdr-app/keys.json`).
+A mod command is `tree-sidebar.<name>`.
+
+| Key | Action |
+|---|---|
+| `ctrl-alt-1` ... `ctrl-alt-9`, `ctrl-alt-0` | `tree-sidebar.space-1` ... `space-9`, `space-0` (the tenth space), following the displayed jump numbers |
+| `ctrl-1` ... `ctrl-9` | `tree-sidebar.agent-1` ... `agent-9` (the numbered agents in the tree) |
+| `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped) |
+| `ctrl-alt-.` / `ctrl-alt-,` | `space.next` / `space.prev` |
+| `alt-1` ... `alt-9` | `tab.select:1` ... `9` |
+| `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers) |
+| `ctrl-b a` | `tree-sidebar.toggle-subagents` |
+| unbound | `next-entry`, `prev-entry` (step over spaces and agents), `move-up`, `move-down` (reorder), `toggle-history` |
+
+`ctrl-b` as a prefix is a two-keystroke binding, so a program in the terminal no longer receives a plain `ctrl-b`
+(tmux, readline). The shipped `ctrl-1..9` space jumps and `cmd-1..9` stay as in the defaults except `ctrl-1..9`,
+which now focus agents.
+
+## Files
+
+`main.js` (view, commands, activity wiring), `props.js` (defaults, validation), `tokens.js`, `tree.js`,
+`numbering.js`, `commands.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
+`reader.js`, `doc.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.

@@ -1,0 +1,28 @@
+# tab-status
+
+The shipped tab bar (select, close, rename, drag, wheel, side-panel buttons) plus each tab's most
+urgent agent status: a glyph in the label and a status-colored tab background (fork
+`ui.tab_status`). Urgency is blocked > working > done > idle, computed from `agents()` per tab
+(kept sub-agents are ignored). It is not `tab.status`, whose order differs. A tab with no agent
+looks as before.
+
+## Props
+
+| Prop | Default | Meaning |
+|---|---|---|
+| `status_glyphs` | `{}` | Per status (`blocked working done idle unknown`) a string or a list of frames. Defaults: `●` for blocked/working/done, `○` idle, `·` unknown. A list animates natively (`.frames`). |
+| `glyph_font` | `"JetBrainsMono Nerd Font"` | Font of the status glyph, so Nerd Font icons in `status_glyphs` render. |
+| `status_animation_ms` | `120` | Frame interval for animated glyphs (minimum 16). |
+| `glyph_position` | `"before"` | `"before"` or `"after"` the tab name. |
+| `status_colors` | `{}` | Per status hex color. Unset statuses use the theme's `blocked/working/done/idle`. |
+| `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color fades toward the plain tab color. |
+
+`ofir` layout: the fork's `status_icons` (Nerd Font blocked/done/idle glyphs, braille spinner for working, 80 ms) and `ui.tab_status` colors with `inactive_dim: 42`.
+
+Example: `{"glyph_position": "after", "inactive_dim": 42, "status_colors": {"blocked": "#cf1313", "working": "#fa7900", "done": "#1e88ff", "idle": "#5CB317"}}`
+
+## Files
+
+`main.js` (tabs copy, label content changed), `status.js` (pure: per-tab selection, props, colors),
+`glyphs.js` (byte-identical copy of `tree-sidebar/glyphs.js`; never edit it here). Tests: `bun test`
+(`make test-mods`).
