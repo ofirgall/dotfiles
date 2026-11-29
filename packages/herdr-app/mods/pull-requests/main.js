@@ -205,7 +205,7 @@ export default class PullRequests extends View {
     const empty = !slugs.length;
     if (this.fault) rows.push(div().text_size(10).text_color(t.ansi1).child(this.fault));
     const note = value && value.error && !slugs.some((s) => repos[s].error) ? value.error : null;
-    return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
+    return v_flex().size_full().min_h(0).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
       .child(h_flex().h(31).pl(16).pr(10).flex_none().items_center().text_size(11.5).text_color(c.header).child("Pull requests"))
       .when(Boolean(note), (el) => el.child(div().flex_none().px(16).pb(4).text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + note)))
       .child(v_flex().flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
