@@ -1,0 +1,7 @@
+schema = 1
+name = "shortkeys"
+description = "Shortkeys (custom keyboard shortcuts for Chrome); the shortcuts are imported by hand"
+when = 'gui'
+
+[providers.browser-ext]
+chrome = "logpjaacgmcbpdkdchjiaagddngobkck"
