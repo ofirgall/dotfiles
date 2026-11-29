@@ -1,0 +1,10 @@
+schema = 1
+name = "psfzf"
+description = "PSFzf PowerShell module (fzf key bindings and completion); pwsh-conf configures it"
+when = 'os = "windows"'
+requires = ["pwsh", "fzf"]
+
+# pwsh-conf/plugins.ps1 still installs the module on first shell start when it is missing; declaring it here
+# makes dots install it ahead of that, as the same current-user module.
+[providers.psmodule]
+name = "PSFzf"

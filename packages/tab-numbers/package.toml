@@ -1,0 +1,7 @@
+schema = 1
+name = "tab-numbers"
+description = "Chrome: show tab numbers"
+when = 'gui'
+
+[providers.browser-ext]
+chrome = "pflnpcinjbcfefgbejjfanemlgcfjbna"

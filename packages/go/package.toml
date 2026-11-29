@@ -1,27 +1,19 @@
 schema = 1
 name = "go"
-description = "Go toolchain: brew on macOS; Linux tarball in ~/.local/go (no sudo, any arch)"
+description = "Go toolchain: brew on macOS; Linux tarball from go.dev in a dots-owned dir (no sudo, any arch)"
 bin = "go"
 providers_only = true
-requires = [{ name = "curl", when = 'os = "linux"' }]
 
 [providers.brew]
 
-# TODO(dots-migration): replace with archive provider (task 7.1, ARCH §5.2.5)
-[providers.script]
+# Linux: the go.dev tarball in a dots-owned dir (no sudo, any arch); `bin/go` and `bin/gofmt` are linked into
+# ~/.local/bin. The version is the latest one go.dev publishes.
+[providers.archive]
 when    = 'os = "linux"'
-check   = "test -x $HOME/.local/go/bin/go"
-version = "$HOME/.local/go/bin/go version | awk '{print $3}' | sed 's/^go//'"
-latest  = "curl -fsSL 'https://go.dev/VERSION?m=text' | head -1 | sed 's/^go//'"
-install = '''
-source "$DOTS_LIB/arch.sh"
-ver=$(curl -fsSL 'https://go.dev/VERSION?m=text' | head -1)
-tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-curl -fsSL "https://dl.google.com/go/${ver}.linux-$(dots_arch go).tar.gz" -o "$tmp/go.tar.gz"
-rm -rf "$HOME/.local/go"
-mkdir -p "$HOME/.local"
-tar -C "$HOME/.local" -xzf "$tmp/go.tar.gz"
-'''
+url     = "https://go.dev/dl/go{version}.{os}-{arch|go}.tar.gz"
+latest  = { url = "https://go.dev/VERSION?m=text", parse = "regex:^go(\\S+)" }
+extract = { strip = 1, to = "{data}/go" }
+bins    = ["bin/go", "bin/gofmt"]
 
 [env]
-path = ["~/.local/go/bin", "~/go/bin"]
+path = ["~/go/bin"]

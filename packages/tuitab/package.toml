@@ -5,4 +5,19 @@ bin = "tuitab"
 bins = ["tuitab", "ttab", "ttb"]
 providers_only = true
 
+# macOS and Windows build from crates.io. Its lockfile no longer builds on current rustc, so no --locked.
 [providers.cargo]
+when   = 'not(os = "linux")'
+locked = false
+
+# Linux: the release binary. A source build compiles DuckDB's C++ (20+ minutes, and OOM in a 6 GB container).
+# The tarball ships only `tuitab`, not the `ttab`/`ttb` aliases.
+[providers.github-release]
+when    = 'os = "linux"'
+source  = "github:denisotree/tuitab"
+asset   = { linux-x86_64 = "x86_64-unknown-linux-gnu\\.tar\\.gz$", linux-aarch64 = "aarch64-unknown-linux-gnu\\.tar\\.gz$" }
+extract = { strip = 1 }
+bins    = ["tuitab"]
+
+[platform.linux]
+bins = ["tuitab"]

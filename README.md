@@ -36,7 +36,7 @@ The repo is a [dots](https://github.com/ofirgall/dots-manager) repo: packages, b
 [MIGRATION.md](MIGRATION.md) for how it was migrated from the old dotbot layout and what is still open.
 
 ```
-dots.toml           Repo manifest: provider priority, tags, interim custom providers
+dots.toml           Repo manifest: provider priority, tags, the bundled providers in use (gh-ext, herdr-plugin, pi-package, hyprpm, psmodule)
 machines/           Machine profiles: mac, linux-desktop, docker, remote
 bundles/            Named package sets (see below)
 packages/<name>/    One package each: package.toml, its config files, manual/*.md

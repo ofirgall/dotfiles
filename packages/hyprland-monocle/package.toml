@@ -1,0 +1,13 @@
+schema = 1
+name = "hyprland-monocle"
+description = "hyprpm plugin: monocle layout (ofirgall fork)"
+when = 'all(os = "linux", gui)'
+requires = ["git"]
+
+# FIXME: use native monocle layout when upgrading hyprland
+[providers.hyprpm]
+name   = "hyprland-monocle"
+source = "https://github.com/ofirgall/hyprland-monocle"
+
+[hooks]
+post_install = "hyprpm enable monocle && hyprpm reload -n"

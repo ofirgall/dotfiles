@@ -1,0 +1,7 @@
+schema = 1
+name = "tampermonkey"
+description = "Tampermonkey (userscripts for Chrome); the scripts are imported by hand"
+when = 'gui'
+
+[providers.browser-ext]
+chrome = "dhdgffkkebhmkfjojejmpbldmpobfkfo"

@@ -1,0 +1,7 @@
+schema = 1
+name = "vimium"
+description = "Vimium (vim keys for Chrome)"
+when = 'gui'
+
+[providers.browser-ext]
+chrome = "dbepggeogbaibhgnhhndojpepiihcmeb"

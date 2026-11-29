@@ -4,6 +4,8 @@ description = "Windows desktop: komorebi + whkd + yasb, kanata, Flow Launcher, t
 packages = [
   "komorebi", "whkd", "yasb", "kanata", "flow-launcher",
   "noctty", "wezterm",
-  "fonts-windows", "font-nerdwand-windows",
+  # Nerd Fonts + Maple + Cilantro: the per-font packages, placed by the `font` provider (was the fonts-windows script)
+  "font-caskaydia-cove", "font-ubuntu-mono", "font-jetbrains-mono", "font-iosevka-term", "font-commit-mono",
+  "font-0xproto", "font-recursive-mono", "font-maple-mono", "font-nerdwand-windows",
   "desktop-shortcuts",
 ]

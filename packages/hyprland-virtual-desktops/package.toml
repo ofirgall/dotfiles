@@ -1,0 +1,15 @@
+schema = 1
+name = "hyprland-virtual-desktops"
+description = "hyprpm plugin: virtual desktops (ofirgall fork)"
+when = 'all(os = "linux", gui)'
+requires = ["git"]
+# `hyprland-plugin-deps` (apt meta package needed to build the plugins) comes with the Hyprland install, see
+# ../hyprland/manual/install.md; it is not in Ubuntu's archive, so it cannot be an apt package here.
+
+# hyprpm lists the repository under its repo name; the plugin inside it is `virtual-desktops`.
+[providers.hyprpm]
+name   = "hyprland-virtual-desktops"
+source = "https://github.com/ofirgall/hyprland-virtual-desktops"
+
+[hooks]
+post_install = "hyprpm enable virtual-desktops && hyprpm reload -n"
