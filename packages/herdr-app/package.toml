@@ -74,6 +74,10 @@ dst = "~/.config/herdr-app/mods/notify"
 src = "mods/copy-mode"
 dst = "~/.config/herdr-app/mods/copy-mode"
 
+[[files]]
+src = "mods/sizes"
+dst = "~/.config/herdr-app/mods/sizes"
+
 # `ofir-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links).
 [[files]]
 src = "bin/ofir-link"

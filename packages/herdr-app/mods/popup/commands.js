@@ -28,7 +28,8 @@ export const COMMANDS = {
 
 // Not popups: run in the background with a toast for the outcome (TUI prefix+r).
 export const BACKGROUND = {
-  reload: { title: "Reload config", cmd: "dots apply herdr-app --files-only --yes" },
+  // Touching the layout links makes the app reread them: it watches its own folder, not the link targets.
+  reload: { title: "Reload config", cmd: "dots apply herdr-app --files-only --yes && touch -h ~/.config/herdr-app/layouts/*.json" },
 };
 
 /**
