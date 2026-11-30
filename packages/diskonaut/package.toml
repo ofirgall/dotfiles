@@ -1,0 +1,9 @@
+schema = 1
+name = "diskonaut"
+bin = "diskonaut"
+providers_only = true
+
+[providers.brew]
+
+
+[providers.cargo]

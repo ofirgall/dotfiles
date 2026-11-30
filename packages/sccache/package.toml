@@ -1,0 +1,9 @@
+schema = 1
+name = "sccache"
+description = "shared compiler cache; cargo-config sets it as the rustc wrapper"
+bin = "sccache"
+providers_only = true
+
+[providers.brew]
+
+[providers.cargo]

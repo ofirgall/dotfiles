@@ -10,7 +10,7 @@ packages = [
   # toolchains
   "go", "node", "npm-prefix", "bun",
   # CLIs
-  "fx", "btop", "bottom", "du-dust", "jless", "jless-build-deps", "igrep", "broot", "tuitab", "lumen",
+  "fx", "btop", "bottom", "du-dust", "diskonaut", "sccache", "cargo-config", "jless", "jless-build-deps", "igrep", "broot", "tuitab", "lumen",
   "ftdv", "hunk", "yazi", "yq", "yj", "ez-workspaces", "hop", "playgrounds",
   "cargo-audit", "cargo-nextest", "comrak", "lazydiff", "mermaid-rs-renderer", "eza", "just", "tree",
   "fzy", "glow",

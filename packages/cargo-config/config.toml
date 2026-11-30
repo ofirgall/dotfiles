@@ -1,0 +1,13 @@
+# Global cargo config, linked from ~/dotfiles/packages/cargo-config.
+
+[build]
+# Share compiled crates across every project and worktree (no target-dir locking).
+rustc-wrapper = "sccache"
+
+[profile.dev]
+# file:line backtraces without full debug info: target/ dirs shrink 2-3x
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+# no debug info for dependencies at all
+debug = false
