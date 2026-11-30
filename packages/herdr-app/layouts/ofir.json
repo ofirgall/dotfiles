@@ -9,8 +9,8 @@
   ],
   "background": "canvas",
   "terminal_padding": [
-    14,
-    12
+    4,
+    2
   ],
   "divider": {
     "width": 1,
@@ -189,34 +189,28 @@
         {
           "id": "work-body",
           "type": "row",
-          "padding": 8,
-          "gap": 8,
+          "padding": 0,
+          "gap": 0,
           "children": [
             {
               "id": "main",
               "type": "block",
+              "background": "#2a3352",
               "content": {
                 "tab": "active",
                 "pane": {
-                  "gap": 8,
-                  "radius": 10,
+                  "gap": 2,
                   "background": "background",
-                  "lone": true,
+                  "lone": false,
+                  "focus_lone": false,
+                  "focus_edges": "shared",
                   "border": {
-                    "width": 1,
+                    "width": 0,
                     "color": "border"
                   },
                   "focus": {
                     "width": 1,
                     "color": "accent"
-                  },
-                  "header": {
-                    "content": {
-                      "mod": "pane"
-                    },
-                    "height": 30,
-                    "position": "top",
-                    "reveal": "always"
                   }
                 }
               }
