@@ -187,7 +187,7 @@ function agentRow(t, cfg, a, ctx) {
     .child(div().flex_1())
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
-  const row = v_flex().id(`cards-agent-${a.address}`).relative().px(7).rounded(6).min_w(0).cursor_pointer()
+  const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
     .tooltip(tip)
     .when(a.focused, (el) => el.bg(alpha(focusColor, 0.1)))
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
@@ -237,7 +237,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n"))
     // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
     // are blue, agent numbers purple; size and color carry the hierarchy.
-    .child(div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub ? 400 : 700)
+    .child(div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub && !n.active ? 400 : 700)
       .text_color(n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim).child(String(jump ?? "")))
     .child(div().when(Boolean(showBranch), (el) => el.flex_none()).when(!showBranch, (el) => el.flex_initial().min_w(0).truncate())
       .text_size(sub ? sz.worktree : sz.space).font_weight(sub ? 400 : 700)
