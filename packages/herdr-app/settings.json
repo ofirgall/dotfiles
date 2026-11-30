@@ -5,7 +5,7 @@
   },
   "font": "Nerdwand Mono",
   "font_weight": 300,
-  "font_size": 13,
+  "font_size": 14,
   "font_ligatures": false,
   "terminal_line_height": 1,
   "terminal_cell_width": 1,
@@ -14,6 +14,7 @@
   "ui_font": "Nerdwand Mono",
   "telemetry": false,
   "pane_scrollbars": false,
+  "cursor_trail": 200,
   "minimum_contrast": 1,
   "option_as_alt": "on",
   "theme": "ofirkai"
