@@ -129,8 +129,9 @@ export default class Tabs extends View {
       return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
-                // An agent's status colors only the border (and its mark); the tab keeps its own fill.
-        .border(1).border_color(look ? look.bg : c.active ? t.border : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
+        // An agent's status colors only the border (and its mark), and the tab keeps its own fill;
+        // without one, the selected tab's border is `active_border`.
+        .border(1).border_color(look ? look.bg : c.active ? t[sp.activeBorder] ?? sp.activeBorder : t.chrome).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
         .hover(s => s.bg(t.hover))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {

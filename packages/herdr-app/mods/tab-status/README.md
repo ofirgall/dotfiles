@@ -16,6 +16,7 @@ looks as before.
 | `glyph_position` | `"before"` | `"before"` or `"after"` the tab name. |
 | `status_colors` | `{}` | Per status hex color. Unset statuses use the theme's `blocked/working/done/idle`. |
 | `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color fades toward the plain tab color. |
+| `active_border` | `"accent"` | The selected tab's border: a theme color name or a hex color. An agent's status color takes priority over it. |
 
 `ofir` layout: the fork's `status_icons` (Nerd Font blocked/done/idle glyphs, braille spinner for working, 80 ms) and `ui.tab_status` colors with `inactive_dim: 42`.
 
