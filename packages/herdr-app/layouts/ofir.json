@@ -125,6 +125,7 @@
                     "index_focused": "#a6c4ff",
                     "tab": "#714fb0",
                     "tab_focused": "#c6a6ff",
+                    "agent_index_focused": "#d4bcff",
                     "subagent": "#968e4b",
                     "subagent_focused": "#e6db74",
                     "shell": "#398492",

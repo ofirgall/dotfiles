@@ -155,8 +155,8 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
 // ---- pieces
 
 /** A number (jump or agent number) in a fixed column at a row's left. */
-const number = (color, text, size) => div().flex_none().w(10).text_size(size).font_family(MONO)
-  .text_color(color).child(String(text));
+const number = (color, text, size, bold = false) => div().flex_none().w(10).text_size(size).font_family(MONO)
+  .when(bold, (el) => el.font_bold()).text_color(color).child(String(text));
 
 function chevron(t, id, open, onClick) {
   return div().id(id).flex_none().size(16).flex().items_center().justify_center().rounded(4)
@@ -179,7 +179,7 @@ function agentRow(t, cfg, a, ctx) {
   const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`].filter(Boolean).join("\n");
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
-    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index))
+    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused))
     .child(statusMark(t, cfg, a.status, 11))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
       .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(name))
@@ -193,7 +193,6 @@ function agentRow(t, cfg, a, ctx) {
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
-    .when(a.focused, (el) => el.child(div().absolute().left(0).top(5).h(12).w(2).rounded(1).bg(focusColor)))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;
