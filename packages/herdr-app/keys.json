@@ -156,6 +156,7 @@
     "ctrl-b space": "navigator.open",
     "ctrl-b alt-n": "auto-rename.reset",
     "ctrl-b m": "notify.toggle",
+    "alt-c": "copy-mode.enter",
     "alt-`": "history.last-tab",
     "alt-=": "history.last-tab",
     "alt--": "history.last-tab",

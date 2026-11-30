@@ -70,6 +70,10 @@ dst = "~/.config/herdr-app/mods/auto-rename"
 src = "mods/notify"
 dst = "~/.config/herdr-app/mods/notify"
 
+[[files]]
+src = "mods/copy-mode"
+dst = "~/.config/herdr-app/mods/copy-mode"
+
 # `ofir-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links).
 [[files]]
 src = "bin/ofir-link"

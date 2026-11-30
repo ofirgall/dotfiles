@@ -307,6 +307,16 @@
           }
         },
         {
+          "id": "copy-mode",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "copy-mode"
+          }
+        },
+        {
           "id": "popup",
           "type": "block",
           "size": {
