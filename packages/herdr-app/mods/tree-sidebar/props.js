@@ -32,6 +32,7 @@ export const DEFAULTS = {
   token_link_click: "click",
   token_link_underline: true,
   colors: {},
+  text_sizes: {},
   subagent_linger_ms: 30000,
   subagent_fold: 10,
   subagent_max_depth: 6,
@@ -54,6 +55,37 @@ const COLOR_DERIVATION = {
   connector: ["dim"],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
+
+// Text sizes of the cards style, px at zoom 1.
+export const TEXT_SIZES = {
+  space: 14.5, // a main space's name, e.g. "dotfiles"
+  worktree: 12.5, // a worktree's name
+  space_index: 11, // a space's jump number
+  branch: 10.5, // the branch and its ahead/behind counts
+  notify: 11.5, // the watched-command bell
+  pr: 11, // PR tokens
+  summary: 10.5, // status counts on a folded card
+  agent: 12.5, // an agent's name
+  agent_detail: 11.5, // what it's doing
+  agent_index: 11, // an agent's number
+  activity: 11.5, // a subagent's or shell's description
+  activity_mono: 11, // a shell's command, its $ chip and the activity marks
+  activity_timing: 10.5, // how long it ran
+  activity_kind: 10.5, // a subagent's kind pill
+  running: 11.5, // the running count beside an agent
+  fold: 11, // "+N more"
+};
+
+function textSizes(raw, warnings) {
+  const given = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const out = { ...TEXT_SIZES };
+  for (const [key, v] of Object.entries(given)) {
+    if (!(key in TEXT_SIZES)) { warnings.push(`text_sizes.${key}: unknown; expected one of ${Object.keys(TEXT_SIZES).join(", ")}`); continue; }
+    if (typeof v === "number" && v >= 6 && v <= 40) out[key] = v;
+    else warnings.push(`text_sizes.${key}: expected a number from 6 to 40; using ${TEXT_SIZES[key]}`);
+  }
+  return out;
+}
 
 const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const MODIFIERS = new Set(["ctrl", "control", "alt", "option", "cmd", "command", "super", "meta", "hyper"]);
@@ -229,6 +261,7 @@ export function resolveProps(raw, theme) {
     token_link_click: tokenLinkClick(p.token_link_click, warnings),
     token_link_underline: bool(p.token_link_underline, D.token_link_underline, "token_link_underline", warnings),
     colors: deriveColors(p.colors, theme, warnings),
+    text_sizes: textSizes(p.text_sizes, warnings),
     subagent_linger_ms: int(p.subagent_linger_ms, D.subagent_linger_ms, 0, "subagent_linger_ms", warnings),
     subagent_fold: int(p.subagent_fold, D.subagent_fold, 1, "subagent_fold", warnings),
     subagent_max_depth: int(p.subagent_max_depth, D.subagent_max_depth, 1, "subagent_max_depth", warnings),

@@ -47,36 +47,36 @@ function statusMark(t, cfg, status, size = 12) {
 }
 
 /** A soft pill: text on its color at low alpha. */
-function pill(color, text, mono = false) {
+function pill(color, text, size, mono = false) {
   const el = div().flex_none().h(17).px(6).flex().items_center().rounded(9).bg(alpha(color, 0.16))
-    .text_size(10.5).text_color(color).child(text);
+    .text_size(size).text_color(color).child(text);
   return mono ? el.font_family(MONO) : el;
 }
 
 // ---- activity (subagents and background shells)
 
-function activityIcon(t, color, state, failed) {
-  if (failed) return div().flex_none().w(12).text_size(11).text_color(t.blocked).child("✕");
-  if (state === "interrupted") return div().flex_none().w(12).text_size(11).text_color(t.working).child("!");
+function activityIcon(t, color, state, failed, size) {
+  if (failed) return div().flex_none().w(12).text_size(size).text_color(t.blocked).child("✕");
+  if (state === "interrupted") return div().flex_none().w(12).text_size(size).text_color(t.working).child("!");
   if (state === "running") return h_flex().flex_none().w(12).justify_center().child(svg(`${ICONS}/spinner.svg`).size(10).text_color(color).spin(1100));
   return h_flex().flex_none().w(12).justify_center().child(svg(`${ICONS}/check.svg`).size(10).text_color(alpha(color, 0.7)));
 }
 
-function activityLine(t, id, { icon, chip, text, mono, timing, color, tooltip, depth, focus, live }) {
+function activityLine(t, sz, id, { icon, chip, text, mono, timing, color, tooltip, depth, focus, live }) {
   const row = h_flex().id(id).h(20).gap(6).items_center().min_w(0).pl(depth * 12).rounded(5)
     .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.05)))
     .on_click((e, cx) => { cx.stop_propagation(); focus(e, cx); })
     .child(icon);
   if (chip) row.child(chip);
-  row.child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(live ? alpha(color, 0.95) : alpha(color, 0.6))
-    .when(Boolean(mono), (el) => el.font_family(MONO).text_size(11)).child(text));
-  if (timing) row.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.dim).child(timing));
+  row.child(div().flex_1().min_w(0).truncate().text_size(sz.activity).text_color(live ? alpha(color, 0.95) : alpha(color, 0.6))
+    .when(Boolean(mono), (el) => el.font_family(MONO).text_size(sz.activity_mono)).child(text));
+  if (timing) row.child(div().flex_none().text_size(sz.activity_timing).font_family(MONO).text_color(t.dim).child(timing));
   if (tooltip) row.tooltip(tooltip);
   return row;
 }
 
-function foldButton(t, id, label, onClick) {
-  return div().id(id).h(20).px(6).flex().items_center().rounded(5).text_size(11).text_color(t.dim)
+function foldButton(t, size, id, label, onClick) {
+  return div().id(id).h(20).px(6).flex().items_center().rounded(5).text_size(size).text_color(t.dim)
     .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.06)).text_color(t.foreground))
     .on_mouse_down("left", stop).on_mouse_up("left", stop)
     .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); }).child(label);
@@ -98,12 +98,13 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
   const subColor = (a.focused ? cfg.colors.subagent_focused : cfg.colors.subagent) || t.muted;
   const shellColor = (a.focused ? cfg.colors.shell_focused : cfg.colors.shell) || subColor;
   const id = `cards-act-${a.address}`;
+  const sz = cfg.text_sizes;
 
   const controls = h_flex().flex_none().gap(2).items_center()
     .when(running > 0, (el) => el.child(div().id(`${id}-count`).flex_none().on_mouse_down("left", stop).on_mouse_up("left", stop)
       .on_click((_e, cx) => { cx.stop_propagation(); actions.toggleExpanded(a.address); })
       .tooltip(expanded ? "Hide subagents and shells" : "Show subagents and shells")
-      .child(div().px(3).text_size(11.5).font_weight(600).text_color(t.working).child(String(running)))))
+      .child(div().px(3).text_size(sz.running).font_weight(600).text_color(t.working).child(String(running)))))
     .child(div().id(`${id}-history`).flex_none().size(18).flex().items_center().justify_center().rounded(5)
       .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
       .tooltip(inHistory ? "Show current subagents" : "Show subagent history")
@@ -121,26 +122,26 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
   const lines = [];
   let live = false;
   const sf = foldList(subs, limit, view.showAllSubagents);
-  if (sf.fold) lines.push(foldButton(t, `${id}-fold`, sf.hidden > 0 ? `+${sf.hidden} more` : "show fewer", () => actions.toggleShowAll("subagents", a.address)));
+  if (sf.fold) lines.push(foldButton(t, sz.fold, `${id}-fold`, sf.hidden > 0 ? `+${sf.hidden} more` : "show fewer", () => actions.toggleShowAll("subagents", a.address)));
   treeShape(sf.rows).forEach(({ row: r }, i) => {
     if (!inHistory) live = true;
     const text = r.description ? firstLine(r.description) : r.kind;
-    lines.push(activityLine(t, `${id}-sub-${r.id}-${i}`, {
-      icon: activityIcon(t, subColor, r.state, false),
-      chip: r.description ? pill(subColor, r.kind) : null,
+    lines.push(activityLine(t, sz, `${id}-sub-${r.id}-${i}`, {
+      icon: activityIcon(t, subColor, r.state, false, sz.activity_mono),
+      chip: r.description ? pill(subColor, r.kind, sz.activity_kind) : null,
       text, timing: r.timing, color: subColor, depth: r.depth, focus, live: r.state === "running",
       tooltip: r.description ? `${r.kind}: ${firstLine(r.description)}` : r.kind,
     }));
   });
   const hf = foldList(shellList, limit, view.showAllShells);
-  if (hf.fold) lines.push(foldButton(t, `${id}-shellfold`, hf.hidden > 0 ? `+${hf.hidden} more` : "show fewer", () => actions.toggleShowAll("shells", a.address)));
+  if (hf.fold) lines.push(foldButton(t, sz.fold, `${id}-shellfold`, hf.hidden > 0 ? `+${hf.hidden} more` : "show fewer", () => actions.toggleShowAll("shells", a.address)));
   hf.rows.forEach((s, i) => {
     if (!inHistory) live = true;
     const failed = s.state === "failed" || s.state === "killed";
     const state = s.state === "running" ? "running" : s.state === "interrupted" ? "interrupted" : "done";
-    lines.push(activityLine(t, `${id}-shell-${s.id}-${i}`, {
-      icon: activityIcon(t, shellColor, state, failed),
-      chip: div().flex_none().font_family(MONO).text_size(11).font_bold().text_color(shellColor).child(s.kind === "monitor" ? "~" : "$"),
+    lines.push(activityLine(t, sz, `${id}-shell-${s.id}-${i}`, {
+      icon: activityIcon(t, shellColor, state, failed, sz.activity_mono),
+      chip: div().flex_none().font_family(MONO).text_size(sz.activity_mono).font_bold().text_color(shellColor).child(s.kind === "monitor" ? "~" : "$"),
       text: s.description ? firstLine(s.description) : firstLine(s.command), mono: !s.description,
       timing: s.timing, color: shellColor, depth: 0, focus, live: s.state === "running",
       tooltip: `${s.kind === "monitor" ? "monitor" : "shell"}: ${firstLine(s.command)}`,
@@ -154,7 +155,7 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
 // ---- pieces
 
 /** A number (jump or agent number) in a fixed column at a row's left. */
-const number = (color, text) => div().flex_none().w(10).text_size(11).font_family(MONO)
+const number = (color, text, size) => div().flex_none().w(10).text_size(size).font_family(MONO)
   .text_color(color).child(String(text));
 
 function chevron(t, id, open, onClick) {
@@ -178,11 +179,11 @@ function agentRow(t, cfg, a, ctx) {
   const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`].filter(Boolean).join("\n");
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
-    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? ""))
+    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index))
     .child(statusMark(t, cfg, a.status, 11))
-    .child(div().flex_initial().min_w(0).truncate().text_size(12.5)
+    .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
       .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(name))
-    .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(detail)))
+    .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
@@ -203,7 +204,7 @@ function agentRow(t, cfg, a, ctx) {
 function prBits(t, cfg, pr) {
   const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, index: cfg.colors.index || t.accent };
   return prTokens(pr).map((k) => {
-    const el = h_flex().id(`pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(11)
+    const el = h_flex().id(`pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(cfg.text_sizes.pr)
       .text_color(tone[k.tone] ?? t.muted).tooltip(k.tip)
       .when(Boolean(k.pulse), (x) => x.loop("opacity", { from: 0.35, to: 1, period: 1200 }))
       .child(div().font_family(cfg.glyph_font).child(k.text))
@@ -218,7 +219,7 @@ function prBits(t, cfg, pr) {
 function summaryDots(t, cfg, agents) {
   return h_flex().flex_none().gap(5).items_center().children(statusSummary(agents).map(({ status, count }) =>
     h_flex().gap(2).items_center().child(statusMark(t, cfg, status, 9))
-      .when(count > 1, (el) => el.child(div().text_size(10.5).font_family(MONO).text_color(t.dim).child(String(count))))));
+      .when(count > 1, (el) => el.child(div().text_size(cfg.text_sizes.summary).font_family(MONO).text_color(t.dim).child(String(count))))));
 }
 
 /** One space's card. `sub`: a worktree card under its main space's. */
@@ -231,21 +232,22 @@ function spaceCard(t, cfg, n, ctx, sub) {
   const showBranch = branch && branch !== n.name && (cfg.show_default_branch || !["main", "master"].includes(branch));
   const g = n.git;
   const pr = ctx.prOf(branch);
+  const sz = cfg.text_sizes;
 
   const header = h_flex().h(26).gap(6).items_center().min_w(0).px(6)
     .tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n"))
     // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
     // are blue, agent numbers purple; size and color carry the hierarchy.
-    .child(div().flex_none().w(10).text_size(11).font_family(MONO).font_weight(sub ? 400 : 700)
+    .child(div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub ? 400 : 700)
       .text_color(n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim).child(String(jump ?? "")))
     .child(div().when(Boolean(showBranch), (el) => el.flex_none()).when(!showBranch, (el) => el.flex_initial().min_w(0).truncate())
-      .text_size(sub ? 12.5 : 14.5).font_weight(sub ? 400 : 700)
+      .text_size(sub ? sz.worktree : sz.space).font_weight(sub ? 400 : 700)
       .text_color(sub ? alpha(cfg.colors.index_focused || t.accent, n.active ? 1 : 0.85) : t.foreground).child(n.name))
-    .when(Boolean(showBranch), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(10.5).font_family(MONO).text_color(alpha(t.foreground, 0.38)).child(branch)))
-    .when(g?.ahead > 0, (el) => el.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.idle).child(`↑${g.ahead}`)))
-    .when(g?.behind > 0, (el) => el.child(div().flex_none().text_size(10.5).font_family(MONO).text_color(t.blocked).child(`↓${g.behind}`)))
+    .when(Boolean(showBranch), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(sz.branch).font_family(MONO).text_color(alpha(t.foreground, 0.38)).child(branch)))
+    .when(g?.ahead > 0, (el) => el.child(div().flex_none().text_size(sz.branch).font_family(MONO).text_color(t.idle).child(`↑${g.ahead}`)))
+    .when(g?.behind > 0, (el) => el.child(div().flex_none().text_size(sz.branch).font_family(MONO).text_color(t.blocked).child(`↓${g.behind}`)))
     // The notify mod watches one of its terminals (ctrl-b m): the TUI's orange $notify bell.
-    .when(Boolean(ctx.watched?.(n.id)), (el) => el.child(div().id(`cards-notify-${n.id}`).flex_none().text_size(11.5).font_family(MONO).font_weight(700)
+    .when(Boolean(ctx.watched?.(n.id)), (el) => el.child(div().id(`cards-notify-${n.id}`).flex_none().text_size(sz.notify).font_family(MONO).font_weight(700)
       .text_color(NOTIFY_COLOR).tooltip("Watching a command: you'll be notified when it finishes").child(NOTIFY_GLYPH)))
     .child(div().flex_1())
     .when(!showAgents && n.agents.length > 0, (el) => el.child(summaryDots(t, cfg, n.agents)))

@@ -45,6 +45,23 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `token_link_click` | `"click"` | What opens a linked token: `click`, `off`, or modifiers such as `cmd` or `ctrl+alt`. |
 | `token_link_underline` | `true` | Underline linked tokens. |
 
+### Text sizes
+
+`text_sizes` sets the cards style's text sizes, px at zoom 1 (6 to 40); unset keys keep these defaults:
+
+| Key | Default | Text |
+|---|---|---|
+| `space`, `worktree` | `14.5`, `12.5` | A main space's name (e.g. "dotfiles"), a worktree's name |
+| `space_index` | `11` | A space's jump number |
+| `branch` | `10.5` | The branch and its ahead/behind counts |
+| `notify` | `11.5` | The watched-command bell |
+| `pr` | `11` | PR tokens |
+| `summary` | `10.5` | Status counts on a folded card |
+| `agent`, `agent_detail`, `agent_index` | `12.5`, `11.5`, `11` | An agent's name, what it's doing, its number |
+| `activity`, `activity_mono` | `11.5`, `11` | A subagent's or shell's description; a shell's command, its `$` chip and marks |
+| `activity_timing`, `activity_kind` | `10.5`, `10.5` | How long it ran; a subagent's kind pill |
+| `running`, `fold` | `11.5`, `11` | The running count beside an agent; "+N more" |
+
 ### Colors
 
 `colors` takes `#rgb`, `#rrggbb` or `#rrggbbaa` per key; unset keys derive from the theme.

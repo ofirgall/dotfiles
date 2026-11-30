@@ -132,6 +132,24 @@
                     "connector": "#5c6fae"
                   },
                   "style": "cards",
+                  "text_sizes": {
+                    "space": 12.5,
+                    "worktree": 12.5,
+                    "space_index": 11,
+                    "branch": 10.5,
+                    "notify": 11.5,
+                    "pr": 11,
+                    "summary": 10.5,
+                    "agent": 12.5,
+                    "agent_detail": 11.5,
+                    "agent_index": 11,
+                    "activity": 11.5,
+                    "activity_mono": 11,
+                    "activity_timing": 10.5,
+                    "activity_kind": 10.5,
+                    "running": 11.5,
+                    "fold": 11
+                  },
                   "glyph_font": "Nerdwand Mono"
                 }
               }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULTS, resolveProps, validateTemplate } from "../props.js";
+import { DEFAULTS, TEXT_SIZES, resolveProps, validateTemplate } from "../props.js";
 
 const theme = { ansi3: "#aabb00", ansi4: "#0000ff", ansi5: "#ff00ff", ansi6: "#00ffff", ansi11: "#111111",
   ansi12: "#121212", ansi13: "#131313", ansi14: "#141414", dim: "#555555", working: "#fa0" };
@@ -145,5 +145,16 @@ describe("resolveProps normalization and warnings", () => {
   });
   test("non-object raw", () => {
     expect(resolveProps(null, theme).warnings).toEqual([]);
+  });
+});
+
+describe("text_sizes", () => {
+  test("defaults, overrides and rejects", () => {
+    expect(resolveProps({}, theme).cfg.text_sizes).toEqual(TEXT_SIZES);
+    const { cfg, warnings } = resolveProps({ text_sizes: { space: 16, worktree: "big", agent: 99, nope: 12 } }, theme);
+    expect(cfg.text_sizes.space).toBe(16);
+    expect(cfg.text_sizes.worktree).toBe(TEXT_SIZES.worktree);
+    expect(cfg.text_sizes.agent).toBe(TEXT_SIZES.agent);
+    expect(warnings.filter((w) => w.startsWith("text_sizes.")).length).toBe(3);
   });
 });
