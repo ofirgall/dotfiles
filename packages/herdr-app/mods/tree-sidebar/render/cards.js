@@ -147,7 +147,7 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
     }));
   });
   if (!lines.length) return { block: null, controls, live };
-  const block = v_flex().ml(22).pl(8).border_l(1).border_color(alpha(subColor, 0.25)).gap(0).children(lines);
+  const block = v_flex().ml(22).pl(8).border_l(1).border_color(cfg.colors.connector || alpha(subColor, 0.25)).gap(0).children(lines);
   return { block, controls, live };
 }
 
@@ -283,16 +283,20 @@ function spaceCard(t, cfg, n, ctx, sub) {
  * on drawn elbows. ctx: { t, cfg, jumps, numbers, now, programOf(address),
  * prOf(branch), watched(spaceId), activityOf(agent), focusAgent(address), handlers(node) }.
  */
+/** Space between a space's card and its worktree cards (px). */
+export const CARD_GAP = 10;
+
 export function cardGroup({ main, worktrees }, ctx) {
   const { t, cfg } = ctx;
-  const group = v_flex().gap(2).min_w(0).child(spaceCard(t, cfg, main, ctx, false));
+  const group = v_flex().gap(CARD_GAP).min_w(0).child(spaceCard(t, cfg, main, ctx, false));
   worktrees.forEach((w, i) => {
     const last = i === worktrees.length - 1;
-    const line = alpha(t.foreground, 0.14);
+    const line = cfg.colors.connector || alpha(t.foreground, 0.14);
+    // The elbow and rail reach up and down through the gap to meet the cards around them.
     group.child(h_flex().items_start().min_w(0)
       .child(div().relative().flex_none().w(18).self_stretch()
-        .child(div().absolute().left(11).top(-2).w(7).h(15).border_l(1).border_b(1).rounded_bl(6).border_color(line))
-        .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-2).w(1).bg(line))))
+        .child(div().absolute().left(11).top(-CARD_GAP).w(7).h(13 + CARD_GAP).border_l(1).border_b(1).rounded_bl(6).border_color(line))
+        .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-CARD_GAP).w(1).bg(line))))
       .child(div().flex_1().min_w(0).child(spaceCard(t, cfg, w, ctx, true))));
   });
   return group;

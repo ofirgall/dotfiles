@@ -703,7 +703,7 @@ export default class TreeSidebar extends View {
     };
     return cardGroups(nodes).map((g) => {
       const keys = [g.main, ...g.worktrees].flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
-      return [div().pb(4).min_w(0).child(cardGroup(g, ctx)), keys];
+      return [div().pb(10).min_w(0).child(cardGroup(g, ctx)), keys];
     });
   }
 

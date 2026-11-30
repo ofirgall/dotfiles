@@ -128,7 +128,8 @@
                     "subagent": "#968e4b",
                     "subagent_focused": "#e6db74",
                     "shell": "#398492",
-                    "shell_focused": "#58cbe1"
+                    "shell_focused": "#58cbe1",
+                    "connector": "#5c6fae"
                   },
                   "style": "cards",
                   "glyph_font": "Nerdwand Mono"
