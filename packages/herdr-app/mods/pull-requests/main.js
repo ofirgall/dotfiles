@@ -4,7 +4,7 @@
 // src/client/shell/pull_request_sidebar.rs.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, theme, props, exec, window, notify, checking } from "herdr";
+import { spaces, theme, props, exec, window, notify, checking, run, shared, setShared } from "herdr";
 import { makeDoc } from "./doc.js";
 import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
@@ -30,6 +30,7 @@ export function config(raw) {
     lease_ms: Number(p.lease_ms) > 0 ? Number(p.lease_ms) : undefined,
     glyph_font: typeof p.glyph_font === "string" && p.glyph_font ? p.glyph_font : "JetBrainsMono Nerd Font",
     colors: p.colors && typeof p.colors === "object" ? p.colors : {},
+    node: typeof p.node === "string" && p.node ? p.node : "pull-requests",
   };
 }
 
@@ -41,6 +42,12 @@ function palette(cfg, t) {
   }
   return out;
 }
+
+// Collapsed, the panel's layout block (the `node` prop) shrinks to its header, so the
+// list above it gets the room. Shared, so every window and the next start agree.
+const COLLAPSED = "pull-requests.collapsed";
+const HEADER_PX = 32; // the 31px header and the 1px top border
+const isCollapsed = () => shared(COLLAPSED) === true;
 
 const repoUrl = (slug) => "https://github.com/" + slug + "/pulls";
 
@@ -105,6 +112,20 @@ export default class PullRequests extends View {
       if (change) await this.reload(cx);
       else if (Date.now() - started < 3000) await cx.sleep(5000);
     }
+  }
+
+  // Sizes the layout block to match the shared state (set here or in another window).
+  fit(node) {
+    const collapsed = isCollapsed();
+    if (checking() || this.fitted === collapsed) return;
+    this.fitted = collapsed;
+    Promise.resolve().then(() => {
+      try {
+        run("layout.resize", collapsed ? { id: node, px: HEADER_PX } : { id: node, weight: 1 });
+      } catch (e) {
+        console.log("pull-requests: " + (e?.message ?? e));
+      }
+    });
   }
 
   glyph(text, color, bold) {
@@ -204,12 +225,21 @@ export default class PullRequests extends View {
     });
     const empty = !slugs.length;
     if (this.fault) rows.push(div().text_size(10).text_color(t.ansi1).child(this.fault));
+    const collapsed = isCollapsed();
+    this.fit(cfg.node);
     const note = value && value.error && !slugs.some((s) => repos[s].error) ? value.error : null;
     return v_flex().size_full().min_h(0).bg(t.chrome).border_t(1).border_color(t.border).text_size(13)
-      .child(h_flex().h(31).pl(16).pr(10).flex_none().items_center().text_size(11.5).text_color(c.header).child("Pull requests"))
-      .when(Boolean(note), (el) => el.child(div().flex_none().px(16).pb(4).text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + note)))
-      .child(v_flex().flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      .child(h_flex().id("pr-header").h(31).pl(16).pr(10).gap(6).flex_none().items_center().text_size(11.5).text_color(c.header)
+        .cursor_pointer().hover((s) => s.text_color(t.foreground))
+        .tooltip(collapsed ? "Show pull requests" : "Hide pull requests")
+        .on_click((_e, cx) => { setShared(COLLAPSED, !collapsed); cx.notify(); })
+        .child(div().flex_none().w(10).child(collapsed ? GLYPHS.expand : GLYPHS.collapse))
+        .child("Pull requests")
+        .when(collapsed && slugs.length > 0, (el) => el.child(div().flex_none().text_color(t.dim)
+          .child(String(slugs.reduce((n, s) => n + repos[s].open.length, 0))))))
+      .when(!collapsed && Boolean(note), (el) => el.child(div().flex_none().px(16).pb(4).text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + note)))
+      .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         .when(empty, (el) => el.child(div().px(8).text_size(11.5).text_color(t.dim).child(value ? "No watched repos" : "Loading…")))
-        .children(rows));
+        .children(rows)));
   }
 }

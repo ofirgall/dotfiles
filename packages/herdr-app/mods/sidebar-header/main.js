@@ -37,18 +37,18 @@ function openAnotherApp() {
 export default class SidebarHeader extends View {
   button(id, tip, label, action) {
     const t = theme();
-    return div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
+    return div().id(id).size(22).flex_none().flex().items_center().justify_center().rounded(5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
       .tooltip(tip).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
   render() {
     const t = theme();
     const collapsed = narrow();
-    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(4).items_center().text_size(13.5)
+    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(2).items_center().text_size(12.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !window()?.buttons_hidden && !collapsed, el => el.pl(76))
-      .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("frame/welcome/herdr.png").size(20).rounded(5)).child(div().font_semibold().text_color(t.foreground).child("Herdr"))))
-      .when(!collapsed, el => el.child(this.button("search", "Search", svg(`${ICONS}/search.svg`).size(15), () => run("mod.open", { name: "picker" }))))
-      .when(!collapsed, el => el.child(this.button("new-app", "Open another Herdr window on these terminals", svg(`${OWN}/icons/window-plus.svg`).size(15), openAnotherApp)))
+      .when(!collapsed, el => el.child(h_flex().flex_1().gap(7).items_center().child(image("frame/welcome/herdr.png").size(16).rounded(4)).child(div().font_semibold().text_color(t.foreground).child("Herdr"))))
+      .when(!collapsed, el => el.child(this.button("search", "Search", svg(`${ICONS}/search.svg`).size(13), () => run("mod.open", { name: "picker" }))))
+      .when(!collapsed, el => el.child(this.button("new-app", "Open another Herdr window on these terminals", svg(`${OWN}/icons/window-plus.svg`).size(13), openAnotherApp)))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
-      .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", "Toggle sidebar", svg(`${ICONS}/sidebar.svg`).size(15), toggleSidebar)));
+      .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", "Toggle sidebar", svg(`${ICONS}/sidebar.svg`).size(13), toggleSidebar)));
   }
 }

@@ -57,18 +57,15 @@ export default class SidebarFooter extends View {
     }
 
     const key = paletteKey();
-    return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).gap(2).text_size(12.5)
-      // Where these agents run, and how many need you.
-      .child(h_flex().h(26).px(6).gap(8).items_center().text_color(t.muted)
+    // One row: Settings, where these agents run and how many need you, Add machine, the palette.
+    return h_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).gap(2).items_center().text_size(12.5)
+      .child(hit("settings", "Settings", () => run("app.settings")).child(icon("settings"))
+        .when(ready, (el) => el.child(dot(t.accent))))
+      .child(h_flex().flex_1().min_w(0).h(26).px(4).gap(6).items_center().text_color(t.muted)
         .child(icon(space?.machine ? "server" : "monitor"))
         .child(div().flex_1().min_w(0).truncate().child(machine))
         .child(agentCount))
-      // Settings, Add machine and the command palette.
-      .child(h_flex().h(26).gap(2).items_center()
-        .child(hit("settings", "Settings", () => run("app.settings")).child(icon("settings")).child("Settings")
-          .when(ready, (el) => el.child(dot(t.accent))))
-        .child(div().flex_1())
-        .child(hit("machine", "Add machine", () => run("mod.open", { name: "machine-add" })).text_color(t.dim).child(icon("plus")))
-        .child(hit("palette", "Command palette", () => run("app.palette")).text_color(t.dim).child(key ?? "commands")));
+      .child(hit("machine", "Add machine", () => run("mod.open", { name: "machine-add" })).text_color(t.dim).child(icon("plus")))
+      .child(hit("palette", "Command palette", () => run("app.palette")).text_color(t.dim).child(key ?? "commands"));
   }
 }
