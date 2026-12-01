@@ -81,8 +81,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 
 A working agent shows the herdr TUI's sand (45 braille frames, 80 ms, each row at its own
 step); a blocked one a pulsing dot; done a filled check and idle a hollow one
-(`icons/check-filled.svg`, `icons/check-hollow.svg`). A card with a blocked agent glows pink, with
-a working one orange. A running subagent shows the TUI's three-dot snake (160 ms), its kind
+(`icons/check-filled.svg`, `icons/check-hollow.svg`). A card with a blocked agent glows pink. A running subagent shows the TUI's three-dot snake (160 ms), its kind
 after its description; a running shell keeps the spinner. A PR whose checks are running shows a
 pulsing task list (nf-oct-tasklist).
 

@@ -1,6 +1,6 @@
 // The "cards" style: one card per space (its worktrees' cards hang below it on drawn elbows), a
 // colored tile, the branch and PR tokens on one header line, agents as one-line rows with live
-// status marks; a blocked agent makes its card glow pink, a working one orange. Numbers are plain;
+// status marks; a blocked agent makes its card glow pink. Numbers are plain;
 // the rest lives in tooltips. gpui-kit only; main.js hands over the tree, state and handlers.
 
 import { div, svg, PathBuilder, Background } from "gpui-kit";
@@ -34,7 +34,9 @@ function statusMark(t, cfg, status, size = 12, key = null) {
   const box = () => h_flex().flex_none().size(size).items_center().justify_center();
   switch (status) {
     case "working":
-      return box().child(div().font_family(cfg.glyph_font).text_size(size + 1).line_height(size).text_color(color).frames(staggered(SAND, key), SAND_MS));
+      // Built like the subagent dots: a width-only box, so the glyph's own line height shows it.
+      return h_flex().flex_none().w(size + 1).justify_center()
+        .child(div().font_family(MONO).text_size(size + 1).text_color(color).frames(staggered(SAND, key), SAND_MS));
     case "blocked":
       return box().relative()
         .child(div().absolute().size(size).rounded(size / 2).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
@@ -301,9 +303,9 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr))))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
-  // The most urgent agent status colors the card: a blocked one glows pink, a working one orange.
+  // A blocked agent makes its card glow pink.
   const urgent = statusSummary(n.agents)[0]?.status ?? null;
-  const glow = urgent === "blocked" || urgent === "working" ? (statusColor(t, cfg.colors, urgent) || t[urgent]) : null;
+  const glow = urgent === "blocked" ? (statusColor(t, cfg.colors, urgent) || t[urgent]) : null;
   const radius = sub ? 6 : 7;
   const card = v_flex().id(`cards-space-${n.id}`).relative().overflow_hidden().rounded(radius).border_1().min_w(0)
     .border_color(n.active ? accent : glow ? alpha(glow, 0.35) : alpha(t.foreground, 0.07))
