@@ -18,10 +18,16 @@ dst = "~/.config/herdr-app/settings.json"
 src = "keys.json"
 dst = "~/.config/herdr-app/keys.json"
 
-# kv (KoalaVim's launcher) runs Neovim: as "nvim", nvim-aware hands it ctrl-hjkl and alt keys.
+# kv (KoalaVim's launcher) runs Neovim: its own program (koala icon, nf-md-koala), and nvim-aware
+# counts it as a vim so it hands kv ctrl-hjkl and alt keys.
 [[files]]
 src = "programs.json"
 dst = "~/.config/herdr-app/programs.json"
+
+# Own program icons; the app rewrites icons/ with its shipped ones, so these live beside it.
+[[files]]
+src = "icons"
+dst = "~/.config/herdr-app/ofir-icons"
 
 [[files]]
 src = "themes/ofirkai.json"

@@ -14,7 +14,7 @@ export const ACTIONS = {
   extrakto: { key: "ctrl-space", run: ["extrakto.open", {}] },
 };
 
-const VIM_KEYS = new Set(["nvim", "vim", "neovim"]);
+const VIM_KEYS = new Set(["nvim", "vim", "neovim", "kv"]);
 
 /** What to do for `name`: {send: key} to Neovim, {run: [command, args]}, or null. */
 export function plan(name, focusedInfo, terminalList) {

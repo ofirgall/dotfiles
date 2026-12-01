@@ -1,5 +1,5 @@
 {
   "programs": {
-    "nvim": { "match": ["kv"] }
+    "kv": { "name": "KoalaVim", "icon": "ofir-icons/kv.svg", "tint": true, "tile": "#57a143", "color": "#ffffff" }
   }
 }
