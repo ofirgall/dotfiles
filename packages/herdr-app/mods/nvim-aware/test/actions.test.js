@@ -26,3 +26,10 @@ test("extrakto: ctrl-space to neovim, else the extrakto mod", () => {
   expect(plan("extrakto", { terminal: "t1" }, [nvim, zsh])).toEqual({ send: "ctrl-space", terminal: "t1" });
   expect(plan("extrakto", { terminal: "t2" }, [nvim, zsh])).toEqual({ run: ["extrakto.open", {}] });
 });
+
+test("an agent running in neovim (kv --ai) still gets the keys", () => {
+  const ai = { address: "t3", program: { key: "claude" }, foreground: { argv: ["kv", "--ai", "--"] } };
+  const bare = { address: "t4", program: { key: "claude" }, foreground: { argv: ["/usr/local/bin/claude"] } };
+  expect(plan("left", { terminal: "t3" }, [ai])).toEqual({ send: "ctrl-h", terminal: "t3" });
+  expect(plan("left", { terminal: "t4" }, [bare])).toEqual({ run: ACTIONS.left.run });
+});

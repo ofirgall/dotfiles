@@ -16,12 +16,17 @@ export const ACTIONS = {
 
 const VIM_KEYS = new Set(["nvim", "vim", "neovim", "kv"]);
 
+// The program in front of the terminal. An agent's report names the pane's program
+// (claude inside `kv --ai` shows as claude), so the foreground process is checked too.
+const front = (t) => t.foreground?.argv?.[0]?.split("/").pop();
+const isVim = (t) => VIM_KEYS.has(t.program?.key) || VIM_KEYS.has(front(t));
+
 /** What to do for `name`: {send: key} to Neovim, {run: [command, args]}, or null. */
 export function plan(name, focusedInfo, terminalList) {
   const action = ACTIONS[name];
   if (!action) return null;
   const id = focusedInfo?.shown ?? focusedInfo?.terminal;
   const term = id ? terminalList.find((t) => t.address === id || t.id === id) : null;
-  if (term && VIM_KEYS.has(term.program?.key)) return { send: action.key, terminal: id };
+  if (term && isVim(term)) return { send: action.key, terminal: id };
   return { run: action.run };
 }
