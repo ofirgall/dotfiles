@@ -13,13 +13,15 @@ looks as before.
 | `status_glyphs` | `{}` | Per status (`blocked working done idle unknown`) a string or a list of frames. Defaults: `●` for blocked/working/done, `○` idle, `·` unknown. A list animates natively (`.frames`). |
 | `glyph_font` | `"JetBrainsMono Nerd Font"` | Font of the status glyph, so Nerd Font icons in `status_glyphs` render. |
 | `status_animation_ms` | `120` | Frame interval for animated glyphs (minimum 16). |
+
+A glyph ending in `.svg` is drawn as an icon from that path (from the app root) in the status color.
 | `glyph_position` | `"before"` | `"before"` or `"after"` the tab name. |
 | `status_colors` | `{}` | Per status hex color. Unset statuses use the theme's `blocked/working/done/idle`. |
 | `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color fades toward the plain tab color. |
 | `active_border` | `"accent"` | The selected tab's border: a theme color name or a hex color. An agent's status color takes priority over it. |
 | `review_color` | `"#f5c04a"` | A codediff review's icon (in place of the program's) and files viewed of all (`5/8`, after the tab's name), shown while a terminal in it has the `codediff.left` / `codediff.total` labels; a green check once every file is viewed. |
 
-`ofir` layout: the fork's `status_icons` (Nerd Font blocked/done/idle glyphs, braille spinner for working, 80 ms) and `ui.tab_status` colors with `inactive_dim: 42`.
+`ofir` layout: the TUI's sand for working (45 braille frames, 80 ms), a Nerd Font blocked glyph, and a filled and a hollow check (`icons/check-filled.svg`, `icons/check-hollow.svg`) for done and idle, and `ui.tab_status` colors with `inactive_dim: 42`.
 
 Example: `{"glyph_position": "after", "inactive_dim": 42, "status_colors": {"blocked": "#cf1313", "working": "#fa7900", "done": "#1e88ff", "idle": "#5CB317"}}`
 

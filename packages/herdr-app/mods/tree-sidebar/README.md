@@ -60,7 +60,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `agent`, `agent_detail`, `agent_index` | `12.5`, `11.5`, `11` | An agent's name, what it's doing, its number |
 | `activity`, `activity_mono` | `11.5`, `11` | A subagent's or shell's description; a shell's command, its `$` chip and marks |
 | `activity_timing`, `activity_kind` | `10.5`, `10.5` | How long it ran; a subagent's kind pill |
-| `running`, `fold` | `11.5`, `11` | The running count beside an agent; "+N more" |
+| `running`, `fold` | `11.5`, `11` | The running counts beside an agent (subagents after a robot, shells after a `$`); "+N more" |
 | `review` | `11` | Files left in a codediff review |
 
 ### Colors
@@ -76,6 +76,15 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `shell`, `shell_focused` | `ansi6` at 65% alpha, `ansi14` |
 | `connector` | `dim` |
 | `review` | `#f5c04a` |
+
+### Status marks (cards style)
+
+A working agent shows the herdr TUI's sand (45 braille frames, 80 ms, each row at its own
+step); a blocked one a pulsing dot; done a filled check and idle a hollow one
+(`icons/check-filled.svg`, `icons/check-hollow.svg`). A card with a blocked agent glows pink, with
+a working one orange. A running subagent shows the TUI's three-dot snake (160 ms), its kind
+after its description; a running shell keeps the spinner. A PR whose checks are running shows a
+pulsing task list (nf-oct-tasklist).
 
 ### Subagents and transcripts
 

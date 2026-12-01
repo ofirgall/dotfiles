@@ -12,7 +12,7 @@ export const PR_GLYPHS = {
   bot_threads: "\u{F06A9}",
   ci_pass: "\u{F058}",
   ci_fail: "\u{F530}",
-  ci_pending: "\u{EAD2}",
+  ci_pending: "\u{F4A0}",
   queued: "\u{F4DB}",
   draft: "\u{25CC}",
 };

@@ -126,9 +126,12 @@ export default class Tabs extends View {
       const name = label(c, lead);
       const review = tabReview(panes(), labelsOf, c.id);
       const look = tabLook(tabStatus(all, c.id, subs), t, sp, c.active, t.chrome);
+      // A glyph ending in .svg is an icon path (from the app root), drawn in the status color.
       const mark = look && (look.glyph.frames
         ? div().flex_none().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
-        : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
+        : look.glyph.text.endsWith(".svg")
+          ? svg(look.glyph.text).flex_none().size(12).text_color(look.bg)
+          : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
       return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))

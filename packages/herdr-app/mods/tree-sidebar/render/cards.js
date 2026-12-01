@@ -1,6 +1,6 @@
 // The "cards" style: one card per space (its worktrees' cards hang below it on drawn elbows), a
 // colored tile, the branch and PR tokens on one header line, agents as one-line rows with live
-// status marks; a blocked agent makes its card glow, a working one shimmers. Numbers are plain;
+// status marks; a blocked agent makes its card glow pink, a working one orange. Numbers are plain;
 // the rest lives in tooltips. gpui-kit only; main.js hands over the tree, state and handlers.
 
 import { div, svg, PathBuilder, Background } from "gpui-kit";
@@ -10,37 +10,39 @@ import { alpha, agentText, age, statusSummary, reviewProgress } from "../cards-m
 import { prTokens } from "../pr-tokens.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
+import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
 
 const MONO = "Nerdwand Mono";
 const ICONS = "mods/workspace-chrome";
+const OWN = "mods/tree-sidebar/icons";
+/** Running counts: subagents (nf-md-robot) and background shells (nf-seti-shell). */
+const ROBOT = "\u{F06A9}";
+const SHELL = "\u{E691}";
 const RECT = () => PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
 /** A layer filling its (relative) parent with a gradient. */
 const gradient = (from, to, angle = 90) =>
   window.paint_path(RECT(), Background.linear_gradient(angle, Background.stop(from, 0), Background.stop(to, 100)))
     .absolute().top(0).left(0).size_full();
-/** A thin bar across the top whose middle glows, for a card with a working agent. */
-const shimmer = (color) =>
-  window.paint_path(RECT(), Background.linear_gradient(90, Background.stop(alpha(color, 0), 0), Background.stop(color, 50), Background.stop(alpha(color, 0), 100)))
-    .absolute().top(0).left(0).w_full().h(2).loop("opacity", { from: 0.15, to: 1, period: 1200 });
 
 const stop = (_e, cx) => cx.stop_propagation();
 const firstLine = (s) => String(s ?? "").split("\n")[0];
 
-/** The status mark of an agent: a spinning ring, a pulsing dot, a check or a quiet ring. */
-function statusMark(t, cfg, status, size = 12) {
+/** The status mark of an agent: the TUI's sand, a pulsing dot, a filled check or a hollow one.
+ *  `key` staggers the sand so working rows do not move in step. */
+function statusMark(t, cfg, status, size = 12, key = null) {
   const color = statusColor(t, cfg.colors, status) || t.dim;
   const box = () => h_flex().flex_none().size(size).items_center().justify_center();
   switch (status) {
     case "working":
-      return box().child(svg(`${ICONS}/spinner.svg`).size(size).text_color(color).spin(900));
+      return box().child(div().font_family(cfg.glyph_font).text_size(size + 1).line_height(size).text_color(color).frames(staggered(SAND, key), SAND_MS));
     case "blocked":
       return box().relative()
         .child(div().absolute().size(size).rounded(size / 2).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
         .child(div().size(Math.round(size * 0.55)).rounded(size).bg(color));
     case "done":
-      return box().child(svg(`${ICONS}/check.svg`).size(size).text_color(color));
+      return box().child(svg(`${OWN}/check-filled.svg`).size(size).text_color(color));
     case "idle":
-      return box().child(div().size(Math.round(size * 0.55)).rounded(size).border_1().border_color(alpha(color, 0.8)));
+      return box().child(svg(`${OWN}/check-hollow.svg`).size(size + 1).text_color(color));
     default:
       return box().child(div().size(4).rounded(2).bg(t.dim));
   }
@@ -55,21 +57,25 @@ function pill(color, text, size, mono = false) {
 
 // ---- activity (subagents and background shells)
 
-function activityIcon(t, color, state, failed, size) {
+function activityIcon(t, color, state, failed, size, key = null) {
   if (failed) return div().flex_none().w(12).text_size(size).text_color(t.blocked).child("✕");
   if (state === "interrupted") return div().flex_none().w(12).text_size(size).text_color(t.working).child("!");
+  if (state === "running" && key != null) return h_flex().flex_none().w(12).justify_center()
+    .child(div().font_family(MONO).text_size(size + 1).text_color(color).frames(staggered(DOTS, key), DOTS_MS));
   if (state === "running") return h_flex().flex_none().w(12).justify_center().child(svg(`${ICONS}/spinner.svg`).size(10).text_color(color).spin(1100));
   return h_flex().flex_none().w(12).justify_center().child(svg(`${ICONS}/check.svg`).size(10).text_color(alpha(color, 0.7)));
 }
 
-function activityLine(t, sz, id, { icon, chip, text, mono, timing, color, tooltip, depth, focus, live }) {
+function activityLine(t, sz, id, { icon, chip, text, tag, mono, timing, color, tooltip, depth, focus, live }) {
   const row = h_flex().id(id).h(20).gap(6).items_center().min_w(0).pl(depth * 12).rounded(5)
     .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.05)))
     .on_click((e, cx) => { cx.stop_propagation(); focus(e, cx); })
     .child(icon);
   if (chip) row.child(chip);
-  row.child(div().flex_1().min_w(0).truncate().text_size(sz.activity).text_color(live ? alpha(color, 0.95) : alpha(color, 0.6))
+  row.child(div().when(Boolean(tag), (el) => el.flex_initial()).when(!tag, (el) => el.flex_1()).min_w(0).truncate().text_size(sz.activity).text_color(live ? alpha(color, 0.95) : alpha(color, 0.6))
     .when(Boolean(mono), (el) => el.font_family(MONO).text_size(sz.activity_mono)).child(text));
+  // The subagent's kind sits after its description, the timing still at the right edge.
+  if (tag) row.child(tag).child(div().flex_1());
   if (timing) row.child(div().flex_none().text_size(sz.activity_timing).font_family(MONO).text_color(t.dim).child(timing));
   if (tooltip) row.tooltip(tooltip);
   return row;
@@ -94,7 +100,9 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
   const inHistory = view.history === true;
   const subs = inHistory ? history : current;
   const shellList = inHistory ? historyShells : shells;
-  const running = current.filter((r) => r.state === "running").length + shells.filter((r) => r.state === "running").length;
+  const runningSubs = current.filter((r) => r.state === "running").length;
+  const runningShells = shells.filter((r) => r.state === "running").length;
+  const running = runningSubs + runningShells;
   const subColor = (a.focused ? cfg.colors.subagent_focused : cfg.colors.subagent) || t.muted;
   const shellColor = (a.focused ? cfg.colors.shell_focused : cfg.colors.shell) || subColor;
   const id = `cards-act-${a.address}`;
@@ -104,7 +112,13 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
     .when(running > 0, (el) => el.child(div().id(`${id}-count`).flex_none().on_mouse_down("left", stop).on_mouse_up("left", stop)
       .on_click((_e, cx) => { cx.stop_propagation(); actions.toggleExpanded(a.address); })
       .tooltip(expanded ? "Hide subagents and shells" : "Show subagents and shells")
-      .child(div().px(3).text_size(sz.running).font_weight(600).text_color(t.working).child(String(running)))))
+      .child(h_flex().px(3).gap(8).items_center().text_size(sz.running)
+        .when(runningSubs > 0, (c) => c.child(h_flex().items_center().text_color(cfg.colors.subagent_focused || t.working)
+          .tooltip(`${runningSubs} subagent${runningSubs === 1 ? "" : "s"} running`)
+          .child(div().font_family(cfg.glyph_font).mr(4).child(ROBOT)).child(div().font_family(MONO).child(String(runningSubs)))))
+        .when(runningShells > 0, (c) => c.child(h_flex().items_center().text_color(cfg.colors.shell_focused || t.working)
+          .tooltip(`${runningShells} shell${runningShells === 1 ? "" : "s"} running`)
+          .child(div().font_family(cfg.glyph_font).child(SHELL)).child(div().font_family(MONO).child(String(runningShells))))))))
     .child(div().id(`${id}-history`).flex_none().size(18).flex().items_center().justify_center().rounded(5)
       .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
       .tooltip(inHistory ? "Show current subagents" : "Show subagent history")
@@ -127,8 +141,8 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
     if (!inHistory) live = true;
     const text = r.description ? firstLine(r.description) : r.kind;
     lines.push(activityLine(t, sz, `${id}-sub-${r.id}-${i}`, {
-      icon: activityIcon(t, subColor, r.state, false, sz.activity_mono),
-      chip: r.description ? pill(subColor, r.kind, sz.activity_kind) : null,
+      icon: activityIcon(t, subColor, r.state, false, sz.activity_mono, `${a.address}:${r.id}`),
+      tag: r.description ? pill(subColor, r.kind, sz.activity_kind) : null,
       text, timing: r.timing, color: subColor, depth: r.depth, focus, live: r.state === "running",
       tooltip: r.description ? `${r.kind}: ${firstLine(r.description)}` : r.kind,
     }));
@@ -213,7 +227,7 @@ function agentRow(t, cfg, a, ctx) {
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
     .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused))
-    .child(statusMark(t, cfg, a.status, 11))
+    .child(statusMark(t, cfg, a.status, 11, a.address))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
       .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(name))
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
@@ -287,20 +301,18 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr))))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
-  // The most urgent agent status colors the card: blocked glows, working shimmers.
+  // The most urgent agent status colors the card: a blocked one glows pink, a working one orange.
   const urgent = statusSummary(n.agents)[0]?.status ?? null;
-  const blocked = urgent === "blocked" ? (statusColor(t, cfg.colors, "blocked") || t.blocked) : null;
-  const working = urgent === "working" ? (statusColor(t, cfg.colors, "working") || t.working) : null;
+  const glow = urgent === "blocked" || urgent === "working" ? (statusColor(t, cfg.colors, urgent) || t[urgent]) : null;
   const radius = sub ? 6 : 7;
   const card = v_flex().id(`cards-space-${n.id}`).relative().overflow_hidden().rounded(radius).border_1().min_w(0)
-    .border_color(n.active ? accent : blocked ? alpha(blocked, 0.35) : alpha(t.foreground, 0.07))
+    .border_color(n.active ? accent : glow ? alpha(glow, 0.35) : alpha(t.foreground, 0.07))
     .bg(alpha(t.foreground, 0.025))
     .when(!n.active, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.05)).border_color(alpha(t.foreground, 0.12))))
-    .when(Boolean(blocked), (el) => el
-      .child(gradient(alpha(blocked, 0.13), alpha(blocked, 0), 180))
-      .child(div().absolute().top(0).left(0).size_full().rounded(radius).border_1().border_color(blocked)
+    .when(Boolean(glow), (el) => el
+      .child(gradient(alpha(glow, 0.13), alpha(glow, 0), 180))
+      .child(div().absolute().top(0).left(0).size_full().rounded(radius).border_1().border_color(glow)
         .loop("opacity", { from: 0.1, to: 0.9, period: 1600 })))
-    .when(Boolean(working), (el) => el.child(shimmer(working)))
     .when(h.faded, (el) => el.opacity(0.45))
     .when(Boolean(h.drop), (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))
