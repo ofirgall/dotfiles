@@ -53,7 +53,7 @@ while IFS='|' read -r ws mon app title; do
             [[ "$tag" =~ ^[0-9]+\.\ (.*)$ ]] && tag="${BASH_REMATCH[1]}"
             ;;
         # nf-md-sheep (CaskaydiaCove NF via font fallback; sketchybar-app-font has no herdr glyph)
-        Herdr) icon_result=$'\xf3\xb0\xb3\x86' ;;
+        Herdr) icon_result=$'\xf3\xb0\xb3\x86 ' ;;
         # Chrome profiles share one process; the window title is "<page> - Google Chrome - "
         # followed by "<profile>" when signed out or "<account> (<profile>)" when signed in
         "Google Chrome")
