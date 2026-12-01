@@ -22688,6 +22688,8 @@ declare module "herdr" {
     platform: "linux" | "macos" | "windows";
     titlebar: "system" | "none";
     buttons: boolean;
+    /** macOS: the layout hid the window buttons (`"window_buttons": false`); leave them no room. */
+    buttons_hidden?: boolean;
     maximized: boolean;
     fullscreen: boolean;
     active: boolean;
@@ -22779,7 +22781,8 @@ declare module "herdr" {
   /** What the app runs with: the shown layout's look (theme name, fonts, sizes, terminal
    *  padding and opacity, terminal_line_height, terminal_cell_width and terminal_scroll_speed) with the
    *  person's zoom and sounds. terminal_line_height and terminal_cell_width: number, default 1, clamped
-   *  to 0.8..2; terminal_scroll_speed: number, default 1, clamped to 0.1..5. Layout values override
+   *  to 0.8..2; terminal_scroll_speed: number, default 1, clamped to 0.1..5; terminal_tui_scroll_speed:
+   *  the same for programs that take the wheel, following terminal_scroll_speed. Layout values override
    *  settings.json. */
   export function settings(): Record<string, unknown>;
 
