@@ -67,6 +67,9 @@ test("tabName: agent task, program fallback, wrapper unwrap, unknown", () => {
   expect(tabName({ agent: "claude", title: "✳ Squash merge command", dir: "/r/api", fg: { argv: ["claude"] } }, c)).toBe("Squash merge command");
   expect(tabName({ agent: "claude", title: "✳ Claude Code", dir: "/r/api", fg: { argv: ["claude"] } }, c)).toBe("claude");
   expect(tabName({ agent: "codex", title: "", dir: "/r", fg: { argv: ["node", "/x/codex.js"] } }, c)).toBe("codex");
+  // No title yet: Herdr shows the terminal address, which is not a task; kv --ai wraps the agent.
+  expect(tabName({ agent: "claude", title: "t4h", terminal: "t4h", dir: "/r", fg: { argv: ["kv", "--ai", "--"] } }, c)).toBe("claude");
+  expect(tabName({ agent: "claude", title: "✳ Fix tabs", terminal: "t4h", dir: "/r", fg: { argv: ["kv", "--ai", "--"] } }, c)).toBe("Fix tabs");
   expect(tabName({ agent: "", title: "", dir: "/r", fg: { argv: ["node", "server.js"] } }, c)).toBe("node");
   expect(tabName({ agent: "", title: "x", dir: "/r", fg: null }, c)).toBeNull();
   expect(tabName({ agent: "", title: "x", dir: "/r", fg: { argv: ["-zsh"] } }, c)).toBe("zsh");

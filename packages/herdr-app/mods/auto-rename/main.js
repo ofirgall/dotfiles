@@ -80,6 +80,7 @@ export default class AutoRename extends View {
         const name = tabName({
           agent: pane.program?.agent ? pane.program.key : "",
           title: pane.title,
+          terminal: pane.terminal,
           dir: rec?.foreground?.cwd ?? pane.cwd ?? "",
           fg: rec?.foreground ?? null,
         }, CONFIG);

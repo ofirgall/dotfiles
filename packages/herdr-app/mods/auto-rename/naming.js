@@ -21,7 +21,8 @@ export const DEFAULTS = {
     "qwen", "maki"],
   IGNORED_PROGRAMS: ["ls", "eza", "ll", "la", "cd", "z", "zoxide", "cat", "bat", "less", "more", "echo", "pwd", "clear",
     "which", "man", "head", "tail", "wc", "cp", "mv", "rm", "mkdir", "touch", "fzf", "sudo", "doas"],
-  WRAPPER_PROGRAMS: ["node", "bun", "deno", "npx", "bunx", "npm", "pnpm", "yarn", "python", "python3", "uv", "uvx", "pipx", "ruby"],
+  // kv: KoalaVim's launcher; `kv --ai` runs an agent inside Neovim.
+  WRAPPER_PROGRAMS: ["kv", "node", "bun", "deno", "npx", "bunx", "npm", "pnpm", "yarn", "python", "python3", "uv", "uvx", "pipx", "ruby"],
   // `sed -E` rewrites as [pattern, replacement] (\1 -> $1); like sed, the first match only.
   SUBSTITUTE_SETS: [[".*ipython([32])", "ipython$1"], [".*poetry shell.*", "poetry"]],
   TITLE_IGNORE: ["claude code", "codex cli", "gemini cli", "opencode", "amp code", "cursor agent", "new session", "untitled"],
@@ -175,13 +176,17 @@ export function pickPane(panes) {
 /**
  * ar_tab_name: a tab's base name from its pane's facts, or null when it can't be
  * computed (no foreground program yet), which keeps the tab's current name.
- * f: { agent: agent kind or "", title, dir: the pane's folder, fg: { argv, name } | null }
+ * f: { agent: agent kind or "", title, dir: the pane's folder, fg: { argv, name } | null,
+ *      terminal: the pane's terminal address }
+ * Herdr shows the terminal's address (t4h) as its title while the program sets none,
+ * so a title equal to the address is no task.
  */
 export function tabName(f, c) {
   const agent = f.agent || "";
   if (c.AGENT_TITLES && agent) {
     const dirlc = asciiLower(String(f.dir ?? "").replace(CNTRL, " ").split("/").pop() ?? "");
-    const t = titleClean(task(f.title, agent, c), dirlc, agent, c);
+    const title = f.terminal && f.title === f.terminal ? "" : f.title;
+    const t = titleClean(task(title, agent, c), dirlc, agent, c);
     if (t) return format(agent, "", t, c);
   }
   let prog = programOf(f.fg);
