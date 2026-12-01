@@ -18,6 +18,11 @@ dst = "~/.config/herdr-app/settings.json"
 src = "keys.json"
 dst = "~/.config/herdr-app/keys.json"
 
+# kv (KoalaVim's launcher) runs Neovim: as "nvim", nvim-aware hands it ctrl-hjkl and alt keys.
+[[files]]
+src = "programs.json"
+dst = "~/.config/herdr-app/programs.json"
+
 [[files]]
 src = "themes/ofirkai.json"
 dst = "~/.config/herdr-app/themes/ofirkai.json"
