@@ -99,7 +99,7 @@ A mod command is `tree-sidebar.<name>`.
 | `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped) |
 | `ctrl-alt-.` / `ctrl-alt-,` | `space.next` / `space.prev` |
 | `alt-1` ... `alt-9` | `tab.select:1` ... `9` |
-| `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers) |
+| `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers; its agents lose their numbers too) |
 | `ctrl-b a` | `tree-sidebar.toggle-subagents` |
 | unbound | `next-entry`, `prev-entry` (step over spaces and agents), `move-up`, `move-down` (reorder), `toggle-history` |
 

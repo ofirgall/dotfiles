@@ -40,7 +40,7 @@ export function planCommand(cmd, model) {
       return id ? select({ kind: "space", id }) : [];
     }
     case "agent": {
-      const address = [...agentNumbers(tree)].find(([, n]) => n === cmd.n)?.[0];
+      const address = [...agentNumbers(tree, skip)].find(([, n]) => n === cmd.n)?.[0];
       const a = address && visibleAgents(tree).find((x) => x.address === address);
       return a ? select({ kind: "agent", address: a.address, space: a.space }) : [];
     }

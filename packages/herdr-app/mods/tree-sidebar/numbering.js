@@ -32,10 +32,13 @@ export function visibleAgents(tree) {
   return tree.flatMap((s) => (s.expanded ? s.agents : []));
 }
 
-/** Agent numbers by address, 1-based, in tree order across all spaces. */
-export function agentNumbers(tree) {
+/** Agent numbers by address, 1-based, in tree order across all spaces. Agents of a skipped
+ *  space (`skipSet`, ctrl-b -) get no number, as the space gets no jump number. */
+export function agentNumbers(tree, skipSet) {
+  const skip = toSet(skipSet);
   const out = new Map();
-  visibleAgents(tree).forEach((a, i) => out.set(a.address, i + 1));
+  tree.filter((s) => !skip.has(s.id)).flatMap((s) => (s.expanded ? s.agents : []))
+    .forEach((a, i) => out.set(a.address, i + 1));
   return out;
 }
 

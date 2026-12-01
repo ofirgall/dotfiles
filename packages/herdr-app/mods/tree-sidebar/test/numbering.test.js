@@ -45,6 +45,13 @@ describe("agentNumbers", () => {
     });
     expect(obj(agentNumbers(t))).toEqual({ a: 1, b: 2, c: 3 });
   });
+  test("a skipped space's agents get no number and later ones close up", () => {
+    const t = buildTree({
+      spaces: [space("s1"), space("s2"), space("s3")],
+      agents: [agent("a", "s1", 1), agent("b", "s2", 1), agent("c", "s3", 1)],
+    });
+    expect(obj(agentNumbers(t, new Set(["s2"])))).toEqual({ a: 1, c: 2 });
+  });
   test("collapsed spaces do not count", () => {
     const t = buildTree({
       spaces: [space("s1"), space("s2")],

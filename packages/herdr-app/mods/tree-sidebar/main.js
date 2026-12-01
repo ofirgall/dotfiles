@@ -717,7 +717,7 @@ export default class TreeSidebar extends View {
     const tree = this.buildTree(cfg, shownSpaces);
     this.tree = tree;
     const jumps = jumpNumbers(tree, this.skip);
-    const numbers = agentNumbers(tree);
+    const numbers = agentNumbers(tree, this.skip);
     const drawNodes = (nodes) => (collapsed
       ? nodes.map((n) => [this.compact(n, jumps, t), `space:${n.id}`])
       : cfg.style === "cards"
@@ -839,8 +839,9 @@ export default class TreeSidebar extends View {
     this.rowIndex = new Map();
     pairs.forEach(([, key], i) => { for (const k of [].concat(key ?? [])) this.rowIndex.set(k, i); });
 
-    // The built-in agent.next / agent.select follow the numbers drawn here.
-    const order = this.tree.flatMap((s) => (s.expanded ? s.agents.map((a) => a.address) : []));
+    // The built-in agent.next / agent.select follow the numbers drawn here (a skipped space's
+    // agents have none).
+    const order = this.tree.flatMap((s) => (s.expanded && !this.skip.has(s.id) ? s.agents.map((a) => a.address) : []));
     const orderKey = order.join("\n");
     if (orderKey !== this.orderKey) {
       this.orderKey = orderKey;
