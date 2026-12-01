@@ -52,6 +52,10 @@ src = "mods/sidebar-footer"
 dst = "~/.config/herdr-app/mods/sidebar-footer"
 
 [[files]]
+src = "mods/sidebar-header"
+dst = "~/.config/herdr-app/mods/sidebar-header"
+
+[[files]]
 src = "mods/popup"
 dst = "~/.config/herdr-app/mods/popup"
 
