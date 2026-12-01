@@ -21,7 +21,8 @@ export function initial(name) {
 
 /**
  * What an agent row says: `name` (pane name, else a named tab, else the program) and `detail`
- * (the terminal title the program set, when it says something the name doesn't).
+ * (the terminal title the program set, when it says something the name doesn't: not when it
+ * starts with the name).
  * a: the tree's AgentNode; program: the app's Program for its terminal (may be null).
  */
 export function agentText(a, program) {
@@ -30,7 +31,10 @@ export function agentText(a, program) {
   const name = a.paneName || tab || programName;
   const title = String(a.title ?? "").replace(TITLE_MARKS, "").trim();
   const same = (x) => x && title.toLowerCase() === String(x).toLowerCase();
-  const detail = title && !same(name) && !same(programName) && !same(a.app) && !same(a.address) ? title : null;
+  // A tab named after the title is often a cut-down copy of it (auto-rename's length limit).
+  const lead = String(name).replace(/…$/, "").trim().toLowerCase();
+  const echoes = lead !== "" && title.toLowerCase().startsWith(lead);
+  const detail = title && !echoes && !same(programName) && !same(a.app) && !same(a.address) ? title : null;
   return { name, detail, programName };
 }
 

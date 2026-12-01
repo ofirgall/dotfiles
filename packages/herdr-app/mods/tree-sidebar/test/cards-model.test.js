@@ -21,6 +21,9 @@ test("agent text prefers pane and named tab over the program", () => {
   expect(agentText({ paneName: "api", tabName: "review" }, p).name).toBe("api");
   expect(agentText({ tabName: null, title: "⠂ Claude Code" }, p).detail).toBeNull();
   expect(agentText({ address: "t27", title: "t27" }, p).detail).toBeNull();
+  // A tab named after the title, cut short, doesn't repeat it.
+  expect(agentText({ tabName: "Interactive session failing", title: "✳ Interactive session failing on login" }, p).detail).toBeNull();
+  expect(agentText({ tabName: "interactive…", title: "Interactive session" }, p).detail).toBeNull();
 });
 
 test("age is coarse", () => {
