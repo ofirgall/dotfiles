@@ -17,6 +17,7 @@ looks as before.
 | `status_colors` | `{}` | Per status hex color. Unset statuses use the theme's `blocked/working/done/idle`. |
 | `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color fades toward the plain tab color. |
 | `active_border` | `"accent"` | The selected tab's border: a theme color name or a hex color. An agent's status color takes priority over it. |
+| `review_color` | `"#f5c04a"` | A codediff review's icon (in place of the program's) and files viewed of all (`5/8`, after the tab's name), shown while a terminal in it has the `codediff.left` / `codediff.total` labels; a green check once every file is viewed. |
 
 `ofir` layout: the fork's `status_icons` (Nerd Font blocked/done/idle glyphs, braille spinner for working, 80 ms) and `ui.tab_status` colors with `inactive_dim: 42`.
 

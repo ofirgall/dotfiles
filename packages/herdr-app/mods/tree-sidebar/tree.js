@@ -37,6 +37,8 @@ const lookup = (m, k) => (m instanceof Map ? m.get(k) : m ? m[k] : undefined);
  * follow their main space). `git` maps space id -> { repo, linked, name, branch, ahead,
  * behind } | null (object or Map; the caller resolves the shipped mod's where() key).
  * `expandedOverrides` maps space id -> boolean. `mode`: off | collapsed | expanded.
+ * `reviews` maps space id -> codediff reviews (cards-model reviewsBySpace): one open in a
+ * terminal that is no agent becomes a row among the agents (`review: true`), numbered with them.
  */
 export function buildTree({
   spaces = [],
@@ -46,6 +48,7 @@ export function buildTree({
   expandedOverrides = {},
   mode = "expanded",
   compact = true,
+  reviews = new Map(),
 } = {}) {
   const addresses = new Set(agents.map((a) => a.address));
   // A kept hc sub-agent has a terminal whose parent is another agent: no row of its own,
@@ -88,6 +91,18 @@ export function buildTree({
         labels: l,
       };
     });
+    if (mode !== "off") {
+      const shown = new Set(agentNodes.map((a) => a.address));
+      for (const r of lookup(reviews, s.id) || []) {
+        if (shown.has(r.terminal)) continue;
+        agentNodes.push({
+          kind: "agent", review: true, address: r.terminal, pane: r.pane, space: s.id, tab: null,
+          tabIndex: r.tabIndex, tabName: null, status: null, app: null, title: "", paneName: r.name,
+          focused: r.focused, since: null, transcript: null, labels: { ...(labelsOf.get(r.terminal) || {}) },
+        });
+      }
+      agentNodes.sort((x, y) => x.tabIndex - y.tabIndex);
+    }
     const override = lookup(expandedOverrides, s.id);
     const expanded = mode === "off" ? false : typeof override === "boolean" ? override : mode === "expanded";
     return {

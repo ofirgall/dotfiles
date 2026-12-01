@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { alpha, initial, agentText, age, cardGroups, statusSummary } from "../cards-model.js";
+import { alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace } from "../cards-model.js";
 
 test("alpha appends or replaces the alpha byte", () => {
   expect(alpha("#58a8e1", 0.5)).toBe("#58a8e180");
@@ -38,4 +38,34 @@ test("worktrees group under the main space before them", () => {
 test("status summary orders by urgency", () => {
   expect(statusSummary([{ status: "idle" }, { status: "blocked" }, { status: "idle" }]))
     .toEqual([{ status: "blocked", count: 1 }, { status: "idle", count: 2 }]);
+});
+
+test("reviewProgress reads the codediff labels", () => {
+  expect(reviewProgress({ "codediff.left": "3", "codediff.total": "10" })).toEqual({ left: 3, total: 10 });
+  expect(reviewProgress({ "codediff.left": "0", "codediff.total": "4" })).toEqual({ left: 0, total: 4 });
+  expect(reviewProgress({ "codediff.left": "9", "codediff.total": "4" })).toEqual({ left: 4, total: 4 });
+  expect(reviewProgress({ "codediff.total": "4" })).toBeNull();
+  expect(reviewProgress({ "codediff.left": "0", "codediff.total": "0" })).toBeNull();
+  expect(reviewProgress(undefined)).toBeNull();
+});
+
+test("reviewsBySpace lists codediff reviews per space, any program", () => {
+  const spaces = [{ id: "s1", tabs: [{ id: "a", index: 1, name: "code", named: true }, { id: "b", index: 2, name: "2", named: false }] }, { id: "s2", tabs: [{ id: "c", index: 1 }] }];
+  const panes = [
+    { pane: "p1", tab: "a", terminal: "t1", name: null },
+    { pane: "p2", tab: "b", terminal: "t2", name: null },
+    { pane: "p3", tab: "c", terminal: "t3" },
+    { pane: "p4", tab: "c", terminal: null },
+  ];
+  const labels = new Map([
+    ["t1", { "codediff.left": "2", "codediff.total": "5" }],
+    ["t2", { "codediff.left": "0", "codediff.total": "3" }],
+    ["t3", {}],
+  ]);
+  const m = reviewsBySpace(panes, spaces, labels, "t1");
+  expect(m.get("s1")).toEqual([
+    { terminal: "t1", pane: "p1", name: "code", tabIndex: 1, left: 2, total: 5, focused: true },
+    { terminal: "t2", pane: "p2", name: "Review", tabIndex: 2, left: 0, total: 3, focused: false },
+  ]);
+  expect(m.has("s2")).toBe(false);
 });

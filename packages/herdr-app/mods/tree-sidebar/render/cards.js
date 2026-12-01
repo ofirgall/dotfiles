@@ -6,7 +6,7 @@
 import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { statusColor } from "../glyphs.js";
-import { alpha, agentText, age, statusSummary } from "../cards-model.js";
+import { alpha, agentText, age, statusSummary, reviewProgress } from "../cards-model.js";
 import { prTokens } from "../pr-tokens.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
@@ -168,7 +168,39 @@ function chevron(t, id, open, onClick) {
 
 // ---- agents
 
+/** Files viewed of all (`5/8`) in the `review` color, a check when done. */
+function reviewCount(t, cfg, { left, total }) {
+  const done = left === 0;
+  return div().flex_none().text_size(cfg.text_sizes.review).text_color(done ? t.idle : cfg.colors.review || "#f5c04a")
+    .when(done, (el) => el.font_family(cfg.glyph_font).child("\uf42e"))
+    .when(!done, (el) => el.font_family(MONO).font_weight(300).child(`${total - left}/${total}`));
+}
+
+/** A codediff review open in a terminal that is no agent: a numbered row like an agent's, a pull request
+ *  icon where the status mark goes. */
+function reviewRow(t, cfg, a, ctx) {
+  const r = reviewProgress(a.labels) ?? { left: 0, total: 0 };
+  const n = ctx.numbers.get(a.address) ?? null;
+  const focusColor = cfg.colors.tab_focused || t.accent;
+  const iconColor = cfg.colors.review || "#f5c04a";
+  const tip = r.left === 0 ? `${a.paneName}: review done, all ${r.total} files viewed` : `${a.paneName}: ${r.left} of ${r.total} files left to review`;
+  const head = h_flex().h(22).gap(7).items_center().min_w(0)
+    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused))
+    .child(div().flex_none().w(11).flex().justify_center().text_size(12).font_family(cfg.glyph_font).text_color(iconColor).child("\uea64"))
+    .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
+      .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(a.paneName))
+    .child(div().flex_1())
+    .child(reviewCount(t, cfg, r));
+  return v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
+    .tooltip(tip)
+    .when(a.focused, (el) => el.bg(alpha(focusColor, 0.1)))
+    .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
+    .on_click(() => ctx.focusAgent(a.address))
+    .child(head);
+}
+
 function agentRow(t, cfg, a, ctx) {
+  if (a.review) return reviewRow(t, cfg, a, ctx);
   const program = ctx.programOf(a.address);
   const { name, detail, programName } = agentText(a, program);
   const n = ctx.numbers.get(a.address) ?? null;
@@ -176,6 +208,7 @@ function agentRow(t, cfg, a, ctx) {
   const focusColor = cfg.colors.tab_focused || t.accent;
   const since = age(a.since, ctx.now);
   const act = ctx.activityOf(a);
+  const review = reviewProgress(a.labels);
   const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`].filter(Boolean).join("\n");
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
@@ -185,6 +218,7 @@ function agentRow(t, cfg, a, ctx) {
       .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(name))
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
+    .when(Boolean(review), (el) => el.child(reviewCount(t, cfg, review)))
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
   const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()

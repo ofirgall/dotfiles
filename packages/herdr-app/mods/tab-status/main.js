@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, agents, terminals, props } from "herdr";
-import { tabStatus, resolveProps, tabLook, watchedTabs, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR } from "./status.js";
+import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR } from "./status.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -113,7 +113,9 @@ export default class Tabs extends View {
     const stop = (_e, cx) => cx.stop_propagation();
     const sp = resolveProps(props());
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
-    const subs = new Set(terminals().filter(x => x.parent).map(x => x.address));
+    const terms = terminals();
+    const subs = new Set(terms.filter(x => x.parent).map(x => x.address));
+    const labelsOf = new Map(terms.map(x => [x.address, x.labels || {}]));
     const all = agents();
     const watched = watchedTabs(shared(NOTIFY_KEY), panes());
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
@@ -122,6 +124,7 @@ export default class Tabs extends View {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
+      const review = tabReview(panes(), labelsOf, c.id);
       const look = tabLook(tabStatus(all, c.id, subs), t, sp, c.active, t.chrome);
       const mark = look && (look.glyph.frames
         ? div().flex_none().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
@@ -142,10 +145,18 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         // The tab's position in its space, like the TUI's "1|" prefix.
         .child(div().flex_none().text_color(c.active ? t.accent : t.dim).when(c.active, el => el.font_bold()).child(String(i + 1)))
-        .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
+        // A codediff review takes the program icon's place.
+        .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
+        .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
         .when(mark && sp.position === "after", el => el.child(mark))
+        // Files viewed of all (in review_color, like the icon), a check when done.
+        .when(Boolean(review), el => el.child(h_flex().id(`review-${c.id}`).flex_none().items_center()
+          .tooltip(review.left === 0 ? `Review done: all ${review.total} files viewed` : `${review.left} of ${review.total} files left to review`)
+          .child(review.left === 0
+            ? div().font_family(sp.font).text_color(t.idle).child(REVIEW_DONE_GLYPH)
+            : div().font_weight(300).text_color(sp.reviewColor).child(`${review.total - review.left}/${review.total}`))))
         .when(watched.has(c.id), el => el.child(div().id(`notify-${c.id}`).flex_none().font_family(sp.font).font_weight(700).text_color(NOTIFY_COLOR)
           .tooltip("Watching a command: you'll be notified when it finishes").child(NOTIFY_GLYPH)))
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))

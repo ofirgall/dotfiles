@@ -15,7 +15,7 @@ export function tabStatus(agents, tabId, skip) {
   return mostUrgent(found);
 }
 
-export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null, active_border: "accent" };
+export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null, active_border: "accent", review_color: "#f5c04a" };
 
 /** raw: the mod's layout props. Invalid values fall back to the defaults. */
 export function resolveProps(raw) {
@@ -32,6 +32,7 @@ export function resolveProps(raw) {
     fg: parseHex(p.fg) ? p.fg.trim() : null,
     // The selected tab's border: a theme color name or a hex color.
     activeBorder: typeof p.active_border === "string" && p.active_border.trim() ? p.active_border.trim() : DEFAULT_PROPS.active_border,
+    reviewColor: typeof p.review_color === "string" && p.review_color.trim() ? p.review_color.trim() : DEFAULT_PROPS.review_color,
   };
 }
 
@@ -94,4 +95,22 @@ export function watchedTabs(watched, paneList) {
   if (!set.size) return out;
   for (const p of paneList) if (p.terminal && set.has(p.terminal)) out.add(p.tab);
   return out;
+}
+
+/** Codediff review glyphs: in progress (nf-cod-git_pull_request) and done (nf-oct-check). */
+export const REVIEW_GLYPH = "\u{EA64}";
+export const REVIEW_DONE_GLYPH = "\u{F42E}";
+
+/** A tab's codediff review progress: `{ left, total }` summed over its terminals' `codediff.left`
+ *  / `codediff.total` labels (any program, set by the editor), or null without one. */
+export function tabReview(paneList, labelsOf, tabId) {
+  let left = 0, total = 0;
+  for (const p of paneList ?? []) {
+    if (p.tab !== tabId || !p.terminal) continue;
+    const l = labelsOf.get(p.terminal);
+    const a = Number.parseInt(l?.["codediff.left"], 10), b = Number.parseInt(l?.["codediff.total"], 10);
+    if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b <= 0) continue;
+    left += Math.min(a, b); total += b;
+  }
+  return total > 0 ? { left, total } : null;
 }

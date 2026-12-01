@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, checking, nextCommand, setAgentOrder } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, checking, nextCommand, setAgentOrder, focused } from "herdr";
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
@@ -20,7 +20,7 @@ import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity } from "./render/cards.js";
-import { cardGroups } from "./cards-model.js";
+import { cardGroups, reviewsBySpace } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
@@ -561,10 +561,13 @@ export default class TreeSidebar extends View {
     const ps = panes();
     const git = {};
     for (const s of shownSpaces) git[s.id] = this.git[where(s, ps)] ?? null;
+    const terms = terminals();
+    const reviews = reviewsBySpace(ps, spaces(), new Map(terms.map((x) => [x.address, x.labels || {}])), focused()?.terminal ?? null);
     return buildTree({
       spaces: shownSpaces,
       agents: agents(),
-      terminals: terminals(),
+      terminals: terms,
+      reviews,
       git,
       expandedOverrides: this.expanded,
       mode: cfg.agent_children,

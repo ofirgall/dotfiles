@@ -61,6 +61,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `activity`, `activity_mono` | `11.5`, `11` | A subagent's or shell's description; a shell's command, its `$` chip and marks |
 | `activity_timing`, `activity_kind` | `10.5`, `10.5` | How long it ran; a subagent's kind pill |
 | `running`, `fold` | `11.5`, `11` | The running count beside an agent; "+N more" |
+| `review` | `11` | Files left in a codediff review |
 
 ### Colors
 
@@ -74,6 +75,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `subagent`, `subagent_focused` | `ansi3` at 65% alpha (`a6`), `ansi11` |
 | `shell`, `shell_focused` | `ansi6` at 65% alpha, `ansi14` |
 | `connector` | `dim` |
+| `review` | `#f5c04a` |
 
 ### Subagents and transcripts
 
@@ -110,3 +112,13 @@ which now focus agents.
 `main.js` (view, commands, activity wiring), `props.js` (defaults, validation), `tokens.js`, `tree.js`,
 `numbering.js`, `commands.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
 `reader.js`, `doc.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
+
+## Review progress
+
+A codediff review open in a space gets a row in its card, like an agent's: the pane's name (else
+its named tab's, else "Review") and the files viewed of all, `5/8` in the `review` color, or a green check
+once every file is viewed. Click it to focus that pane. Any terminal with the labels
+`codediff.left` and `codediff.total` counts, whatever runs there (the koala config sets them from
+codediff.nvim); when it is an agent, the count goes on that agent's row instead. Try it by hand
+with `hc label $HC_TERMINAL_ID codediff.left=3 codediff.total=8`; `codediff.left=` and
+`codediff.total=` remove it.

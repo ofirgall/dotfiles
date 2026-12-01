@@ -177,3 +177,22 @@ describe("flattenRows focus highlight", () => {
     expect(flattenRows(t(), { highlight_from: "bogus" })[1].highlightFrom).toBe("row");
   });
 });
+
+test("codediff reviews join their space's agents as numbered rows", async () => {
+  const { agentNumbers } = await import("../numbering.js");
+  const tree = buildTree({
+    spaces: [{ id: "s1", name: "one" }],
+    agents: [{ address: "a1", space: "s1", tab_index: 1, status: "idle" }, { address: "a3", space: "s1", tab_index: 3, status: "idle" }],
+    terminals: [{ address: "n2", labels: { "codediff.left": "1", "codediff.total": "2" } }],
+    reviews: new Map([["s1", [
+      { terminal: "n2", pane: "p2", name: "nvim", tabIndex: 2, left: 1, total: 2, focused: false },
+      { terminal: "a3", pane: "p3", name: "x", tabIndex: 3, left: 0, total: 1, focused: false },
+    ]]]),
+    compact: false,
+  });
+  const rows = tree[0].agents;
+  expect(rows.map((a) => [a.address, Boolean(a.review)])).toEqual([["a1", false], ["n2", true], ["a3", false]]);
+  expect(rows[1].paneName).toBe("nvim");
+  expect(agentNumbers(tree).get("n2")).toBe(2);
+  expect(tree[0].status).toBe("idle");
+});

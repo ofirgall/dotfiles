@@ -53,6 +53,7 @@ const COLOR_DERIVATION = {
   shell: ["ansi6", "a6"],
   shell_focused: ["ansi14"],
   connector: ["dim"],
+  review: ["#f5c04a"],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
 
@@ -74,6 +75,7 @@ export const TEXT_SIZES = {
   activity_kind: 10.5, // a subagent's kind pill
   running: 11.5, // the running count beside an agent
   fold: 11, // "+N more"
+  review: 11, // files left in an editor's codediff review
 };
 
 function textSizes(raw, warnings) {
@@ -227,7 +229,7 @@ function deriveColors(raw, theme, warnings) {
       warnings.push(`colors.${key}: expected #rgb, #rrggbb or #rrggbbaa; using the theme color`);
     }
     const [themeKey, alpha] = COLOR_DERIVATION[key];
-    const base = t[themeKey];
+    const base = themeKey.startsWith("#") ? themeKey : t[themeKey];
     out[key] = typeof base !== "string" || !base ? null : alpha && /^#[0-9a-fA-F]{6}$/.test(base) ? base + alpha : base;
   }
   return out;

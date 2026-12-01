@@ -64,3 +64,32 @@ export function statusSummary(agents) {
   for (const a of agents) counts.set(a.status, (counts.get(a.status) ?? 0) + 1);
   return order.filter((s) => counts.has(s)).map((status) => ({ status, count: counts.get(status) }));
 }
+
+/** An agent terminal's codediff review progress, from the `codediff.left` / `codediff.total`
+ *  labels the editor sets: `{ left, total }`, or null without a review open. */
+export function reviewProgress(labels) {
+  const left = Number.parseInt(labels?.["codediff.left"], 10);
+  const total = Number.parseInt(labels?.["codediff.total"], 10);
+  if (!Number.isFinite(left) || !Number.isFinite(total) || left < 0 || total <= 0) return null;
+  return { left: Math.min(left, total), total };
+}
+
+/** Open codediff reviews per space: `Map<spaceId, Review[]>`, one per terminal with codediff
+ *  labels (any program: a plain nvim counts), in pane order. Review: `{ terminal, pane, name,
+ *  tabIndex, left, total, focused }`; `name` is the pane's name, else its named tab's, else
+ *  "Review". paneList: app panes; spaceList: app spaces with their tabs; labelsOf: address ->
+ *  labels; focusedTerminal: the focused terminal's address, or null. */
+export function reviewsBySpace(paneList, spaceList, labelsOf, focusedTerminal = null) {
+  const tabs = new Map();
+  for (const s of spaceList ?? []) for (const t of s.tabs ?? []) tabs.set(t.id, { space: s.id, tab: t });
+  const out = new Map();
+  for (const p of paneList ?? []) {
+    const r = p.terminal ? reviewProgress(labelsOf.get(p.terminal)) : null;
+    const at = tabs.get(p.tab);
+    if (!r || !at) continue;
+    const name = p.name || (at.tab.named ? at.tab.name : null) || "Review";
+    if (!out.has(at.space)) out.set(at.space, []);
+    out.get(at.space).push({ terminal: p.terminal, pane: p.pane, name, tabIndex: at.tab.index ?? 0, ...r, focused: p.terminal === focusedTerminal });
+  }
+  return out;
+}
