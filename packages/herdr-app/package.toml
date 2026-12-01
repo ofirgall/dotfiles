@@ -29,6 +29,13 @@ dst = "~/.config/herdr-app/programs.json"
 src = "icons"
 dst = "~/.config/herdr-app/ofir-icons"
 
+# The app writes its mod-authoring guide here on every start; a reverse link keeps it in view
+# beside the mods (the link is in the repo, the file stays the app's).
+[[files]]
+src = "AGENTS.md"
+dst = "~/.config/herdr-app/AGENTS.md"
+mode = "reverse"
+
 [[files]]
 src = "themes/ofirkai.json"
 dst = "~/.config/herdr-app/themes/ofirkai.json"

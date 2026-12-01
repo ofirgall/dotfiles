@@ -1,3 +1,6 @@
 # Written into every mod folder by the app on start.
 mods/*/gpui-kit.d.ts
 mods/*/herdr.d.ts
+
+# A reverse link dots makes to the app's AGENTS.md (its target is this machine's home).
+/AGENTS.md
