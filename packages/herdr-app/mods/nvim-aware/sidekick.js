@@ -1,0 +1,52 @@
+// Sidekick (KoalaVim's AI agents in their own panes): Alt+a, Ctrl+e and the prompt-edit
+// round trip. Sidekick labels each agent it starts with the Neovim terminal that started it.
+export const HOST_LABEL = "sidekick.host";
+
+const KEYS = { sidekick_minimize: "alt-a", sidekick_edit: "ctrl-e" };
+
+const paneOf = (paneList, terminal) => paneList.find((p) => p.terminal === terminal);
+
+/** Steps ([command, args] pairs) for a sidekick command, or null when `cmd` isn't one.
+ *  `restore` (host terminal -> agent terminal) remembers an agent zoom taken off for an edit. */
+export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) {
+  if (cmd in KEYS) {
+    const id = focusedInfo?.shown ?? focusedInfo?.terminal;
+    const term = id ? terminalList.find((t) => t.address === id) : null;
+    const host = term?.labels?.[HOST_LABEL];
+    const hostPane = host ? paneOf(paneList, host) : null;
+    // Any other terminal (or an agent whose Neovim isn't shown) gets its key.
+    if (!hostPane) return id ? [["terminal.send_key", { keys: KEYS[cmd], terminal: id }]] : [];
+    // Ctrl+e: the agent opens $EDITOR, which sidekick sends to its Neovim.
+    if (cmd === "sidekick_edit") return [["terminal.send_key", { keys: "ctrl-g", terminal: id }]];
+    // Alt+a: hide the agent by zooming its Neovim. Focusing a pane of a zoomed tab
+    // moves the zoom to it, so only an unzoomed tab needs the toggle.
+    const steps = [["pane.focus", { pane: hostPane.pane }]];
+    if (!paneList.some((p) => p.tab === hostPane.tab && p.zoomed)) steps.push(["pane.zoom", { pane: hostPane.pane }]);
+    return steps;
+  }
+
+  // `editor_enter:<agent>:<host>` / `editor_leave:<agent>:<host>`, from Neovim's editor proxy.
+  const [verb, agent, host] = cmd.split(":");
+  if ((verb !== "editor_enter" && verb !== "editor_leave") || !agent || !host) return null;
+  const agentPane = paneOf(paneList, agent);
+  const hostPane = paneOf(paneList, host);
+  const steps = [];
+  if (verb === "editor_enter") {
+    // Unzoom first: focusing Neovim in a zoomed tab would hand it the agent's zoom.
+    if (agentPane?.zoomed) {
+      steps.push(["pane.zoom", { pane: agentPane.pane }]);
+      restore.set(host, agent);
+    } else {
+      restore.delete(host);
+    }
+    if (hostPane) steps.push(["pane.focus", { pane: hostPane.pane }]);
+    return steps;
+  }
+  const rezoom = restore.get(host) === agent;
+  restore.delete(host);
+  if (agentPane) {
+    steps.push(["pane.focus", { pane: agentPane.pane }]);
+    if (rezoom && !agentPane.zoomed) steps.push(["pane.zoom", { pane: agentPane.pane }]);
+  }
+  return steps;
+}

@@ -1,0 +1,68 @@
+import { test, expect } from "bun:test";
+import { sidekickPlan } from "../sidekick.js";
+
+const nvim = { address: "t1", program: { key: "nvim" } };
+const agent = { address: "t2", labels: { "sidekick.host": "t1" } };
+const shell = { address: "t3" };
+const terms = [nvim, agent, shell];
+const panes = (zoomed = null) => [
+  { pane: "p1", terminal: "t1", tab: "a", zoomed: zoomed === "p1" },
+  { pane: "p2", terminal: "t2", tab: "a", zoomed: zoomed === "p2" },
+  { pane: "p3", terminal: "t3", tab: "b", zoomed: false },
+];
+
+test("other commands are not sidekick's", () => {
+  expect(sidekickPlan("left", { terminal: "t1" }, terms, panes(), new Map())).toBeNull();
+  expect(sidekickPlan("editor_enter:t2", null, terms, panes(), new Map())).toBeNull();
+});
+
+test("alt-a and ctrl-e reach terminals sidekick didn't start", () => {
+  expect(sidekickPlan("sidekick_minimize", { terminal: "t3" }, terms, panes(), new Map())).toEqual([
+    ["terminal.send_key", { keys: "alt-a", terminal: "t3" }],
+  ]);
+  expect(sidekickPlan("sidekick_edit", { terminal: "t3" }, terms, panes(), new Map())).toEqual([
+    ["terminal.send_key", { keys: "ctrl-e", terminal: "t3" }],
+  ]);
+});
+
+test("ctrl-e in a sidekick agent opens its editor", () => {
+  expect(sidekickPlan("sidekick_edit", { terminal: "t2" }, terms, panes(), new Map())).toEqual([
+    ["terminal.send_key", { keys: "ctrl-g", terminal: "t2" }],
+  ]);
+});
+
+test("alt-a zooms neovim, or moves a zoomed tab's zoom to it", () => {
+  expect(sidekickPlan("sidekick_minimize", { terminal: "t2" }, terms, panes(), new Map())).toEqual([
+    ["pane.focus", { pane: "p1" }],
+    ["pane.zoom", { pane: "p1" }],
+  ]);
+  expect(sidekickPlan("sidekick_minimize", { terminal: "t2" }, terms, panes("p2"), new Map())).toEqual([
+    ["pane.focus", { pane: "p1" }],
+  ]);
+});
+
+test("alt-a on an agent whose neovim isn't shown keeps the key", () => {
+  const away = [{ ...agent, labels: { "sidekick.host": "t9" } }];
+  expect(sidekickPlan("sidekick_minimize", { terminal: "t2" }, away, panes(), new Map())).toEqual([
+    ["terminal.send_key", { keys: "alt-a", terminal: "t2" }],
+  ]);
+});
+
+test("an edit from a zoomed agent unzooms, then restores the zoom", () => {
+  const restore = new Map();
+  expect(sidekickPlan("editor_enter:t2:t1", null, terms, panes("p2"), restore)).toEqual([
+    ["pane.zoom", { pane: "p2" }],
+    ["pane.focus", { pane: "p1" }],
+  ]);
+  expect(sidekickPlan("editor_leave:t2:t1", null, terms, panes(), restore)).toEqual([
+    ["pane.focus", { pane: "p2" }],
+    ["pane.zoom", { pane: "p2" }],
+  ]);
+  expect(restore.size).toBe(0);
+});
+
+test("an edit from an unzoomed agent only moves focus", () => {
+  const restore = new Map();
+  expect(sidekickPlan("editor_enter:t2:t1", null, terms, panes(), restore)).toEqual([["pane.focus", { pane: "p1" }]]);
+  expect(sidekickPlan("editor_leave:t2:t1", null, terms, panes(), restore)).toEqual([["pane.focus", { pane: "p2" }]]);
+});

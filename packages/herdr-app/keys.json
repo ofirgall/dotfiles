@@ -142,6 +142,8 @@
     "alt-w": "nvim-aware.close",
     "alt-q": "nvim-aware.quit",
     "alt-z": "nvim-aware.zoom",
+    "alt-a": "nvim-aware.sidekick_minimize",
+    "ctrl-e": "nvim-aware.sidekick_edit",
     "ctrl-b e": "popup.pick",
     "ctrl-b shift-e": "popup.pick-repo",
     "ctrl-b n": "popup.new",
