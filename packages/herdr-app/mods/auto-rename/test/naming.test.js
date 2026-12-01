@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { config, task, titleClean, format, programOf, pickPane, tabName, eligible, icon } from "../naming.js";
+import { config, task, titleClean, format, programOf, pickPane, tabName, titleName, eligible, icon } from "../naming.js";
 
 const c = config();
 
@@ -24,8 +24,9 @@ test("format: HIDE_SHELL empties shell labels only", () => {
 
 test("format: truncation by codepoint, titles at a word boundary", () => {
   expect(format("averyveryverylongprogramname", "", "", c)).toBe("averyveryverylongpro");
-  expect(format("claude", "", "Investigate the flaky parser test in CI", c)).toBe("Investigate the flaky");
-  expect(format("claude", "", "Überprüfungüberprüfungüberprüfung", c)).toBe("Überprüfungüberprüfungüberpr");
+  const capped = config({ MAX_TITLE_LEN: 28 });
+  expect(format("claude", "", "Investigate the flaky parser test in CI", capped)).toBe("Investigate the flaky");
+  expect(format("claude", "", "Überprüfungüberprüfungüberprüfung", capped)).toBe("Überprüfungüberprüfungüberpr");
   expect(format("x", "", "a\tb  c", c)).toBe("a b c");
 });
 
@@ -98,4 +99,17 @@ test("eligible: adopt, own, opt out on a hand rename, re-adopt on clear or reset
   expect(eligible(out, { name: "3", named: false }).ok).toBe(true);
   expect(eligible(out, { name: "mine", named: true }, true).ok).toBe(true);
   expect(eligible({ enabled: true, auto: "" }, { name: "4", named: false }).ok).toBe(true);
+});
+
+test("titleName: an agent's task title, else null", () => {
+  expect(titleName({ agent: "claude", title: "Live Sess Wiki", terminal: "t28", dir: "/r/live-sess-wiki", fg: { argv: ["kv"] } }, c)).toBe("Live Sess Wiki");
+  expect(titleName({ agent: "claude", title: "t28", terminal: "t28", dir: "/r", fg: { argv: ["kv"] } }, c)).toBeNull();
+  expect(titleName({ agent: "claude", title: "✳ Claude Code", dir: "/r", fg: { argv: ["claude"] } }, c)).toBeNull();
+  expect(titleName({ agent: "", title: "vim notes.md", dir: "/r", fg: { argv: ["vim"] } }, c)).toBeNull();
+});
+
+test("format: a task title is not cut", () => {
+  const long = "Live-session-exploration-wiki-source OpenSpec apply";
+  expect(format("claude", "", long, c)).toBe(long);
+  expect(format("claude", "", long, config({ MAX_TITLE_LEN: 28 }))).toBe("Live-session-exploration-wik");
 });

@@ -1,5 +1,6 @@
 // herdr-automatic-rename for herdr-app: names each tab after its foreground program,
-// or the task its agent reports, until someone renames it by hand. `auto-rename.reset`
+// or the task its agent reports, until someone renames it by hand. An agent's task title
+// (its terminal title) still takes over a hand-named tab. `auto-rename.reset`
 // (keys.json) hands the focused tab back to automatic naming.
 //
 // The TUI plugin needed shell preexec/precmd hooks because herdr had no "foreground
@@ -7,7 +8,7 @@
 // short reconcile pass replaces both the hooks and the event handlers.
 import { View, div } from "gpui-kit";
 import { spaces, panes, terminals, machines, focused, run, nextCommand, notify, checking } from "herdr";
-import { config, eligible, pickPane, tabName } from "./naming.js";
+import { config, eligible, pickPane, tabName, titleName } from "./naming.js";
 
 const CONFIG = config({});
 const KEY = "tabs"; // localStorage: { [tab id]: { enabled, auto } }
@@ -73,19 +74,26 @@ export default class AutoRename extends View {
           this.state[tab.id] = state;
           dirty = true;
         }
-        if (!ok) continue;
         const pane = pickPane(byTab.get(tab.id) ?? []);
         if (!pane) continue;
         const rec = terms.get(pane.terminal);
-        const name = tabName({
+        const facts = {
           agent: pane.program?.agent ? pane.program.key : "",
           title: pane.title,
           terminal: pane.terminal,
           dir: rec?.foreground?.cwd ?? pane.cwd ?? "",
           fg: rec?.foreground ?? null,
-        }, CONFIG);
-        if (name === null) continue;
+        };
         const current = tab.named ? tab.name : "";
+        // An agent's task title takes over the tab, even one named by hand; without
+        // one, an opted-out tab keeps its name.
+        if (!ok) {
+          const titled = titleName(facts, CONFIG);
+          if (titled && titled !== current) run("tab.rename", { id: tab.id, name: titled });
+          continue;
+        }
+        const name = tabName(facts, CONFIG);
+        if (name === null) continue;
         if (name !== current) run("tab.rename", { id: tab.id, name });
         const prev = this.state[tab.id];
         if (prev?.enabled !== true || prev.auto !== name) {

@@ -11,7 +11,9 @@ export const DEFAULTS = {
   MAX_NAME_LEN: 20,
   SHOW_PROGRAM_ARGS: false,
   AGENT_TITLES: true,
-  MAX_TITLE_LEN: null, // MAX_NAME_LEN + 8
+  // No cap on a task title: the tab bar and sidebar truncate it with an ellipsis, and
+  // a cut copy would no longer match the title it came from. A number caps it.
+  MAX_TITLE_LEN: Infinity,
   SHELL_NAME: "zsh", // ${SHELL##*/}
   HIDE_SHELL: false,
   SHELLS: ["zsh", "bash", "sh", "fish", "dash", "ksh"],
@@ -36,7 +38,7 @@ export const DEFAULTS = {
 
 export function config(overrides = {}) {
   const c = { ...DEFAULTS, ...overrides };
-  if (c.MAX_TITLE_LEN == null) c.MAX_TITLE_LEN = c.MAX_NAME_LEN + 8;
+  if (c.MAX_TITLE_LEN == null) c.MAX_TITLE_LEN = Infinity;
   return c;
 }
 
@@ -174,6 +176,19 @@ export function pickPane(panes) {
 }
 
 /**
+ * The tab name an agent's terminal title gives: its task, or null when the pane runs
+ * no agent or its title names no task. Same facts as tabName.
+ */
+export function titleName(f, c) {
+  const agent = f.agent || "";
+  if (!c.AGENT_TITLES || !agent) return null;
+  const dirlc = asciiLower(String(f.dir ?? "").replace(CNTRL, " ").split("/").pop() ?? "");
+  const title = f.terminal && f.title === f.terminal ? "" : f.title;
+  const t = titleClean(task(title, agent, c), dirlc, agent, c);
+  return t ? format(agent, "", t, c) : null;
+}
+
+/**
  * ar_tab_name: a tab's base name from its pane's facts, or null when it can't be
  * computed (no foreground program yet), which keeps the tab's current name.
  * f: { agent: agent kind or "", title, dir: the pane's folder, fg: { argv, name } | null,
@@ -182,13 +197,9 @@ export function pickPane(panes) {
  * so a title equal to the address is no task.
  */
 export function tabName(f, c) {
+  const titled = titleName(f, c);
+  if (titled) return titled;
   const agent = f.agent || "";
-  if (c.AGENT_TITLES && agent) {
-    const dirlc = asciiLower(String(f.dir ?? "").replace(CNTRL, " ").split("/").pop() ?? "");
-    const title = f.terminal && f.title === f.terminal ? "" : f.title;
-    const t = titleClean(task(title, agent, c), dirlc, agent, c);
-    if (t) return format(agent, "", t, c);
-  }
   let prog = programOf(f.fg);
   let cmd = (f.fg?.argv ?? []).join(" ").replace(CNTRL, " ");
   if (!prog) return null;
