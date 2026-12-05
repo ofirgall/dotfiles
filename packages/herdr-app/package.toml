@@ -15,6 +15,12 @@ branch = "master"
 build  = "make install"
 check  = "test -x $HOME/Applications/Herdr.app/Contents/MacOS/Herdr"
 
+# shared.json is the app's own state (shown layout, sidebar width, space colours, history), so it is not a link. On a
+# new machine it does not exist yet and the app would start on its built-in `main` layout: seed it with ours, once.
+# An existing shared.json is never touched (the layout is switched in the app: Layout menu or ctrl-shift-l).
+[hooks]
+post_files = '''f="$HOME/.config/herdr-app/shared.json"; [ -e "$f" ] || printf '{"layout":"ofir"}\n' > "$f"'''
+
 # ~/.config/herdr-app is a REAL directory owned by the app (socket, data/, frame/, *.d.ts, telemetry,
 # window.json, shipped mods and layouts). Only the entries below are managed by dots. The app writes
 # settings.json, keys.json and layouts through symlinks (resolve_target in its persist.rs), so they are links.
