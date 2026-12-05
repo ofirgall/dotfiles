@@ -1,0 +1,17 @@
+schema = 1
+name = "herdr-core"
+description = "herdr-core (hc): the terminal core the Herdr 2 app (herdr-app) runs on. The app does not bundle one"
+bin = "herdr-core"
+providers_only = true
+when = 'not(os = "windows")'
+
+# No brew formula and no GitHub releases: the core's own installer reads releases.herdr.dev/core/latest.json and
+# checks the download's sha256. It installs ~/.local/bin/herdr-core, plus `hc` unless one exists. Upgrades go
+# through `herdr-core update`, the core's planned swap that keeps running terminals alive.
+[providers.script]
+check   = "test -x $HOME/.local/bin/herdr-core"
+version = "$HOME/.local/bin/herdr-core --version | awk '{print $2}'"
+latest  = "curl -fsSL https://releases.herdr.dev/core/latest.json | sed -n 's/.*\"version\": *\"\\([^\"]*\\)\".*/\\1/p' | head -1"
+install = "sh {fetched}"
+upgrade = "$HOME/.local/bin/herdr-core update"
+fetch   = { url = "https://releases.herdr.dev/core/install.sh" }

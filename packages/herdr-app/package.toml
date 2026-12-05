@@ -3,7 +3,7 @@ name = "herdr-app"
 description = "Herdr 2 desktop app config: settings, keys, ofirkai theme, ofir layout and personal mods (port of the herdr TUI config)"
 # TODO(dots-windows): the app home is %APPDATA%\herdr-app there; link the same files once the PC runs Herdr 2.
 when = 'os = "macos"'
-requires = ["git", "rustup", "herdr-zig"]
+requires = ["git", "rustup", "herdr-zig", "herdr-core"]
 
 # Built from our fork's working clone. dots pulls master only when the clone is clean and on master, otherwise
 # builds it as it is; `make install` (fork-only) inits vendor/ghostty and runs scripts/install-macos, which
