@@ -1,0 +1,7 @@
+schema = 1
+name = "fnm"
+description = "Node version manager: builds that need a Node other than brew's pick it with `fnm use`"
+when = 'os = "macos"'
+bin = "fnm"
+
+[providers.brew]

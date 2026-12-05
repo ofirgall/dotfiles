@@ -2,7 +2,7 @@ schema = 1
 name = "dopamine"
 description = "Dopamine music player built from our fork (ofirgall/dopamine) in ~/workspace/personal/dopamine"
 when = 'os = "macos"'
-requires = ["git", "node"]
+requires = ["git", "fnm"]
 providers_only = true
 
 # The clone is a working copy we customize in: install pulls only when the tree is clean and on master, then

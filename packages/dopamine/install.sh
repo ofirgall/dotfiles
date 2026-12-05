@@ -21,6 +21,12 @@ fi
 COMMIT=$(git rev-parse --short=7 HEAD)
 [[ -n "$(git status --porcelain)" ]] && COMMIT="$COMMIT-dirty"
 
+# better-sqlite3 (a native module) supports Node 20-25 only and does not compile on brew's newer
+# node, and .npmrc has engine-strict=true. Build with Node 24 LTS from fnm, installed on first use.
+eval "$(fnm env --shell bash)"
+fnm use --install-if-missing 24
+echo "dopamine: building with node $(node --version)"
+
 # npm ci is slow (native modules, electron): only when node_modules is missing or older than the lockfile.
 if [[ ! -f node_modules/.package-lock.json || package-lock.json -nt node_modules/.package-lock.json ]]; then
     npm ci
