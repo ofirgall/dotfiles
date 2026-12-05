@@ -1,9 +1,19 @@
 schema = 1
 name = "herdr-app"
 description = "Herdr 2 desktop app config: settings, keys, ofirkai theme, ofir layout and personal mods (port of the herdr TUI config)"
-# herdr-app is built from source (~/workspace/personal/herdr-app, branch ofir/port: `make install`), so no provider.
 # TODO(dots-windows): the app home is %APPDATA%\herdr-app there; link the same files once the PC runs Herdr 2.
 when = 'os = "macos"'
+requires = ["git", "rustup", "herdr-zig"]
+
+# Built from our fork's working clone. dots pulls master only when the clone is clean and on master, otherwise
+# builds it as it is; `make install` (fork-only) inits vendor/ghostty and runs scripts/install-macos, which
+# builds with $ZIG (herdr-zig) and installs ~/Applications/Herdr.app plus ~/.local/bin/herdr-app.
+[providers.git]
+url    = "git@github.com:ofirgall/herdr-app.git"
+dst    = "~/workspace/personal/herdr-app"
+branch = "master"
+build  = "make install"
+check  = "test -x $HOME/Applications/Herdr.app/Contents/MacOS/Herdr"
 
 # ~/.config/herdr-app is a REAL directory owned by the app (socket, data/, frame/, *.d.ts, telemetry,
 # window.json, shipped mods and layouts). Only the entries below are managed by dots. The app writes

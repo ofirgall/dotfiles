@@ -5,12 +5,26 @@ when = 'os = "macos"'
 requires = ["git", "fnm"]
 providers_only = true
 
-# The clone is a working copy we customize in: install pulls only when the tree is clean and on master, then
-# builds whatever is checked out. version is the commit the installed app was built from (written by install.sh,
-# `-dirty` when built with uncommitted changes); latest is the fork's pushed master, so `dots outdated` shows a
-# rebuild is due after a push. The upstream release app, if kept, lives at ~/Applications/Dopamine-official.app.
-[providers.script]
-check   = "test -d /Applications/Dopamine.app && test -s $HOME/.local/state/dopamine/built-commit"
-version = "cat $HOME/.local/state/dopamine/built-commit"
-latest  = "git ls-remote https://github.com/ofirgall/dopamine refs/heads/master | cut -c1-7"
-install = "install.sh"
+# Built from our fork's working clone (we customize in it). dots pulls master only when the clone is clean and on
+# master, otherwise builds it as it is, and records the built commit (`-dirty` with uncommitted changes).
+# better-sqlite3 supports Node 20-25 only and the fork's .npmrc has engine-strict=true: build with Node 24 from fnm.
+# The upstream release app, if kept, lives at ~/Applications/Dopamine-official.app.
+[providers.git]
+url    = "git@github.com:ofirgall/dopamine.git"
+dst    = "~/workspace/personal/dopamine"
+branch = "master"
+check  = "test -d /Applications/Dopamine.app"
+build  = """
+git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/digimezzo/dopamine.git
+eval "$(fnm env --shell bash)"
+fnm use --install-if-missing 24
+# npm ci is slow (native modules, electron): only when node_modules is missing or older than the lockfile.
+if [[ ! -f node_modules/.package-lock.json || package-lock.json -nt node_modules/.package-lock.json ]]; then
+    npm ci
+fi
+npm run build:prod
+npx electron-builder build --mac --dir --config electron-builder.config.js
+case "$(uname -m)" in arm64) OUT=release/mac-arm64 ;; *) OUT=release/mac ;; esac
+rm -rf /Applications/Dopamine.app
+ditto "$OUT/Dopamine.app" /Applications/Dopamine.app
+"""
