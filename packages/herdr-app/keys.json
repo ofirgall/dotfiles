@@ -143,6 +143,13 @@
     "alt-q": "nvim-aware.quit",
     "alt-z": "nvim-aware.zoom",
     "alt-a": "nvim-aware.sidekick_minimize",
+    "alt-n": {
+      "command": "pane.minimize",
+      "args": {
+        "mode": "on"
+      }
+    },
+    "alt-shift-n": "nvim-aware.show_hidden",
     "ctrl-e": "nvim-aware.sidekick_edit",
     "ctrl-b e": "popup.pick",
     "ctrl-b shift-e": "popup.pick-repo",

@@ -66,3 +66,12 @@ test("an edit from an unzoomed agent only moves focus", () => {
   expect(sidekickPlan("editor_enter:t2:t1", null, terms, panes(), restore)).toEqual([["pane.focus", { pane: "p1" }]]);
   expect(sidekickPlan("editor_leave:t2:t1", null, terms, panes(), restore)).toEqual([["pane.focus", { pane: "p2" }]]);
 });
+
+const mpanes = (...hidden) => panes().map((p) => ({ ...p, minimized: hidden.includes(p.pane) }));
+
+test("alt-shift-n shows the focused tab's hidden panes", () => {
+  expect(sidekickPlan("show_hidden", { terminal: "t2" }, terms, mpanes("p1", "p3"), new Map())).toEqual([
+    ["pane.minimize", { pane: "p1", mode: "off" }],
+  ]);
+  expect(sidekickPlan("show_hidden", { terminal: "t2" }, terms, mpanes(), new Map())).toEqual([]);
+});

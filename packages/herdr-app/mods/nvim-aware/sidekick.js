@@ -25,6 +25,13 @@ export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) 
     return steps;
   }
 
+  // Alt+Shift+n: show the panes Alt+n (pane.minimize) hid in the focused tab.
+  if (cmd === "show_hidden") {
+    const id = focusedInfo?.shown ?? focusedInfo?.terminal;
+    const tab = (id ? paneOf(paneList, id) : null)?.tab ?? focusedInfo?.tab;
+    return paneList.filter((p) => p.tab === tab && p.minimized).map((p) => ["pane.minimize", { pane: p.pane, mode: "off" }]);
+  }
+
   // `editor_enter:<agent>:<host>` / `editor_leave:<agent>:<host>`, from Neovim's editor proxy.
   const [verb, agent, host] = cmd.split(":");
   if ((verb !== "editor_enter" && verb !== "editor_leave") || !agent || !host) return null;
