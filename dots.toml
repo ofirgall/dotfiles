@@ -1,5 +1,5 @@
 schema = 1
-requires_dots = ">=0.2"
+requires_dots = ">=1.1"
 name = "ofirgall/dotfiles"
 
 [priority]
