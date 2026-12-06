@@ -251,7 +251,7 @@ function agentRow(t, cfg, a, ctx) {
 // ---- spaces
 
 function prBits(t, cfg, pr) {
-  const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, index: cfg.colors.index || t.accent };
+  const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, merged: cfg.colors.pr_merged || t.ansi13 || t.accent, index: cfg.colors.index || t.accent };
   return prTokens(pr).map((k) => {
     const el = h_flex().id(`pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(cfg.text_sizes.pr)
       .text_color(tone[k.tone] ?? t.muted).tooltip(k.tip)

@@ -76,6 +76,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `shell`, `shell_focused` | `ansi6` at 65% alpha, `ansi14` |
 | `connector` | `dim` |
 | `review` | `#f5c04a` |
+| `pr_merged` | `#cba6f7` (the merged PR glyph) |
 
 ### Status marks (cards style)
 

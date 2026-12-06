@@ -1,6 +1,6 @@
 import { test, expect } from "bun:test";
 import {
-  searchQuery, mergedQuery, mergedSince, buildSearches, listDocument, detailDocument, ghArgs,
+  searchQuery, mergedQuery, mergedSince, mergedWindowHours, buildSearches, listDocument, detailDocument, ghArgs,
   parse, parseDetails, detailRequests, applyDetail, isRateLimit, rateFrom, rateFromRest,
 } from "../github.js";
 
@@ -19,7 +19,7 @@ const searches = [
 test("queries", () => {
   expect(searchQuery("o/r", "@me")).toBe("repo:o/r is:pr is:open author:@me archived:false");
   expect(mergedQuery("o/r", "me", "2026-01-01T00:00:00Z"))
-    .toBe("repo:o/r is:pr is:merged author:me merged:>=2026-01-01T00:00:00Z archived:false");
+    .toBe("repo:o/r is:pr is:merged author:me merged:>=2026-01-01T00:00:00Z archived:false sort:updated-desc");
   expect(mergedSince(5, Date.UTC(2026, 10, 24, 8, 55, 54, 321))).toBe("2026-11-24T03:55:54Z");
   expect(mergedSince(0, 1)).toBeNull();
 });
@@ -28,7 +28,7 @@ test("buildSearches: open per repo then merged", () => {
   const s = buildSearches(["o/r", "o/a"], "me", "S");
   expect(s.map((x) => x.kind + ":" + x.slug)).toEqual(["open:o/r", "open:o/a", "merged:o/r", "merged:o/a"]);
   expect(s[0].first).toBe(25);
-  expect(s[2].first).toBe(10);
+  expect(s[2].first).toBe(30);
   expect(buildSearches(["o/r"], "me", null)).toHaveLength(1);
 });
 
@@ -186,4 +186,11 @@ test("recorded real listing and details parse", () => {
       commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS", contexts: { checkRunCountsByState: [{ state: "SUCCESS", count: 8 }], statusContextCountsByState: [] } } } }] } }] } } };
   const p = parse(listing, [{ slug: "herdrdev/herdr", kind: "open" }]);
   expect(p.repos["herdrdev/herdr"].open[0]).toMatchObject({ number: 2854, conflict: true, review: "required", ci: "pass", author: "ogulcancelik" });
+});
+
+test("merged window: the longer of merged_hours and space_merged_days", () => {
+  expect(mergedWindowHours({})).toBe(14 * 24);
+  expect(mergedWindowHours({ merged_hours: 5, space_merged_days: 0 })).toBe(5);
+  expect(mergedWindowHours({ merged_hours: 500, space_merged_days: 14 })).toBe(500);
+  expect(mergedWindowHours({ merged_hours: 0, space_merged_days: 0 })).toBe(0);
 });

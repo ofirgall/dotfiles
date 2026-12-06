@@ -54,6 +54,7 @@ const COLOR_DERIVATION = {
   shell_focused: ["ansi14"],
   connector: ["dim"],
   review: ["#f5c04a"],
+  pr_merged: ["#cba6f7"],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
 

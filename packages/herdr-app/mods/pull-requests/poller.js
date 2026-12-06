@@ -7,7 +7,7 @@ import { slugFromRemote, dedupe } from "./repos.js";
 import { nextDelay, LOW_BUDGET, REFILL_GRACE_MS } from "./budget.js";
 import { shouldPoll, nextLease } from "./lease.js";
 import {
-  buildSearches, mergedSince, listDocument, detailDocument, ghArgs, parse, parseDetails, detailRequests,
+  buildSearches, mergedSince, mergedWindowHours, listDocument, detailDocument, ghArgs, parse, parseDetails, detailRequests,
   applyDetail, isRateLimit, rateFrom, rateFromRest, MAX_OPEN, MAX_MERGED, MAX_DETAILS_PER_DOCUMENT, MAX_ERROR_CHARS,
 } from "./github.js";
 
@@ -127,7 +127,7 @@ export function makePoller({ exec, doc, now }) {
 
   // One poll against GitHub. Returns { repos, rate, limited, failed, error, missing }.
   async function fetchAll(bin, slugs, props, previous, t) {
-    const searches = buildSearches(slugs, props.user || "@me", mergedSince(props.merged_hours ?? 5, t));
+    const searches = buildSearches(slugs, props.user || "@me", mergedSince(mergedWindowHours(props), t));
     const res = await gh(bin, ghArgs(listDocument(searches)));
     if (res.missing) return { missing: true, error: "gh not found: install the GitHub CLI and run `gh auth login`" };
     const value = tryJson(res.stdout);
@@ -251,7 +251,7 @@ export function makePoller({ exec, doc, now }) {
       if (repos[s]) {
         ordered[s] = {
           open: repos[s].open.slice(0, MAX_OPEN),
-          merged: repos[s].merged.slice(0, MAX_MERGED),
+          merged: repos[s].merged.slice(-MAX_MERGED),
           error: repos[s].error || null,
         };
       }

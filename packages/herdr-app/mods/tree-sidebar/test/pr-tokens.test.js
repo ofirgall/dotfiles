@@ -17,3 +17,19 @@ test("tokens follow the tui order and end with the number", () => {
   expect(prTokens({ number: 5, ci: "none" }).at(-1).text).toBe("#5");
   expect(prTokens(null)).toEqual([]);
 });
+
+test("a branch with no open pr gets its newest merged one; open wins", () => {
+  const m = prsByBranch({ repos: { "a/x": {
+    open: [{ number: 4, branch: "both" }],
+    merged: [{ number: 2, branch: "done", merged_at: "t" }, { number: 3, branch: "done", merged_at: "t" }, { number: 5, branch: "both", merged_at: "t" }],
+  } } });
+  expect(m.get("done").number).toBe(3);
+  expect(m.get("both").number).toBe(4);
+});
+
+test("merged and queued prs carry only their signal and the number", () => {
+  const busy = { number: 5, conflict: true, ci: "fail", threads: { human: 1 }, review: "changes", draft: true };
+  expect(prTokens({ ...busy, merged_at: "t" }).map((t) => t.kind)).toEqual(["merged", "id"]);
+  expect(prTokens({ ...busy, queued: "QUEUED" }).map((t) => t.kind)).toEqual(["queued", "id"]);
+  expect(prTokens({ ...busy, queued: "QUEUED" }).at(-1).text).toBe("#5");
+});

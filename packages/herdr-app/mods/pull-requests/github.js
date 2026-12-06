@@ -5,7 +5,7 @@
 // refresh). Review threads and check names live in the details.
 
 export const MAX_OPEN = 25;
-export const MAX_MERGED = 10;
+export const MAX_MERGED = 30;
 export const MAX_REVIEW_THREADS = 30;
 export const MAX_DETAILS_PER_DOCUMENT = 40;
 export const MAX_ERROR_CHARS = 200;
@@ -20,7 +20,15 @@ export function searchQuery(slug, user) {
 }
 
 export function mergedQuery(slug, user, since) {
-  return "repo:" + slug + " is:pr is:merged author:" + user + " merged:>=" + since + " archived:false";
+  return "repo:" + slug + " is:pr is:merged author:" + user + " merged:>=" + since + " archived:false sort:updated-desc";
+}
+
+// Hours of merged PRs a poll fetches: the panel's `merged_hours`, or the longer
+// `space_merged_days` the tree-sidebar uses to mark spaces whose branch merged.
+export function mergedWindowHours(props) {
+  const hours = Number(props && props.merged_hours);
+  const days = Number(props && props.space_merged_days);
+  return Math.max(Number.isFinite(hours) && hours >= 0 ? hours : 5, Number.isFinite(days) && days >= 0 ? days * 24 : 14 * 24);
 }
 
 // "YYYY-MM-DDTHH:MM:SSZ" `hours` before `now` (epoch ms), or null when 0.

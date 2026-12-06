@@ -32,6 +32,7 @@ Glyphs are Nerd Font icons: set `glyph_font` to a Nerd Font installed on the sys
 |---|---|---|
 | `poll_seconds` | `120` | Poll interval, clamped 15..3600. |
 | `merged_hours` | `5` | Show PRs merged this recently; `0` hides merged PRs. |
+| `space_merged_days` | `14` | Keep merged PRs this long in the doc (not the panel) so the tree-sidebar marks spaces whose branch merged; `0` limits it to `merged_hours`. |
 | `user` | `"@me"` | PR author to list. |
 | `gh` | `"gh"` | The GitHub CLI to run. |
 | `repos` | `null` | `["owner/name"]`: watch these instead of the spaces' remotes. |
