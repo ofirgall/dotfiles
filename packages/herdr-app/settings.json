@@ -12,6 +12,9 @@
   "terminal_cell_width": 1,
   "terminal_scroll_speed": 1,
   "terminal_tui_scroll_speed": 0.1,
+  "terminal_tui_scroll_speed_by_program": {
+    "claude": 0.34
+  },
   "ui_font": "Nerdwand Mono",
   "telemetry": false,
   "pane_scrollbars": false,
