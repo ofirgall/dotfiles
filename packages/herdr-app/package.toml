@@ -29,21 +29,25 @@ post_files = '''f="$HOME/.config/herdr-app/shared.json"; [ -e "$f" ] || printf '
 [[files]]
 src = "settings.json"
 dst = "~/.config/herdr-app/settings.json"
+poke = true
 
 [[files]]
 src = "keys.json"
 dst = "~/.config/herdr-app/keys.json"
+poke = true
 
 # kv (KoalaVim's launcher) runs Neovim: its own program (koala icon, nf-md-koala), and nvim-aware
 # counts it as a vim so it hands kv ctrl-hjkl and alt keys.
 [[files]]
 src = "programs.json"
 dst = "~/.config/herdr-app/programs.json"
+poke = true
 
 # Own program icons; the app rewrites icons/ with its shipped ones, so these live beside it.
 [[files]]
 src = "icons"
 dst = "~/.config/herdr-app/ofir-icons"
+poke = true
 
 # The app writes its mod-authoring guide here on every start; a reverse link keeps it in view
 # beside the mods (the link is in the repo, the file stays the app's).
@@ -55,66 +59,82 @@ mode = "reverse"
 [[files]]
 src = "themes/ofirkai.json"
 dst = "~/.config/herdr-app/themes/ofirkai.json"
+poke = true
 
 [[files]]
 src = "layouts/ofir.json"
 dst = "~/.config/herdr-app/layouts/ofir.json"
+poke = true
 
 [[files]]
 src = "mods/tree-sidebar"
 dst = "~/.config/herdr-app/mods/tree-sidebar"
+poke = true
 
 [[files]]
 src = "mods/pull-requests"
 dst = "~/.config/herdr-app/mods/pull-requests"
+poke = true
 
 [[files]]
 src = "mods/tab-status"
 dst = "~/.config/herdr-app/mods/tab-status"
+poke = true
 
 [[files]]
 src = "mods/nvim-aware"
 dst = "~/.config/herdr-app/mods/nvim-aware"
+poke = true
 
 [[files]]
 src = "mods/sidebar-footer"
 dst = "~/.config/herdr-app/mods/sidebar-footer"
+poke = true
 
 [[files]]
 src = "mods/sidebar-header"
 dst = "~/.config/herdr-app/mods/sidebar-header"
+poke = true
 
 [[files]]
 src = "mods/popup"
 dst = "~/.config/herdr-app/mods/popup"
+poke = true
 
 [[files]]
 src = "mods/history"
 dst = "~/.config/herdr-app/mods/history"
+poke = true
 
 [[files]]
 src = "mods/extrakto"
 dst = "~/.config/herdr-app/mods/extrakto"
+poke = true
 
 [[files]]
 src = "mods/navigator"
 dst = "~/.config/herdr-app/mods/navigator"
+poke = true
 
 [[files]]
 src = "mods/auto-rename"
 dst = "~/.config/herdr-app/mods/auto-rename"
+poke = true
 
 [[files]]
 src = "mods/notify"
 dst = "~/.config/herdr-app/mods/notify"
+poke = true
 
 [[files]]
 src = "mods/copy-mode"
 dst = "~/.config/herdr-app/mods/copy-mode"
+poke = true
 
 [[files]]
 src = "mods/sizes"
 dst = "~/.config/herdr-app/mods/sizes"
+poke = true
 
 # `ofir-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links).
 [[files]]

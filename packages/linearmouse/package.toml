@@ -9,6 +9,7 @@ cask = true
 [[files]]
 src = "linearmouse.json"
 dst = "~/.config/linearmouse/linearmouse.json"
+poke = true
 mode = "link"
 
 # The login item is manual/login-item.md: adding it needs a human click (Automation consent).

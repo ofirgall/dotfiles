@@ -10,10 +10,12 @@ requires = ["pinta", "wayfreeze", "wf-recorder"]
 [[files]]
 src = "hypr-dots/hypr"
 dst = "~/.config/hypr"
+poke = true
 
 [[files]]
 src = "hypr-dots/waybar"
 dst = "~/.config/waybar"
+poke = true
 
 [[files]]
 src = "hypr-dots/swaync"

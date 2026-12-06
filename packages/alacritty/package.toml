@@ -12,6 +12,7 @@ locked = true
 [[files]]
 src = "alacritty.toml"
 dst = "~/.alacritty.toml"
+poke = true
 
 [[files]]
 src = "alacritty-fonts"

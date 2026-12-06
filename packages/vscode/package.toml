@@ -16,7 +16,9 @@ dst = "~/.vscode-settings"
 [[files]]
 src = "vscode-settings/settings.json"
 dst = "~/.config/Code/User/settings.json"
+poke = true
 
 [[files]]
 src = "vscode-settings/keybindings.json"
 dst = "~/.config/Code/User/keybindings.json"
+poke = true

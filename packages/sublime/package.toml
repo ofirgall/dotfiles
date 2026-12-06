@@ -12,6 +12,7 @@ repo = { url = "https://download.sublimetext.com/", suite = "apt/stable/", flat 
 [[files]]
 src = "sublime/User"
 dst = "~/.config/sublime-text/Packages/User"
+poke = true
 
 [[files]]
 src = "sublime/C++"

@@ -10,6 +10,7 @@ cask = true
 [[files]]
 src = "karabiner.json"
 dst = "~/.config/karabiner/karabiner.json"
+poke = true
 mode = "link"
 
 # post_files nudges Karabiner's file watcher after the link changes; post_install launches the app
