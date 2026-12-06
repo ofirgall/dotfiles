@@ -136,6 +136,9 @@ export default class Tabs extends View {
       const program = lead?.program;
       const name = label(c, lead);
       const review = tabReview(panes(), labelsOf, c.id);
+      // With panes hidden (pane.minimize), how many the tab has in all.
+      const tabPanes = panes().filter(p => p.tab === c.id);
+      const hidden = tabPanes.filter(p => p.minimized).length;
       const look = tabLook(tabStatus(all, c.id, subs), t, sp, c.active, t.chrome);
       // A glyph ending in .svg is an icon path (from the app root), drawn in the status color.
       const mark = look && (look.glyph.frames
@@ -172,6 +175,8 @@ export default class Tabs extends View {
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().max_w(170).truncate().child(name))
         // Outside the truncated name, so a long title never hides it.
+        .when(hidden > 0, el => el.child(div().id(`hidden-${c.id}`).flex_none().text_color(t.dim)
+          .tooltip(`${hidden} of ${tabPanes.length} panes hidden (Alt+Shift+n shows them)`).child(`(${tabPanes.length})`)))
         .when(Boolean(c.zoomed), el => el.child(div().id(`zoom-${c.id}`).flex_none().font_family(sp.font).text_size(16).text_color(ZOOM_COLOR)
           .tooltip("Zoomed: showing one pane of this tab").child(ZOOM_GLYPH)))
         .when(mark && sp.position === "after", el => el.child(mark))
