@@ -160,9 +160,10 @@ export function programOf(fg) {
 }
 
 /**
- * The pane a tab is named after, as the TUI picks it when it has no per-tab focus:
- * the focused pane when an agent runs there, else a pane whose agent is working or
- * blocked, else the focused pane, else the sole pane; null when none answers.
+ * The pane a tab is named after: the focused pane when an agent runs there, else a
+ * pane whose agent is working or blocked, else any agent pane (an idle agent still
+ * names the tab over a helper pane beside it, such as KoalaVim's editor), else the
+ * focused pane, else the sole pane; null when none answers.
  * panes: the tab's terminal panes ({ focused, status, program: { agent } }).
  */
 export function pickPane(panes) {
@@ -171,6 +172,8 @@ export function pickPane(panes) {
   if (focused?.program?.agent) return focused;
   const busy = terms.find((p) => p.program?.agent && (p.status === "working" || p.status === "blocked"));
   if (busy) return busy;
+  const agent = terms.find((p) => p.program?.agent);
+  if (agent) return agent;
   if (focused) return focused;
   return terms.length === 1 ? terms[0] : null;
 }

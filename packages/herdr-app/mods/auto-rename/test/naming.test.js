@@ -76,15 +76,17 @@ test("tabName: agent task, program fallback, wrapper unwrap, unknown", () => {
   expect(tabName({ agent: "", title: "x", dir: "/r", fg: { argv: ["-zsh"] } }, c)).toBe("zsh");
 });
 
-test("pickPane: focused agent, busy agent, focused, sole", () => {
+test("pickPane: focused agent, busy agent, any agent, focused, sole", () => {
   const a = { terminal: "t1", program: { agent: true }, status: "idle" };
   const busy = { terminal: "t2", program: { agent: true }, status: "working" };
   const sh = { terminal: "t3", program: { agent: false } };
   expect(pickPane([{ ...a, focused: true }, busy])).toEqual({ ...a, focused: true });
   expect(pickPane([{ ...sh, focused: true }, busy])).toBe(busy);
-  expect(pickPane([{ ...sh, focused: true }, a])).toEqual({ ...sh, focused: true });
+  expect(pickPane([{ ...sh, focused: true }, a])).toBe(a);
+  expect(pickPane([{ ...sh, focused: true }, sh])).toEqual({ ...sh, focused: true });
   expect(pickPane([a])).toBe(a);
-  expect(pickPane([a, sh])).toBeNull();
+  expect(pickPane([a, sh])).toBe(a);
+  expect(pickPane([sh, { ...sh, terminal: "t4" }])).toBeNull();
   expect(pickPane([{ terminal: null, mod: "m" }])).toBeNull();
 });
 
