@@ -121,7 +121,7 @@ dst = "~/.config/herdr-app/mods/sizes"
 src = "bin/ofir-link"
 dst = "~/.local/bin/ofir-link"
 
-# Claude SessionStart hook (registered in packages/claude/settings.json): publishes the transcript path as an
+# Claude SessionStart and SubagentStart hook (registered in packages/claude/settings.json): publishes the transcript path as an
 # hc label so tree-sidebar can show subagents and background shells.
 [[files]]
 src = "hooks/herdr-transcript.sh"
