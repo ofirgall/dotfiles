@@ -206,10 +206,14 @@ export default class PullRequests extends View {
     const names = slugs.map((s) => s.split("/")[1]);
     const cutoff = Date.now() - cfg.merged_hours * 3600000;
     const rows = [];
-    slugs.forEach((slug, i) => {
+    // A repo with nothing to show (no open PR, none merged lately, no error) gets no heading.
+    const recent = (repo) => (repo.merged || []).some((pr) => Date.parse(pr.merged_at) >= cutoff);
+    const shown = slugs.filter((s) => repos[s].error || repos[s].open.length > 0 || recent(repos[s]));
+    shown.forEach((slug, n) => {
+      const i = slugs.indexOf(slug);
       const repo = repos[slug];
       const label = names.filter((n) => n === names[i]).length > 1 ? slug : names[i];
-      if (i > 0) rows.push(div().h(6).flex_none());
+      if (n > 0) rows.push(div().h(6).flex_none());
       rows.push(this.heading(t, c, slug, label, repo));
       if (repo.error) {
         rows.push(div().h(18).flex_none().pl(18).pr(8).truncate().text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + repo.error));
@@ -224,7 +228,7 @@ export default class PullRequests extends View {
         rows.push(this.prRow(t, c, slug, pr, true));
       }
     });
-    const empty = !slugs.length;
+    const empty = !shown.length;
     if (this.fault) rows.push(div().text_size(10).text_color(t.ansi1).child(this.fault));
     const collapsed = isCollapsed();
     this.fit(cfg.node);
@@ -240,7 +244,7 @@ export default class PullRequests extends View {
           .child(String(slugs.reduce((n, s) => n + repos[s].open.length, 0))))))
       .when(!collapsed && Boolean(note), (el) => el.child(div().flex_none().px(16).pb(4).text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + note)))
       .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
-        .when(empty, (el) => el.child(div().px(8).text_size(11.5).text_color(t.dim).child(value ? "No watched repos" : "Loading…")))
+        .when(empty, (el) => el.child(div().px(8).text_size(11.5).text_color(t.dim).child(!value ? "Loading…" : slugs.length ? "No pull requests" : "No watched repos")))
         .children(rows)));
   }
 }
