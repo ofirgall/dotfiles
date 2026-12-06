@@ -20,7 +20,10 @@ whole reports only, with the fraction carried to the next notch:
   one report:
   - Claude Code: 1 row (`CLAUDE_CODE_SCROLL_SPEED: "1"` in the claude
     package; see its AGENTS.md), slid into place by Herdr instead of jumping.
-  - nvim: 3 lines by default; `:set mousescroll=ver:1` for 1.
+  - nvim: 1 line (`mousescroll = 'ver:1,hor:6'` in KoalaConfig's
+    `lua/config/options.lua`; nvim's default is 3). nvim already wraps its
+    redraws in synchronized output (`termsync`, on by default), because
+    Herdr answers its `CSI ?2026$p` query with `?2026;2$y`.
   - less, man (arrow keys on the alternate screen): 1 line.
 
   On a touchpad there are no notches: one report per (cell height / speed)
