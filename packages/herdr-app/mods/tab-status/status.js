@@ -97,6 +97,10 @@ export function watchedTabs(watched, paneList) {
   return out;
 }
 
+/** A zoomed tab's mark (nf-md-telescope), after its name. */
+export const ZOOM_GLYPH = "\u{F0B4E}";
+export const ZOOM_COLOR = "#ae81ff";
+
 /** Codediff review glyphs: in progress (nf-cod-git_pull_request) and done (nf-oct-check). */
 export const REVIEW_GLYPH = "\u{EA64}";
 export const REVIEW_DONE_GLYPH = "\u{F42E}";

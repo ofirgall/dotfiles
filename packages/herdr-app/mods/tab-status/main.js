@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, agents, terminals, props } from "herdr";
-import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR } from "./status.js";
+import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -152,7 +152,10 @@ export default class Tabs extends View {
         .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
         .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
-        .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
+        .child(div().max_w(170).truncate().child(name))
+        // Outside the truncated name, so a long title never hides it.
+        .when(Boolean(c.zoomed), el => el.child(div().id(`zoom-${c.id}`).flex_none().font_family(sp.font).text_size(16).text_color(ZOOM_COLOR)
+          .tooltip("Zoomed: showing one pane of this tab").child(ZOOM_GLYPH)))
         .when(mark && sp.position === "after", el => el.child(mark))
         // Files viewed of all (in review_color, like the icon), a check when done.
         .when(Boolean(review), el => el.child(h_flex().id(`review-${c.id}`).flex_none().items_center()
