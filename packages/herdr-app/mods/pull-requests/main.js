@@ -4,9 +4,10 @@
 // src/client/shell/pull_request_sidebar.rs.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, theme, props, exec, window, notify, checking, run, shared, setShared } from "herdr";
+import { spaces, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings } from "herdr";
 import { makeDoc } from "./doc.js";
 import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
+import { fitHeight } from "./fit.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
 
 // Theme key each color defaults to (fork palette: red, green, blue, yellow, peach, mauve, overlay1).
@@ -48,6 +49,15 @@ function palette(cfg, t) {
 const COLLAPSED = "pull-requests.collapsed";
 const HEADER_PX = 32; // the 31px header and the 1px top border
 const isCollapsed = () => shared(COLLAPSED) === true;
+
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
 
 const repoUrl = (slug) => "https://github.com/" + slug + "/pulls";
 
@@ -115,13 +125,32 @@ export default class PullRequests extends View {
   }
 
   // Sizes the layout block to match the shared state (set here or in another window).
+  // Open, the block is at most as tall as its content (measured in `contentH`, logical px):
+  // dragging it taller springs back, and it follows the content as PRs come and go.
   fit(node) {
     const collapsed = isCollapsed();
-    if (checking() || this.fitted === collapsed) return;
-    this.fitted = collapsed;
+    if (checking()) return;
+    let args = null;
+    if (collapsed) {
+      if (this.fitted !== true) args = { id: node, px: HEADER_PX };
+      this.fitted = true;
+      this.lastFit = HEADER_PX; // opening again fits the content
+    } else {
+      this.fitted = false;
+      if (!(this.contentH > 0)) return;
+      const zoom = settings()?.zoom || 1;
+      const want = Math.ceil((HEADER_PX + this.contentH) / zoom);
+      const px = fitHeight(find(layout(), node)?.size, want, this.lastFit);
+      // Only a block dragged smaller than its content scrolls, and only then shows its scrollbar.
+      const now = find(layout(), node)?.size?.px;
+      this.overflow = px === null && typeof now === "number" && now < want;
+      if (find(layout(), node)?.size?.px === want) this.lastFit = want;
+      if (px !== null) { args = { id: node, px }; this.lastFit = px; }
+    }
+    if (!args) return;
     Promise.resolve().then(() => {
       try {
-        run("layout.resize", collapsed ? { id: node, px: HEADER_PX } : { id: node, weight: 1 });
+        run("layout.resize", args);
       } catch (e) {
         console.log("pull-requests: " + (e?.message ?? e));
       }
@@ -242,9 +271,16 @@ export default class PullRequests extends View {
         .child("Pull requests")
         .when(collapsed && slugs.length > 0, (el) => el.child(div().flex_none().text_color(t.dim)
           .child(String(slugs.reduce((n, s) => n + repos[s].open.length, 0))))))
-      .when(!collapsed && Boolean(note), (el) => el.child(div().flex_none().px(16).pb(4).text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + note)))
-      .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(8).pb(10).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
-        .when(empty, (el) => el.child(div().px(8).text_size(11.5).text_color(t.dim).child(!value ? "Loading…" : slugs.length ? "No pull requests" : "No watched repos")))
-        .children(rows)));
+      .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(8).overflow_y_scrollbar().mode(this.overflow ? "always" : "scrolling").track_scroll(this.scroll)
+        // Measured at its natural height, even when the block is smaller and it scrolls.
+        .child(v_flex().id("pr-content").flex_none().pb(10)
+          .on_size_change((size, cx) => {
+            if (Math.abs((this.contentH ?? 0) - size.height) < 0.5) return;
+            this.contentH = size.height;
+            cx.notify();
+          })
+          .when(Boolean(note), (el) => el.child(div().flex_none().px(8).pb(4).text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + note)))
+          .when(empty, (el) => el.child(div().px(8).text_size(11.5).text_color(t.dim).child(!value ? "Loading…" : slugs.length ? "No pull requests" : "No watched repos")))
+          .children(rows))));
   }
 }

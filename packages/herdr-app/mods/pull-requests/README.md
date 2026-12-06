@@ -39,7 +39,7 @@ Glyphs are Nerd Font icons: set `glyph_font` to a Nerd Font installed on the sys
 | `gh` | `"gh"` | The GitHub CLI to run. |
 | `repos` | `null` | `["owner/name"]`: watch these instead of the spaces' remotes. |
 | `lease_ms` | `3 * poll_seconds * 1000` | How long a poller's claim lasts. |
-| `node` | `"pull-requests"` | The layout block holding the panel: clicking the header collapses it to the header (kept in the shared value `pull-requests.collapsed`). Its `min` must be 32 or less. |
+| `node` | `"pull-requests"` | The layout block holding the panel: clicking the header collapses it to the header (kept in the shared value `pull-requests.collapsed`). Open, the block is resized to its content and never stays taller: dragging it taller springs back, a block dragged smaller stays (and scrolls), and it follows the content as PRs come and go. Its `min` must be 32 or less. |
 | `glyph_font` | `"JetBrainsMono Nerd Font"` | Font for the status glyphs. |
 | `colors` | theme | `#rgb`, `#rrggbb` or `#rrggbbaa` per key: `conflict` (ansi1), `approved` (ansi2), `changes` (ansi1), `review` (ansi4), `human_threads` (ansi3), `bot_threads` (ansi3), `ci_pass` (ansi2), `ci_fail` (ansi1), `ci_run` (ansi11), `queued` (ansi11), `merged` (ansi5), `id` (dim), `header` (dim). |
 
