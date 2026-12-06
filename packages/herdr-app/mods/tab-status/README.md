@@ -1,6 +1,6 @@
 # tab-status
 
-The shipped tab bar (select, close, rename, drag, wheel, side-panel buttons) plus each tab's most
+The shipped tab bar (select, close, rename, drag, wheel, side-panel buttons; middle click closes a tab) plus each tab's most
 urgent agent status: a glyph in the label and a status-colored tab background (fork
 `ui.tab_status`). Urgency is blocked > working > done > idle, computed from `agents()` per tab
 (kept sub-agents are ignored). It is not `tab.status`, whose order differs. A tab with no agent

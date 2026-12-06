@@ -42,6 +42,7 @@ function label(tab, lead) {
 export default class Tabs extends View {
   init() {
     this.pressed = null;
+    this.middle = null;
     this.scroll = ScrollHandle.new();
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
@@ -145,6 +146,13 @@ export default class Tabs extends View {
           if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
           else run("tab.select", { id: c.id });
         })
+        // Middle click closes the tab, like a browser: on release over the tab it was pressed on.
+        .on_mouse_down("middle", (_e, cx) => { cx.stop_propagation(); this.middle = c.id; })
+        .on_mouse_up("middle", (_e, cx) => {
+          cx.stop_propagation();
+          const from = this.middle; this.middle = null;
+          if (from === c.id) run("tab.close", { id: c.id });
+        })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         // The tab's position in its space, like the TUI's "1|" prefix.
         .child(div().flex_none().text_color(c.active ? t.accent : t.dim).when(c.active, el => el.font_bold()).child(String(i + 1)))
@@ -181,6 +189,7 @@ export default class Tabs extends View {
     this.syncPanel(space, panel, body, enabled);
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
+      .on_mouse_up("middle", () => { this.middle = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
