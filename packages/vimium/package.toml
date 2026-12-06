@@ -5,3 +5,4 @@ when = 'gui'
 
 [providers.browser-ext]
 chrome = "dbepggeogbaibhgnhhndojpepiihcmeb"
+browsers = ["chrome"]
