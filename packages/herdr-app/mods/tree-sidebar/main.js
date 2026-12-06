@@ -16,7 +16,7 @@ import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks, spaceLinks } from "./links.js";
 import { makeDoc } from "./doc.js";
-import { PR_DOC, prsByBranch } from "./pr-tokens.js";
+import { PR_DOC, prsByBranch, agentPrBranch } from "./pr-tokens.js";
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { treeRow, gapRow } from "./render/rows.js";
@@ -49,6 +49,13 @@ function place(s, ps) {
 const RAIL_CELL = 32;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
+// Where an agent is now, on its space's machine: its program's own folder (`fg`: address ->
+// foreground cwd from `hc get`), else its pane's live folder (the shell's: an agent started
+// from a shell in one worktree may run in another), null without either.
+function agentWhere(a, ps, spaceById, fg = {}) {
+  const cwd = fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd;
+  return cwd ? JSON.stringify([spaceById.get(a.space)?.machine ?? null, cwd]) : null;
+}
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // A repo's name from its git folder: the folder holding .git, a bare repo's own
 // name, or the folder holding a hidden bare repo (<project>/.bare).
@@ -117,6 +124,10 @@ export default class TreeSidebar extends View {
     this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
     this.meta = null;
     this.prs = new Map(); // open pull requests by head branch (doc ofir.pull-requests)
+    this.fg = {}; // agent address -> its program's folder (hc get's foreground.cwd), "" when unknown
+    this.fgChecked = {}; // agent address -> when that was last asked
+    this.fgStatus = {}; // agent address -> its status at the last look (a turn's end asks again)
+    this.fgPending = new Set();
     this.hidden = { subagents: new Set(), history: new Set() }; // per agent address, for the activity rows
     this.doc = makeDoc({ exec });
     this.machines = [];
@@ -192,6 +203,7 @@ export default class TreeSidebar extends View {
     const now = Date.now();
     const sp = spaces();
     for (const s of sp) if (!this.shown.has(s.id)) this.born[s.id] ??= now;
+    this.checkForeground(now, cx);
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
@@ -204,6 +216,13 @@ export default class TreeSidebar extends View {
     // Moved there: what it knew of that place may be old.
     const at = {};
     for (const s of sp) at[s.id] = where(s, ps);
+    // An agent's own folder too: its branch picks the PR its row shows (when not the space's).
+    const spaceById = new Map(sp.map((s) => [s.id, s]));
+    const live = agents();
+    for (const a of live) {
+      const k = agentWhere(a, ps, spaceById, this.fg);
+      if (k) at[`agent:${a.address}`] = k;
+    }
     const keys = new Set(Object.values(at).filter((k) => JSON.parse(k)[1]));
     for (const k of Object.keys(this.git)) if (!keys.has(k)) {
       delete this.git[k];
@@ -221,10 +240,14 @@ export default class TreeSidebar extends View {
     const spaceOf = {};
     for (const s of sp) for (const t of s.tabs ?? []) spaceOf[t.id] = s;
     const busy = {};
+    const paneAt = new Map(live.map((x) => [x.pane, at[`agent:${x.address}`]]).filter(([, k]) => k));
     for (const p of ps) {
       if (!p.terminal || !spaceOf[p.tab]) continue;
       busy[p.pane] = p.status === "working" || !(p.program?.shell || p.program?.agent);
-      if (this.busy[p.pane] && !busy[p.pane]) this.sameRepo(at[spaceOf[p.tab].id], keys).forEach((k) => due.add(k));
+      if (this.busy[p.pane] && !busy[p.pane]) {
+        this.sameRepo(at[spaceOf[p.tab].id], keys).forEach((k) => due.add(k));
+        if (paneAt.has(p.pane)) this.sameRepo(paneAt.get(p.pane), keys).forEach((k) => due.add(k));
+      }
     }
     this.busy = busy;
     for (const m of machines()) {
@@ -245,6 +268,48 @@ export default class TreeSidebar extends View {
   sameRepo(key, keys) {
     const repo = this.git[key]?.repo;
     return [key, ...(repo ? [...keys].filter((k) => this.git[k]?.repo === repo) : [])];
+  }
+
+  // Agents whose program folder to ask for: new ones, those whose turn just ended, and
+  // (while the window is in front) any not asked for in FALLBACK.
+  checkForeground(now, cx) {
+    const live = agents();
+    const present = new Set(live.map((a) => a.address));
+    for (const k of Object.keys(this.fgChecked)) if (!present.has(k)) {
+      delete this.fg[k]; delete this.fgChecked[k]; delete this.fgStatus[k];
+    }
+    for (const a of live) {
+      const was = this.fgStatus[a.address];
+      this.fgStatus[a.address] = a.status;
+      const stale = window().active && now - (this.fgChecked[a.address] ?? 0) > FALLBACK;
+      if (!(a.address in this.fgChecked) || (was === "working" && a.status !== "working") || stale) {
+        this.fgChecked[a.address] = now;
+        this.fgPending.add(a.address);
+      }
+    }
+    if (!this.fgPending.size || this.fgRefreshing) return;
+    this.fgRefreshing = true;
+    cx.spawn(async (cx) => {
+      let changed = false;
+      while (this.fgPending.size) {
+        const list = [...this.fgPending];
+        this.fgPending.clear();
+        let next = 0;
+        await Promise.all(Array.from({ length: Math.min(AT_ONCE, list.length) }, async () => {
+          while (next < list.length) {
+            const address = list[next++];
+            let cwd = "";
+            try {
+              const r = await hc(["get", address, "--json"]);
+              if (r.code === 0) cwd = JSON.parse(r.stdout)?.foreground?.cwd || "";
+            } catch {}
+            if (address in this.fgChecked && this.fg[address] !== cwd) { this.fg[address] = cwd; changed = true; }
+          }
+        }));
+      }
+      this.fgRefreshing = false;
+      if (changed) cx.notify();
+    });
   }
 
   refreshMachines(cx) {
@@ -663,12 +728,22 @@ export default class TreeSidebar extends View {
   // space, worktree and agent row keys, so reveal and scrolling find them.
   drawCards(nodes, { t, cfg, jumps, numbers }) {
     const programs = new Map(terminals().map((x) => [x.address, x.program ?? null]));
+    const ps = panes();
+    const spaceById = new Map(spaces().map((s) => [s.id, s]));
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
     const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
     const ctx = {
       t, cfg, jumps, numbers, now: Date.now(),
       programOf: (address) => programs.get(address) ?? null,
       prOf: (branch) => (branch ? this.prs.get(branch) ?? null : null),
+      // An agent whose folder is on another branch than its space (another worktree or repo)
+      // shows that branch's PR on its row: { branch, pr }, or null.
+      agentPrOf: (a, space) => {
+        if (a.review) return null;
+        const k = agentWhere(a, ps, spaceById, this.fg);
+        const branch = k ? agentPrBranch(this.git[k], space.git) : null;
+        return branch ? { branch, pr: this.prs.get(branch) ?? null } : null;
+      },
       watched: ((set) => (id) => set.has(id))(watchedSpaces(shared(NOTIFY_KEY), panes(), spaces())),
       focusAgent: (address) => run("agent.focus", { terminal: address }),
       activityOf: (a) => {

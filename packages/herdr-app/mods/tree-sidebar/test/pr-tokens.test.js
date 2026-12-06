@@ -44,3 +44,14 @@ test("tokens take the pr section's colors: its hex, else its theme default", () 
   expect(prSectionColor(colors, queued[1].color, t)).toBe("#555555");
   expect(prSectionColors({ children: [{ id: "a" }] })).toBe(null);
 });
+
+test("an agent row looks up its own branch only when the space shows another", async () => {
+  const { agentPrBranch } = await import("../pr-tokens.js");
+  const space = { repo: "r", branch: "main" };
+  expect(agentPrBranch({ repo: "r", branch: "feat" }, space)).toBe("feat");
+  expect(agentPrBranch({ repo: "r", branch: "main" }, space)).toBe(null);
+  expect(agentPrBranch({ repo: "other", branch: "main" }, space)).toBe("main");
+  expect(agentPrBranch({ repo: "r", branch: "feat" }, null)).toBe("feat");
+  expect(agentPrBranch({ repo: "r", branch: "(detached)" }, space)).toBe(null);
+  expect(agentPrBranch(null, space)).toBe(null);
+});

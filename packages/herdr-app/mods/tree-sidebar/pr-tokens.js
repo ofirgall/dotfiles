@@ -95,3 +95,15 @@ export function prTokens(pr) {
   out.push(id);
   return out;
 }
+
+/**
+ * The branch an agent row looks its PR up by, or null when the space's header already shows it:
+ * the agent's own checkout (its pane's folder) is on another branch than the space's (another
+ * worktree, another repo). agentGit / spaceGit: main.js check() infos, or null (not a repo).
+ */
+export function agentPrBranch(agentGit, spaceGit) {
+  const branch = agentGit?.branch;
+  if (!branch || branch === "(detached)") return null;
+  if (spaceGit && spaceGit.repo === agentGit.repo && spaceGit.branch === branch) return null;
+  return branch;
+}

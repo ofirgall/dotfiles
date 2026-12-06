@@ -215,7 +215,7 @@ function reviewRow(t, cfg, a, ctx) {
     .child(head);
 }
 
-function agentRow(t, cfg, a, ctx) {
+function agentRow(t, cfg, a, ctx, space) {
   if (a.review) return reviewRow(t, cfg, a, ctx);
   const program = ctx.programOf(a.address);
   const { name, detail, programName } = agentText(a, program);
@@ -225,7 +225,9 @@ function agentRow(t, cfg, a, ctx) {
   const since = age(a.since, ctx.now);
   const act = ctx.activityOf(a);
   const review = reviewProgress(a.labels);
-  const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`].filter(Boolean).join("\n");
+  // Its own checkout on another branch than the space's: that branch's PR, at the row's right.
+  const own = ctx.agentPrOf?.(a, space) ?? null;
+  const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`, own && `branch ${own.branch}`].filter(Boolean).join("\n");
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
     .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused))
@@ -235,6 +237,7 @@ function agentRow(t, cfg, a, ctx) {
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
     .when(Boolean(review), (el) => el.child(reviewCount(t, cfg, review)))
+    .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${a.address}-`))))
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
   const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
@@ -250,10 +253,11 @@ function agentRow(t, cfg, a, ctx) {
 
 // ---- spaces
 
-function prBits(t, cfg, pr) {
+/** `idPrefix`: one PR can show on several rows (a space and its agents), each with its own ids. */
+function prBits(t, cfg, pr, idPrefix = "") {
   const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, merged: cfg.colors.pr_merged || t.ansi13 || t.accent, index: cfg.colors.index || t.accent };
   return prTokens(pr).map((k) => {
-    const el = h_flex().id(`pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(cfg.text_sizes.pr)
+    const el = h_flex().id(`${idPrefix}pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(cfg.text_sizes.pr)
       // The PR section's color for this token when the layout has that section, else the tone.
       .text_color((cfg.prColors && prSectionColor(cfg.prColors, k.color, t)) || tone[k.tone] || t.muted).tooltip(k.tip)
       .when(Boolean(k.pulse), (x) => x.loop("opacity", { from: 0.35, to: 1, period: 1200 }))
@@ -324,14 +328,14 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .on_mouse_move(h.move)
     .on_mouse_down("right", h.menu)
     .child(header);
-  if (showAgents) card.child(v_flex().px(3).pb(3).children(n.agents.map((a) => agentRow(t, cfg, a, ctx))));
+  if (showAgents) card.child(v_flex().px(3).pb(3).children(n.agents.map((a) => agentRow(t, cfg, a, ctx, n))));
   return card;
 }
 
 /**
  * cardGroup(group, ctx) -> element: a space's card with its worktrees' cards hanging below it
  * on drawn elbows. ctx: { t, cfg, jumps, numbers, now, programOf(address),
- * prOf(branch), watched(spaceId), activityOf(agent), focusAgent(address), handlers(node) }.
+ * prOf(branch), agentPrOf(agent, space), watched(spaceId), activityOf(agent), focusAgent(address), handlers(node) }.
  */
 /** Space between a space's card and its worktree cards (px). */
 export const CARD_GAP = 10;
