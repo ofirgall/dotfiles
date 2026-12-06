@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, agents, terminals, props } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -37,6 +37,16 @@ function label(tab, lead) {
   const path = /^[~/]|^[A-Za-z]:\\/.test((lead.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
   const telling = live && live !== lead.terminal && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== lead.program.key;
   return (tab.name === prog || !tab.named) && telling ? live : base;
+}
+
+// Brings back a hidden sidebar, and unfolds the rail (narrower than 160 px, as sidebar-header
+// goes by) to the width sidebar-header remembered.
+function expandSidebar(sidebar) {
+  if (sidebar?.hidden) run("layout.show", { id: "sidebar" });
+  if ((sidebar?.size?.px ?? Infinity) < 160) {
+    setShared("sidebar.collapsed", false);
+    run("layout.resize", { id: "sidebar", px: shared("sidebar.width") ?? 268 });
+  }
 }
 
 export default class Tabs extends View {
@@ -184,6 +194,7 @@ export default class Tabs extends View {
     const lightsPadding = !atBottom && w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
       : 10;
+    const folded = Boolean(sidebar) && (sidebar.hidden || (sidebar.size?.px ?? Infinity) < 160);
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
@@ -191,6 +202,7 @@ export default class Tabs extends View {
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_mouse_up("middle", () => { this.middle = null; })
       .on_scroll_wheel(e => this.wheel(e))
+      .when(folded, el => el.child(button("sidebar-expand", svg("mods/workspace-chrome/panel-left.svg").size(14), () => expandSidebar(sidebar)).tooltip("Show sidebar")))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
