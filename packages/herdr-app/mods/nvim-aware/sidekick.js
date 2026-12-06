@@ -27,7 +27,7 @@ export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) 
     return steps;
   }
 
-  // Alt+Shift+n: show the panes Alt+n (pane.minimize) hid in the focused tab.
+  // Ctrl+Alt+n: show the panes Alt+Shift+n (pane.minimize) hid in the focused tab.
   if (cmd === "show_hidden") {
     const id = focusedInfo?.shown ?? focusedInfo?.terminal;
     const tab = (id ? paneOf(paneList, id) : null)?.tab ?? focusedInfo?.tab;

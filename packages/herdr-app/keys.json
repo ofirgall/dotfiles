@@ -143,13 +143,13 @@
     "alt-q": "nvim-aware.quit",
     "alt-z": "nvim-aware.zoom",
     "alt-a": "nvim-aware.sidekick_minimize",
-    "alt-n": {
+    "alt-shift-n": {
       "command": "pane.minimize",
       "args": {
         "mode": "on"
       }
     },
-    "alt-shift-n": "nvim-aware.show_hidden",
+    "ctrl-alt-n": "nvim-aware.show_hidden",
     "ctrl-e": "nvim-aware.sidekick_edit",
     "f8": "nvim-aware.sidekick_restart",
     "ctrl-b e": "popup.pick",
