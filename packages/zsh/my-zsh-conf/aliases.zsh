@@ -29,7 +29,9 @@ alias cdt='cd -P $HOME/.tmux_conf/' # cd to tmux config
 alias cdnt='cd $HOME/.local/share/nvim/lazy/ofirkai.nvim/' # cd to nvim theme
 alias cda='cd $HOME/.config/awesome/' # cd to awesome config
 cdw() {
-	if [[ "$(tmux show-options -v -t "$TMUX_PANE" @ez_managed 2>/dev/null)" == "1" ]]; then
+	if [[ -n "$HC_TERMINAL_ID" ]]; then
+		ez cd-to-session # herdr app: cwd's worktree, else the space's folder
+	elif [[ "$(tmux show-options -v -t "$TMUX_PANE" @ez_managed 2>/dev/null)" == "1" ]]; then
 		ez cd-to-session
 	else
 		cd "$HOME/worktrees/$(tmux display-message -p "#S" | sed "s,-,/,")" # cd to my worktree tmux standard
