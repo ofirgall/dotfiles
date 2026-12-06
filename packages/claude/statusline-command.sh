@@ -34,8 +34,10 @@ fast=$(get '.fast_mode')
 cost=$(get '.cost.total_cost_usd'); cost=${cost:-0}
 session_limit=$(get '.rate_limits.five_hour.used_percentage | floor')
 weekly_limit=$(get '.rate_limits.seven_day.used_percentage | floor')
+current_dir=$(get '.workspace.current_dir')
+[ -z "$current_dir" ] && current_dir=$(get '.cwd')
 project_dir=$(get '.workspace.project_dir')
-[ -z "$project_dir" ] && project_dir=$(get '.workspace.current_dir')
+[ -z "$project_dir" ] && project_dir=$current_dir
 
 [[ "$ctx_size" =~ ^[0-9]+$ ]] || ctx_size=0
 if ! [[ "$used_tokens" =~ ^[0-9]+$ ]]; then
@@ -134,7 +136,29 @@ else
   ctx_color="\033[32m"
 fi
 
+# Worktree: shown only when the git worktree Claude is working in is not the
+# directory `claude` was originally run from (worktree.original_cwd, else the
+# session's project dir).
+wt_seg=""
+wt_base=$(get '.worktree.original_cwd')
+[ -z "$wt_base" ] && wt_base=$project_dir
+worktree=$(get '.worktree.path')
+if [ -z "$worktree" ] && [ -n "$current_dir" ]; then
+  worktree=$(git -C "$current_dir" rev-parse --show-toplevel 2>/dev/null)
+fi
+if [ -n "$worktree" ] && [ -n "$wt_base" ]; then
+  wt_real=$(cd "$worktree" 2>/dev/null && pwd -P)
+  base_real=$(cd "$wt_base" 2>/dev/null && pwd -P)
+  if [ -n "$wt_real" ] && [ "$wt_real" != "${base_real:-$wt_base}" ]; then
+    wt_branch=$(get '.worktree.branch')
+    [ -z "$wt_branch" ] && wt_branch=$(git -C "$worktree" branch --show-current 2>/dev/null)
+    wt_seg=" \033[90m|\033[0m \033[34m󰐅 ${wt_real##*/}"
+    [ -n "$wt_branch" ] && [ "$wt_branch" != "${wt_real##*/}" ] && wt_seg="$wt_seg\033[90m:$wt_branch"
+    wt_seg="$wt_seg\033[0m"
+  fi
+fi
+
 cost_fmt=$(printf '%.2f' "$cost" 2>/dev/null || echo "$cost")
 
-printf "\033[36m%s\033[0m  ${ctx_color}%s%%\033[90m/%sK%s  \033[33m\$%s \033[90m|\033[0m \033[90mS:\033[0m%s%% \033[90mW:\033[0m%s%% \033[90m|\033[0m \033[35m%s\033[0m" \
-  "$label" "$pct" "$limit_k" "$ac_tag" "$cost_fmt" "${session_limit:-0}" "${weekly_limit:-0}" "$user"
+printf "\033[36m%s\033[0m  ${ctx_color}%s%%\033[90m/%sK%s  \033[33m\$%s \033[90m|\033[0m \033[90mS:\033[0m%s%% \033[90mW:\033[0m%s%% \033[90m|\033[0m \033[35m%s\033[0m%b" \
+  "$label" "$pct" "$limit_k" "$ac_tag" "$cost_fmt" "${session_limit:-0}" "${weekly_limit:-0}" "$user" "$wt_seg"
