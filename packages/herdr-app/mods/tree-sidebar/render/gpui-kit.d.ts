@@ -22429,7 +22429,8 @@ declare module "herdr" {
    * New spaces and tabs take focus by default. Boolean focus: false keeps the shown
    * space, selected tab and keyboard focus; background tabs are appended in creation order.
    * With no space shown, a new space is shown even with focus: false.
-   * Panes: pane.split {direction: "right" | "down", pane?, argv?, folder?, env?, labels?}, pane.close {pane?}, pane.zoom {pane?}, pane.rename {pane?, name},
+   * Panes: pane.split {direction: "right" | "down", pane?, argv?, folder?, env?, labels?, size?} (size: the new pane's share, 0..1), pane.close {pane?}, pane.zoom {pane?, mode?}, pane.rename {pane?, name},
+   *   pane.minimize {pane? | terminal?, mode?: "toggle" | "on" | "off"} (hides it; focusing it shows it again),
    *   pane.resize {direction, pane?, px?},
    *   pane.focus {pane | terminal}, pane.go {direction}, pane.swap {pane?, direction | target}.
    *   Pane menus get target { pane, terminal }.
@@ -22603,6 +22604,8 @@ declare module "herdr" {
     program: Program;
     focused: boolean;
     zoomed: boolean;
+    /** Hidden by pane.minimize (its program keeps running). */
+    minimized: boolean;
     /** The app's top-center grip can rearrange this pane. False when zoomed or alone. */
     movable: boolean;
     /** History scroll for a terminal pane's attached view; null for mod panes / alt-screen. Live. */
