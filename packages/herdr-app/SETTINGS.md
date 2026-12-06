@@ -12,17 +12,24 @@ what the program does per report. On macOS a notch sends 3 × speed reports,
 whole reports only, with the fraction carried to the next notch:
 0.34 → 1 report a notch, 0.67 → 2, 1 → 3; 0.1 → 1 every 3-4 notches.
 
-- `terminal_tui_scroll_speed: 0.1`: the speed for programs that take the
-  wheel (mouse reporting or the alternate screen) without their own entry
-  below. Already set before the entries below existed.
-- `terminal_tui_scroll_speed_by_program.claude: 0.34`: Claude Code's
-  fullscreen TUI gets 1 report a notch. Claude moves 1 row per report
-  (`CLAUDE_CODE_SCROLL_SPEED: "1"` in the claude package; see its
-  AGENTS.md), so a notch scrolls 1 row, and Herdr slides it into place
-  instead of jumping. At 0.1 it moved only every 3-4 notches.
-  The key is the program's `programs.json` key (`claude` matches `claude`
-  and `claude-code`; `cswap run` execs claude, so it's matched too); an
-  unlisted program goes by its process name.
+- `terminal_tui_scroll_speed: 0.34`: one wheel report a notch for every
+  program that takes the wheel (mouse reporting or the alternate screen).
+  Anything below 0.34 makes some notches send nothing (it was 0.1: one
+  report every 3-4 notches, so scrolling stalled, then jumped). How far a
+  report goes is each program's own setting, so Herdr stays at one notch,
+  one report:
+  - Claude Code: 1 row (`CLAUDE_CODE_SCROLL_SPEED: "1"` in the claude
+    package; see its AGENTS.md), slid into place by Herdr instead of jumping.
+  - nvim: 3 lines by default; `:set mousescroll=ver:1` for 1.
+  - less, man (arrow keys on the alternate screen): 1 line.
 
-Needs herdr-app with `terminal_tui_scroll_speed_by_program` (added December
-2026). An older build ignores the key, and drops it if it rewrites settings.json.
+  On a touchpad there are no notches: one report per (cell height / speed)
+  of finger travel, about 3 rows at 0.34. If a TUI feels too fast there,
+  slow that program alone rather than lowering this again.
+- `terminal_tui_scroll_speed_by_program` (unset): a program's own speed,
+  by its `programs.json` key (`claude` matches `claude` and `claude-code`;
+  `cswap run` execs claude, so it's matched too), else its process name.
+  `{"nvim": 0.67}` would send nvim 2 reports a notch.
+
+`terminal_tui_scroll_speed_by_program` needs herdr-app from December 2026 on;
+an older build ignores the key, and drops it if it rewrites settings.json.
