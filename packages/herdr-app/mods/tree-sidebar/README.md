@@ -78,6 +78,10 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `review` | `#f5c04a` |
 | `pr_merged` | `#cba6f7` (the merged PR glyph) |
 
+A space's PR tokens use the PR section's colors (the `colors` prop of the layout's `pull-requests`
+block, or that mod's theme defaults), so they match it. `pr_merged` and the built-in tones apply only
+when the layout has no `pull-requests` block.
+
 ### Status marks (cards style)
 
 A working agent shows the herdr TUI's sand (45 braille frames, 80 ms, each row at its own

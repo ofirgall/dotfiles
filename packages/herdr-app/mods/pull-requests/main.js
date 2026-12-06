@@ -214,11 +214,12 @@ export default class PullRequests extends View {
       if (repo.error) {
         rows.push(div().h(18).flex_none().pl(18).pr(8).truncate().text_size(11).text_color(t.ansi3).child(GLYPHS.warning + " " + repo.error));
       }
-      for (const pr of repo.open) {
+      // Newest at the top: the doc keeps open PRs oldest first and merged ones by merge time.
+      for (const pr of [...repo.open].reverse()) {
         rows.push(this.prRow(t, c, slug, pr, false));
         if (this.open.has(pr.url)) rows.push(...this.checkRows(t, c, pr));
       }
-      for (const pr of repo.merged || []) {
+      for (const pr of [...(repo.merged || [])].reverse()) {
         if (!(Date.parse(pr.merged_at) >= cutoff)) continue;
         rows.push(this.prRow(t, c, slug, pr, true));
       }

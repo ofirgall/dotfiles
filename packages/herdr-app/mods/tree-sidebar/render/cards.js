@@ -7,7 +7,7 @@ import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { statusColor } from "../glyphs.js";
 import { alpha, agentText, age, statusSummary, reviewProgress } from "../cards-model.js";
-import { prTokens } from "../pr-tokens.js";
+import { prTokens, prSectionColor } from "../pr-tokens.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
@@ -254,7 +254,8 @@ function prBits(t, cfg, pr) {
   const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, merged: cfg.colors.pr_merged || t.ansi13 || t.accent, index: cfg.colors.index || t.accent };
   return prTokens(pr).map((k) => {
     const el = h_flex().id(`pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(cfg.text_sizes.pr)
-      .text_color(tone[k.tone] ?? t.muted).tooltip(k.tip)
+      // The PR section's color for this token when the layout has that section, else the tone.
+      .text_color((cfg.prColors && prSectionColor(cfg.prColors, k.color, t)) || tone[k.tone] || t.muted).tooltip(k.tip)
       .when(Boolean(k.pulse), (x) => x.loop("opacity", { from: 0.35, to: 1, period: 1200 }))
       .child(div().font_family(cfg.glyph_font).child(k.text))
       .when(Boolean(k.count), (x) => x.child(div().font_weight(600).child(String(k.count))));

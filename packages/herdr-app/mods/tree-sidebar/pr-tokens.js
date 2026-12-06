@@ -18,6 +18,35 @@ export const PR_GLYPHS = {
   draft: "\u{25CC}",
 };
 
+// The pull-requests mod's color key of each token, and the theme key it defaults to there
+// (pull-requests/main.js DEFAULT_COLOR), so a space's PR tokens look like the PR section's.
+const PR_SECTION_DEFAULTS = {
+  conflict: "ansi1", approved: "ansi2", changes: "ansi1", review: "ansi4", human_threads: "ansi3",
+  bot_threads: "ansi3", ci_pass: "ansi2", ci_fail: "ansi1", ci_run: "ansi11", queued: "ansi11",
+  merged: "ansi5", id: "dim",
+};
+const HEX = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+/** The `colors` prop of the layout's pull-requests block ({} without colors), or null without the block. */
+export function prSectionColors(node) {
+  if (node?.content?.mod === "pull-requests") {
+    const c = node.content.props?.colors;
+    return c && typeof c === "object" ? c : {};
+  }
+  for (const child of node?.children ?? []) {
+    const found = prSectionColors(child);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** A token's color as the PR section draws it: its own hex, else the theme key it defaults to. */
+export function prSectionColor(colors, key, t) {
+  const own = colors?.[key];
+  if (typeof own === "string" && HEX.test(own)) return own;
+  return t[PR_SECTION_DEFAULTS[key]] ?? null;
+}
+
 /**
  * PRs of the doc by head branch: Map<branch, pr>. An open PR wins; a branch with none gets its
  * newest recently merged one (the doc keeps those for the pull-requests mod's `merged_hours`).
@@ -49,20 +78,20 @@ export function prsByBranch(value) {
  */
 export function prTokens(pr) {
   if (!pr) return [];
-  const id = { kind: "id", text: `${pr.draft && !pr.merged_at && !pr.queued ? PR_GLYPHS.draft : ""}#${pr.number}`, tone: "index", tip: pr.title || `#${pr.number}`, url: pr.url || null };
-  if (pr.merged_at) return [{ kind: "merged", text: PR_GLYPHS.merged, tone: "merged", tip: "Merged" }, id];
-  if (pr.queued) return [{ kind: "queued", text: PR_GLYPHS.queued, tone: "accent", tip: "In the merge queue" }, id];
+  const id = { kind: "id", text: `${pr.draft && !pr.merged_at && !pr.queued ? PR_GLYPHS.draft : ""}#${pr.number}`, tone: "index", color: "id", tip: pr.title || `#${pr.number}`, url: pr.url || null };
+  if (pr.merged_at) return [{ kind: "merged", text: PR_GLYPHS.merged, tone: "merged", color: "merged", tip: "Merged" }, id];
+  if (pr.queued) return [{ kind: "queued", text: PR_GLYPHS.queued, tone: "accent", color: "queued", tip: "In the merge queue" }, id];
   const out = [];
-  if (pr.conflict) out.push({ kind: "conflict", text: PR_GLYPHS.conflict, tone: "blocked", tip: "Merge conflict" });
-  if (pr.ci === "pass") out.push({ kind: "ci", text: PR_GLYPHS.ci_pass, tone: "pass", tip: "Checks passed" });
-  else if (pr.ci === "fail") out.push({ kind: "ci", text: PR_GLYPHS.ci_fail, tone: "blocked", tip: "Checks failed" });
-  else if (pr.ci === "pending") out.push({ kind: "ci", text: PR_GLYPHS.ci_pending, tone: "working", tip: "Checks running", pulse: true });
+  if (pr.conflict) out.push({ kind: "conflict", text: PR_GLYPHS.conflict, tone: "blocked", color: "conflict", tip: "Merge conflict" });
+  if (pr.ci === "pass") out.push({ kind: "ci", text: PR_GLYPHS.ci_pass, tone: "pass", color: "ci_pass", tip: "Checks passed" });
+  else if (pr.ci === "fail") out.push({ kind: "ci", text: PR_GLYPHS.ci_fail, tone: "blocked", color: "ci_fail", tip: "Checks failed" });
+  else if (pr.ci === "pending") out.push({ kind: "ci", text: PR_GLYPHS.ci_pending, tone: "working", color: "ci_run", tip: "Checks running", pulse: true });
   const th = pr.threads || {};
-  if (th.human > 0) out.push({ kind: "threads", text: PR_GLYPHS.threads, count: th.human, tone: "foreground", tip: `${th.human} open review threads` });
-  if (th.bot > 0) out.push({ kind: "bot", text: PR_GLYPHS.bot_threads, count: th.bot, tone: "bot", tip: `${th.bot} open bot threads` });
-  if (pr.review === "approved") out.push({ kind: "review", text: PR_GLYPHS.approved, tone: "pass", tip: "Approved" });
-  else if (pr.review === "changes") out.push({ kind: "review", text: PR_GLYPHS.changes, tone: "working", tip: "Changes requested" });
-  else if (pr.review === "required") out.push({ kind: "review", text: PR_GLYPHS.required, tone: "accent", tip: "Review required" });
+  if (th.human > 0) out.push({ kind: "threads", text: PR_GLYPHS.threads, count: th.human, tone: "foreground", color: "human_threads", tip: `${th.human} open review threads` });
+  if (th.bot > 0) out.push({ kind: "bot", text: PR_GLYPHS.bot_threads, count: th.bot, tone: "bot", color: "bot_threads", tip: `${th.bot} open bot threads` });
+  if (pr.review === "approved") out.push({ kind: "review", text: PR_GLYPHS.approved, tone: "pass", color: "approved", tip: "Approved" });
+  else if (pr.review === "changes") out.push({ kind: "review", text: PR_GLYPHS.changes, tone: "working", color: "changes", tip: "Changes requested" });
+  else if (pr.review === "required") out.push({ kind: "review", text: PR_GLYPHS.required, tone: "accent", color: "review", tip: "Review required" });
   out.push(id);
   return out;
 }

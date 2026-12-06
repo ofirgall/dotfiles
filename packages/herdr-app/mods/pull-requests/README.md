@@ -16,7 +16,8 @@ repository. Port of the fork's pull request sidebar section.
 ## Look
 
 Per repo: a heading (name, rule, open count; a warning sign when its poll failed;
-click opens its pull request list). Per PR: `#N branch`, then glyphs, then the checks
+click opens its pull request list), then its open PRs newest first, then its recently merged
+ones, most recently merged first. Per PR: `#N branch`, then glyphs, then the checks
 toggle at the right edge. Glyph order: conflict, review (approved / changes
 requested / review required), unresolved human threads, bot threads, merge queue,
 merged, checks. Drafts and merged PRs are dimmed. Click a row to open the PR.

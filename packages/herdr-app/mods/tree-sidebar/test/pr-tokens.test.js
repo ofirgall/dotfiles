@@ -33,3 +33,14 @@ test("merged and queued prs carry only their signal and the number", () => {
   expect(prTokens({ ...busy, queued: "QUEUED" }).map((t) => t.kind)).toEqual(["queued", "id"]);
   expect(prTokens({ ...busy, queued: "QUEUED" }).at(-1).text).toBe("#5");
 });
+
+test("tokens take the pr section's colors: its hex, else its theme default", () => {
+  const { prSectionColors, prSectionColor } = require("../pr-tokens.js");
+  const root = { children: [{ id: "a" }, { children: [{ content: { mod: "pull-requests", props: { colors: { queued: "#f8921a", id: "bad" } } } }] }] };
+  const colors = prSectionColors(root);
+  const t = { ansi11: "#aaaaaa", dim: "#555555" };
+  const queued = prTokens({ number: 1, queued: "QUEUED" });
+  expect(prSectionColor(colors, queued[0].color, t)).toBe("#f8921a");
+  expect(prSectionColor(colors, queued[1].color, t)).toBe("#555555");
+  expect(prSectionColors({ children: [{ id: "a" }] })).toBe(null);
+});

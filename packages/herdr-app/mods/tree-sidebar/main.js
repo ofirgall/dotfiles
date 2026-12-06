@@ -9,6 +9,7 @@ import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc,
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
+import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows } from "./tree.js";
 import { jumpNumbers, agentNumbers } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
@@ -440,11 +441,13 @@ export default class TreeSidebar extends View {
 
   // The resolved props, kept until the props or the theme change; each warning is logged once.
   config(t) {
-    const key = JSON.stringify([props() ?? null, t]);
+    // The PR section's colors too: a space's PR tokens are drawn in them.
+    const prColors = prSectionColors(layout());
+    const key = JSON.stringify([props() ?? null, t, prColors]);
     if (this.cfgKey !== key) {
       const { cfg, warnings } = resolveProps(props(), t);
       for (const w of warnings) this.warn(w);
-      this.cfg = cfg;
+      this.cfg = { ...cfg, prColors };
       this.cfgKey = key;
     }
     return this.cfg;
