@@ -41,6 +41,15 @@ test("alt-a zooms neovim, or moves a zoomed tab's zoom to it", () => {
   ]);
 });
 
+test("f8 on a sidekick agent restarts its neovim, elsewhere it's the program's", () => {
+  expect(sidekickPlan("sidekick_restart", { terminal: "t2" }, terms, panes(), new Map())).toEqual([
+    ["terminal.send_key", { keys: "f8", terminal: "t1" }],
+  ]);
+  expect(sidekickPlan("sidekick_restart", { terminal: "t3" }, terms, panes(), new Map())).toEqual([
+    ["terminal.send_key", { keys: "f8", terminal: "t3" }],
+  ]);
+});
+
 test("alt-a on an agent whose neovim isn't shown keeps the key", () => {
   const away = [{ ...agent, labels: { "sidekick.host": "t9" } }];
   expect(sidekickPlan("sidekick_minimize", { terminal: "t2" }, away, panes(), new Map())).toEqual([

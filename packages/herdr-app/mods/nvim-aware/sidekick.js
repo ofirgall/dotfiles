@@ -2,7 +2,7 @@
 // round trip. Sidekick labels each agent it starts with the Neovim terminal that started it.
 export const HOST_LABEL = "sidekick.host";
 
-const KEYS = { sidekick_minimize: "alt-a", sidekick_edit: "ctrl-e" };
+const KEYS = { sidekick_minimize: "alt-a", sidekick_edit: "ctrl-e", sidekick_restart: "f8" };
 
 const paneOf = (paneList, terminal) => paneList.find((p) => p.terminal === terminal);
 
@@ -18,6 +18,8 @@ export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) 
     if (!hostPane) return id ? [["terminal.send_key", { keys: KEYS[cmd], terminal: id }]] : [];
     // Ctrl+e: the agent opens $EDITOR, which sidekick sends to its Neovim.
     if (cmd === "sidekick_edit") return [["terminal.send_key", { keys: "ctrl-g", terminal: id }]];
+    // F8: restart the agent's Neovim (KoalaVim's F8), even while it's hidden.
+    if (cmd === "sidekick_restart") return [["terminal.send_key", { keys: "f8", terminal: host }]];
     // Alt+a: hide the agent by zooming its Neovim. Focusing a pane of a zoomed tab
     // moves the zoom to it, so only an unzoomed tab needs the toggle.
     const steps = [["pane.focus", { pane: hostPane.pane }]];

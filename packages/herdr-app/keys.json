@@ -151,6 +151,7 @@
     },
     "alt-shift-n": "nvim-aware.show_hidden",
     "ctrl-e": "nvim-aware.sidekick_edit",
+    "f8": "nvim-aware.sidekick_restart",
     "ctrl-b e": "popup.pick",
     "ctrl-b shift-e": "popup.pick-repo",
     "ctrl-b n": "popup.new",
