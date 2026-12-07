@@ -310,9 +310,11 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr))))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
-  // A blocked agent makes its card glow pink.
+  // A blocked agent makes its card glow pink; a space an ez background create just made glows
+  // green until it's shown (ez-jobs.js).
   const urgent = statusSummary(n.agents)[0]?.status ?? null;
-  const glow = urgent === "blocked" ? (statusColor(t, cfg.colors, urgent) || t[urgent]) : null;
+  const fresh = !n.active && Boolean(ctx.fresh?.(n));
+  const glow = urgent === "blocked" ? (statusColor(t, cfg.colors, urgent) || t[urgent]) : fresh ? freshColor(t, cfg) : null;
   const radius = sub ? 6 : 7;
   const card = v_flex().id(`cards-space-${n.id}`).relative().overflow_hidden().rounded(radius).border_1().min_w(0)
     .border_color(n.active ? accent : glow ? alpha(glow, 0.35) : alpha(t.foreground, 0.07))
@@ -337,7 +339,8 @@ function spaceCard(t, cfg, n, ctx, sub) {
 /**
  * cardGroup(group, ctx) -> element: a space's card with its worktrees' cards hanging below it
  * on drawn elbows. ctx: { t, cfg, jumps, numbers, now, programOf(address),
- * prOf(branch), agentPrOf(agent, space), watched(spaceId), activityOf(agent), focusAgent(address), agentMenu(agent, cx), handlers(node) }.
+ * prOf(branch), agentPrOf(agent, space), watched(spaceId), activityOf(agent), focusAgent(address), agentMenu(agent, cx), handlers(node),
+ * fresh(node), creatingUnder(node) }.
  */
 /** Space between a space's card and its worktree cards (px). */
 export const CARD_GAP = 10;
@@ -346,10 +349,28 @@ export function cardGroup({ main, worktrees }, ctx) {
   return cardBranch(main, nestCards(worktrees), ctx, false);
 }
 
-/** A space's card with the cards under it, each on an elbow; deeper levels nest the same way. */
+/** The green of a new space and a "creating" card. */
+const freshColor = (t, cfg) => cfg.colors.fresh || t.ansi2 || t.idle;
+
+/** A worktree an ez background create is still making: a dashed placeholder card (ez-jobs.js). */
+function creatingCard(t, cfg, c) {
+  const green = freshColor(t, cfg);
+  return h_flex().id(`cards-creating-${c.id}`).h(28).px(8).gap(7).items_center().min_w(0).rounded(6)
+    .border_1().border_dashed().border_color(alpha(green, 0.5)).bg(alpha(green, 0.05))
+    .tooltip(c.stage ? `ez: ${c.stage}` : "ez is making this worktree")
+    .child(div().flex_none().text_size(cfg.text_sizes.worktree).text_color(green).loop("opacity", { from: 0.3, to: 1, period: 900 }).child("●"))
+    .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.worktree).text_color(alpha(t.foreground, 0.7)).child(c.name))
+    .child(div().flex_1())
+    .child(div().flex_none().text_size(cfg.text_sizes.branch).text_color(t.dim).child("creating…"));
+}
+
+/** A space's card with the cards under it, each on an elbow; deeper levels nest the same way.
+ *  A main space also gets the "creating" cards of ez jobs making worktrees of its repo, last. */
 function cardBranch(node, children, ctx, sub) {
   const { t, cfg } = ctx;
   const group = v_flex().gap(CARD_GAP).min_w(0).child(spaceCard(t, cfg, node, ctx, sub));
+  const pending = sub ? [] : (ctx.creatingUnder?.(node) ?? []);
+  children = [...children, ...pending.map((c) => ({ creating: c }))];
   children.forEach((c, i) => {
     const last = i === children.length - 1;
     const line = cfg.colors.connector || alpha(t.foreground, 0.14);
@@ -358,7 +379,7 @@ function cardBranch(node, children, ctx, sub) {
       .child(div().relative().flex_none().w(18).self_stretch()
         .child(div().absolute().left(11).top(-CARD_GAP).w(7).h(13 + CARD_GAP).border_l(1).border_b(1).rounded_bl(6).border_color(line))
         .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-CARD_GAP).w(1).bg(line))))
-      .child(div().flex_1().min_w(0).child(cardBranch(c.node, c.children, ctx, true))));
+      .child(div().flex_1().min_w(0).child(c.creating ? creatingCard(t, cfg, c.creating) : cardBranch(c.node, c.children, ctx, true))));
   });
   return group;
 }

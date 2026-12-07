@@ -10,7 +10,7 @@
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile } from "herdr";
+import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile, notify } from "herdr";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s, all = panes()) {
@@ -77,11 +77,12 @@ function spaceOf(path, all, on, spaceList, paneList) {
 }
 
 // ez as the app finds it, else where `cargo install` puts it (the app's PATH may lack ~/.cargo/bin).
-async function ez(cwd, args, on, userHome, timeout) {
+// Through env(1), so `vars` ("K=V") reach it and the background jobs it starts.
+async function ez(cwd, args, on, userHome, timeout, vars = []) {
   const opts = { cwd, on, ...(timeout === undefined ? {} : { timeout }) };
   let r = null;
-  try { r = await exec("ez", ["--no-color", ...args], opts); } catch {}
-  if (!r || r.code === 127) r = await exec(`${userHome}/.cargo/bin/ez`, ["--no-color", ...args], opts);
+  try { r = await exec("env", [...vars, "ez", "--no-color", ...args], opts); } catch {}
+  if (!r || r.code === 127) r = await exec("env", [...vars, `${userHome}/.cargo/bin/ez`, "--no-color", ...args], opts);
   return { ok: r.code === 0, out: (r.stdout ?? "").trim(), err: (r.stderr ?? r.stdout ?? "").trim() };
 }
 
@@ -239,8 +240,18 @@ export default class Worktree extends View {
     const branch = this.text.trim();
     if (!branch) return "Type a branch name.";
     const p = props();
+    if (this.sessions && !p.tab && !p.argv) {
+      // In the background: ez starts a job and returns, the dialog closes, and the job's on_create
+      // (the herdr plugin, told to use this app, not a running TUI) opens the space when the
+      // worktree is ready. Prompts take their defaults.
+      const r = await ez(this.repo.main, ["--on-create", "herdr", "session", "new", branch, "-r", this.repo.main, "--json", "--background"],
+        this.on, this.userHome, 60_000, ["EZ_HERDR_BACKEND=app"]);
+      if (!r.ok) return ezError(r, "ez session new");
+      notify({ title: `Creating ${branch}`, body: "Its space opens when the worktree is ready.", level: "info", timeout: 4000 });
+      return "";
+    }
     if (this.sessions) {
-      // ez makes the worktree (under its .ez folder) and runs its plugins; prompts take their defaults.
+      // A first tab to start (props tab/argv): made here, in the foreground, so space.new can carry it.
       const r = await ez(this.repo.main, ["session", "new", branch, "-r", this.repo.main, "--json"], this.on, this.userHome, 600_000);
       if (!r.ok) return ezError(r, "ez session new");
       const made = JSON.parse(r.out);
@@ -309,7 +320,7 @@ export default class Worktree extends View {
     }
     if (session) {
       // --force: this dialog already showed the changes at risk, and ez can't ask here.
-      const r = await ez(this.repo.main, ["session", "delete", session.name, "-r", this.repo.main, "--force"], this.on, this.userHome, 600_000);
+      const r = await ez(this.repo.main, ["session", "delete", session.name, "-r", this.repo.main, "--force"], this.on, this.userHome, 600_000, ["EZ_HERDR_BACKEND=app"]);
       return r.ok ? "" : ezError(r, "ez session delete");
     }
     const force = this.dirty || mods.length > 0;

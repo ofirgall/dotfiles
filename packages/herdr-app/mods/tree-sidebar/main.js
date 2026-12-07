@@ -5,7 +5,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, checking, nextCommand, setAgentOrder, focused } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, checking, nextCommand, setAgentOrder, focused, notify, home } from "herdr";
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
@@ -20,6 +20,7 @@ import { makeDoc } from "./doc.js";
 import { PR_DOC, prsByBranch, agentPrBranch } from "./pr-tokens.js";
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
+import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity } from "./render/cards.js";
 import { cardGroups, reviewsBySpace } from "./cards-model.js";
@@ -153,6 +154,9 @@ export default class TreeSidebar extends View {
       this.followMeta(cx);
       this.followPrs(cx);
       this.startCommands(cx);
+      // ez background creates: "creating" cards, new spaces drawn green, failures toasted (ez-jobs.js).
+      this.ezJobs = makeEzJobs({ exec, watchFolder, notify, home: home(), sleep: (ms) => this.sleep(ms, cx), shared, setShared, changed: () => cx.notify() });
+      cx.spawn(async () => { try { await this.ezJobs.run(); } catch {} });
       // ACTIVITY HOOK: per-agent subagent/shell tracking, kept in step with the terminals' labels.
       if (ACTIVITY_ENABLED) {
         this.fold = { subagents: new Set(), shells: new Set() }; // agents showing every row, not the newest few
@@ -792,8 +796,13 @@ export default class TreeSidebar extends View {
     const spaceById = new Map(spaces().map((s) => [s.id, s]));
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
     const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
+    const fresh = new Set(Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : []);
+    const creating = this.ezJobs?.creating() ?? [];
     const ctx = {
       t, cfg, jumps, numbers, now: Date.now(),
+      // ez background creates: is this space new (unseen), and which are still being made under a repo.
+      fresh: (n) => fresh.has(n.folder),
+      creatingUnder: (n) => creating.filter((c) => c.repoPath === n.folder),
       programOf: (address) => programs.get(address) ?? null,
       prOf: (branch) => (branch ? this.prs.get(branch) ?? null : null),
       // An agent whose folder is on another branch than its space (another worktree or repo)
@@ -952,6 +961,10 @@ export default class TreeSidebar extends View {
   render() {
     const t = theme();
     const cfg = this.config(t);
+    // A space made by an ez background create stops being "new" once it's shown.
+    const fresh = Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : [];
+    const left = fresh.length ? seenFolder(fresh, spaces().find((s) => s.active)?.folder) : null;
+    if (left) setShared(FRESH_KEY, left);
     const collapsed = narrow();
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
