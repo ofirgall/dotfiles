@@ -2,6 +2,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
 import { Flip, SLIDE } from "./flip.js";
+import { fitsWhole, NAME_CAP } from "./fit.js";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -63,6 +64,9 @@ export default class Tabs extends View {
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     // Moved tabs slide to their new place.
     this.flip = new Flip("left", () => settings().zoom ?? 1);
+    // Names are whole while every tab fits the bar (see fit.js): the bar's width, each name's
+    // drawn width, and its whole width (by tab id, for the text it was measured with).
+    this.view = 0; this.drawn = new Map(); this.whole = new Map(); this.pxPerChar = 7.7; this.uncut = false;
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -132,6 +136,15 @@ export default class Tabs extends View {
     const fill = alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
     const stop = (_e, cx) => cx.stop_propagation();
     const sp = resolveProps(props());
+    const zoom = () => settings().zoom || 1;
+    // A name only seen cut is estimated from its length.
+    const wholeOf = (c, name) => { const k = this.whole.get(c.id); return k?.text === name ? k.w : name.length * this.pxPerChar; };
+    const leadOf = (c) => panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
+    const names = new Map(shown.map(c => [c.id, label(c, leadOf(c))]));
+    this.uncut = fitsWhole(shown.map(c => {
+      const d = this.drawn.get(c.id), name = names.get(c.id);
+      return { tab: this.flip.sizes.get(`tabs\0${c.id}`), drawn: d?.text === name ? d.w : null, full: wholeOf(c, name) };
+    }), this.view, 3);
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
     const terms = terminals();
     const subs = new Set(terms.filter(x => x.parent).map(x => x.address));
@@ -141,9 +154,8 @@ export default class Tabs extends View {
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, i) => {
-      const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
-      const program = lead?.program;
-      const name = label(c, lead);
+      const program = leadOf(c)?.program;
+      const name = names.get(c.id);
       const review = tabReview(panes(), labelsOf, c.id);
       // With panes hidden (pane.minimize), how many the tab has in all.
       const tabPanes = panes().filter(p => p.tab === c.id);
@@ -183,12 +195,20 @@ export default class Tabs extends View {
         .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
         .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
-        .child(div().max_w(170).truncate().child(name))
+        .child(div().id(`name-${c.id}`).when(!this.uncut, el => el.max_w(NAME_CAP)).truncate().child(name)
+          .on_size_change((size, cx) => {
+            const w = size.width / zoom(), prev = this.drawn.get(c.id);
+            this.drawn.set(c.id, { text: name, w });
+            // Under the cap the name is whole: remember it, and how wide a letter is.
+            if (this.uncut || w < NAME_CAP - 0.5) {
+              this.whole.set(c.id, { text: name, w });
+              if (name.length >= 4) this.pxPerChar = w / name.length;
+            }
+            if (prev?.text !== name || Math.abs(prev.w - w) > 0.5) cx.notify();
+          }))
         // Outside the truncated name, so a long title never hides it.
         .when(hidden > 0, el => el.child(div().id(`hidden-${c.id}`).flex_none().text_color(t.dim)
           .tooltip(`${hidden} of ${tabPanes.length} panes hidden (Ctrl+Alt+n shows them)`).child(`(${tabPanes.length})`)))
-        .when(Boolean(c.zoomed), el => el.child(div().id(`zoom-${c.id}`).flex_none().font_family(sp.font).text_size(16).text_color(ZOOM_COLOR)
-          .tooltip("Zoomed: showing one pane of this tab").child(ZOOM_GLYPH)))
         .when(mark && sp.position === "after", el => el.child(mark))
         // Files viewed of all (in review_color, like the icon), a check when done.
         .when(Boolean(review), el => el.child(h_flex().id(`review-${c.id}`).flex_none().items_center()
@@ -199,8 +219,7 @@ export default class Tabs extends View {
         .when(watched.has(c.id), el => el.child(div().id(`notify-${c.id}`).flex_none().font_family(sp.font).font_weight(700).text_color(NOTIFY_COLOR)
           .tooltip("Watching a command: you'll be notified when it finishes").child(NOTIFY_GLYPH)))
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
-        .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
-        .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
+        .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])));
       // A rename or status dot on this or an earlier tab can push the active one out.
       return this.flip.item(tab, "tabs", c.id, i <= active ? (_size, cx) => { this.scroll.scroll_to_item(active + 1); cx.notify(); } : null);
     };
@@ -223,7 +242,7 @@ export default class Tabs extends View {
       .on_scroll_wheel(e => this.wheel(e))
       .when(folded, el => el.child(button("sidebar-expand", svg("mods/workspace-chrome/panel-left.svg").size(14), () => expandSidebar(sidebar)).tooltip("Show sidebar")))
       .child(h_flex().id("tab-scroll").relative().flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
-        .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active + 1); cx.notify(); } })
+        .on_size_change((size, cx) => { this.view = size.width / zoom(); if (active >= 0) this.scroll.scroll_to_item(active + 1); cx.notify(); })
         // The selected tab's fill: one pill that slides (and resizes) to the tab selected
         // next. First, so it paints under the tabs, so scroll_to_item counts tabs from 1. Hidden
         // (the tab fills itself) until the tabs up to the selected one are measured.
@@ -231,6 +250,9 @@ export default class Tabs extends View {
           .when(Boolean(pill), el => el.left(pill.at).w(pill.size).transition("left", SLIDE).transition("width", SLIDE)
             .child(div().w_full().h(29).rounded(7).bg(fill))))
         .children(tabs))
+      // The selected tab is zoomed: one mark just before the + button (other tabs' zoom isn't shown).
+      .when(Boolean(shown[active]?.zoomed), el => el.child(div().id("tab-zoom").flex_none().px(4).font_family(sp.font).text_size(16).text_color(ZOOM_COLOR)
+        .tooltip("Zoomed: showing one pane of this tab").child(ZOOM_GLYPH)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
