@@ -6,7 +6,7 @@
 import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { statusColor } from "../glyphs.js";
-import { alpha, agentText, age, statusSummary, reviewProgress } from "../cards-model.js";
+import { alpha, agentText, age, statusSummary, reviewProgress, nestCards } from "../cards-model.js";
 import { prTokens, prSectionColor } from "../pr-tokens.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
@@ -343,17 +343,22 @@ function spaceCard(t, cfg, n, ctx, sub) {
 export const CARD_GAP = 10;
 
 export function cardGroup({ main, worktrees }, ctx) {
+  return cardBranch(main, nestCards(worktrees), ctx, false);
+}
+
+/** A space's card with the cards under it, each on an elbow; deeper levels nest the same way. */
+function cardBranch(node, children, ctx, sub) {
   const { t, cfg } = ctx;
-  const group = v_flex().gap(CARD_GAP).min_w(0).child(spaceCard(t, cfg, main, ctx, false));
-  worktrees.forEach((w, i) => {
-    const last = i === worktrees.length - 1;
+  const group = v_flex().gap(CARD_GAP).min_w(0).child(spaceCard(t, cfg, node, ctx, sub));
+  children.forEach((c, i) => {
+    const last = i === children.length - 1;
     const line = cfg.colors.connector || alpha(t.foreground, 0.14);
     // The elbow and rail reach up and down through the gap to meet the cards around them.
     group.child(h_flex().items_start().min_w(0)
       .child(div().relative().flex_none().w(18).self_stretch()
         .child(div().absolute().left(11).top(-CARD_GAP).w(7).h(13 + CARD_GAP).border_l(1).border_b(1).rounded_bl(6).border_color(line))
         .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-CARD_GAP).w(1).bg(line))))
-      .child(div().flex_1().min_w(0).child(spaceCard(t, cfg, w, ctx, true))));
+      .child(div().flex_1().min_w(0).child(cardBranch(c.node, c.children, ctx, true))));
   });
   return group;
 }

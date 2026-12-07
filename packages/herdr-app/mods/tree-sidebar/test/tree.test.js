@@ -196,3 +196,22 @@ test("codediff reviews join their space's agents as numbered rows", async () => 
   expect(agentNumbers(tree).get("n2")).toBe(2);
   expect(tree[0].status).toBe("idle");
 });
+
+describe("nested worktree spaces", () => {
+  const R = "/r/.git";
+  test("a space with a parent hangs under it, one level below its repo's worktrees", () => {
+    const spaces = [space("idp"), space("main"), space("scale"), space("other")];
+    const git = { main: gitInfo(R, false), scale: gitInfo(R, true), idp: gitInfo(R, true), other: gitInfo(R, true) };
+    const t = buildTree({ spaces, git, parents: { idp: "scale" } });
+    expect(t.map((n) => [n.id, n.depth, n.lastInGroup])).toEqual([["main", 0, false], ["scale", 1, false], ["idp", 2, true], ["other", 1, true]]);
+    expect(keys(flattenRows(t))).toEqual(["space:main", "space:scale", "space:idp", "space:other"]);
+  });
+
+  test("a parent that is gone or a loop falls back to the repo", () => {
+    const spaces = [space("main"), space("a"), space("b")];
+    const git = { main: gitInfo(R, false), a: gitInfo(R, true), b: gitInfo(R, true) };
+    expect(buildTree({ spaces, git, parents: { a: "gone" } }).map((n) => n.depth)).toEqual([0, 1, 1]);
+    const loop = buildTree({ spaces, git, parents: { a: "b", b: "a" } });
+    expect(loop.map((n) => n.id).sort()).toEqual(["a", "b", "main"]);
+  });
+});

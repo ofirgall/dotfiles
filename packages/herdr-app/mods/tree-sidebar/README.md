@@ -30,6 +30,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `row_gap_after_agents_only` | `false` | Gaps only after spaces that show their agents. |
 | `group_gap` | `null` | Gap between worktree groups; `null` uses `row_gap`. |
 | `compact_tree` | `true` | Compact tree layout. |
+| `worktree_spaces` | `true` | An agent that goes to work in another worktree of its space's repo (Claude's EnterWorktree, a `cd`) has its tab moved into a space for that worktree, nested under the space it came from (or into the space already open there). Detected from the program's own folder (`hc get` foreground cwd), checked when its turn ends. The parent and folder are kept in the `ofir.space-meta` doc; each agent and worktree is moved once. |
 | `tree_worktrees` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for worktree spaces (give only the keys to change). |
 | `tree_agents` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for agents under a space. |
 | `connector_width` | `2` | Width of a connector in columns. |

@@ -61,6 +61,23 @@ export function cardGroups(nodes) {
   return out;
 }
 
+/**
+ * The worktrees of a card group as a tree by depth: [{ node, children }], each node under the
+ * nearest earlier node one level up (depth 1 sits under the group's main space).
+ */
+export function nestCards(worktrees) {
+  const top = [];
+  const stack = []; // the open branch: stack[d - 1] holds the last node at depth d
+  for (const n of worktrees) {
+    const d = Math.max(1, Math.min(n.depth, stack.length + 1));
+    const entry = { node: n, children: [] };
+    if (d === 1) top.push(entry); else stack[d - 2].children.push(entry);
+    stack.length = d - 1;
+    stack.push(entry);
+  }
+  return top;
+}
+
 /** Status counts of a space's agents, most urgent first: [{status, count}]. */
 export function statusSummary(agents) {
   const order = ["blocked", "working", "done", "idle"];

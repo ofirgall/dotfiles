@@ -18,7 +18,7 @@ function continuation(row) {
   const rails = c.rails.map((r) => (r ? c.railGlyph : c.blank)).join("");
   // An agent row keeps the agents' rail; a worktree space keeps its own while more siblings follow.
   const own = row.kind === "agent" ? (c.lastAgent ? c.blank : c.agentRail)
-    : row.node.depth === 1 && !row.node.lastInGroup ? c.railGlyph : c.blank;
+    : row.node.depth >= 1 && !row.node.lastInGroup ? c.railGlyph : c.blank;
   return rails + (c.glyph == null ? "" : own);
 }
 

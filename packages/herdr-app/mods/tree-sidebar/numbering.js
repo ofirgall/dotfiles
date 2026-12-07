@@ -110,9 +110,9 @@ const blockOf = (tree, id) => {
   const at = tree.findIndex((s) => s.id === id);
   if (at === -1) return null;
   let start = at;
-  while (start > 0 && tree[start].depth === 1) start -= 1;
+  while (start > 0 && tree[start].depth >= 1) start -= 1;
   let end = start + 1;
-  while (end < tree.length && tree[end].depth === 1) end += 1;
+  while (end < tree.length && tree[end].depth >= 1) end += 1;
   return { start, end }; // [start, end)
 };
 

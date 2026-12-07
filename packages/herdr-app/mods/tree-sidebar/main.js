@@ -10,7 +10,8 @@ import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
 import { prSectionColors } from "./pr-tokens.js";
-import { buildTree, flattenRows } from "./tree.js";
+import { buildTree, flattenRows, nestSpaces } from "./tree.js";
+import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace } from "./worktree-spaces.js";
 import { jumpNumbers, agentNumbers } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
@@ -40,15 +41,17 @@ function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// Where a space is now: its first terminal's live folder, else where it was made.
+// Where a space is now: the worktree it was made for (`folders`, from the meta doc), else its
+// first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
-function place(s, ps) {
+function place(s, ps, folders = {}) {
+  if (folders[s.id]) return folders[s.id];
   const tabs = new Set((s.tabs ?? []).map((c) => c.id));
   return ps.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder;
 }
 const RAIL_CELL = 32;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
-const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
+const where = (s, ps, folders) => JSON.stringify([s.machine ?? null, place(s, ps, folders)]);
 // Where an agent is now, on its space's machine: its program's own folder (`fg`: address ->
 // foreground cwd from `hc get`), else its pane's live folder (the shell's: an agent started
 // from a shell in one worktree may run in another), null without either.
@@ -98,7 +101,7 @@ const writeJson = (key, value) => {
 
 export default class TreeSidebar extends View {
   init(_props, cx) {
-    this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
+    this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked, top }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
     this.pending = new Set(); // where()s to look at next
@@ -123,6 +126,11 @@ export default class TreeSidebar extends View {
     if (!this.expanded || typeof this.expanded !== "object" || Array.isArray(this.expanded)) this.expanded = {};
     this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
     this.meta = null;
+    this.metaLoaded = false; // the meta doc was read once: worktree spaces wait for it
+    this.parents = {}; // space id -> the space it hangs under (doc ofir.space-meta)
+    this.folders = {}; // space id -> the worktree folder it was made for (doc ofir.space-meta)
+    this.worktreeDone = new Set(readJson("worktree.moved", [])); // moves tried once (worktree-spaces.js moveKey)
+    this.movingWorktree = false;
     this.prs = new Map(); // open pull requests by head branch (doc ofir.pull-requests)
     this.fg = {}; // agent address -> its program's folder (hc get's foreground.cwd), "" when unknown
     this.fgChecked = {}; // agent address -> when that was last asked
@@ -199,6 +207,55 @@ export default class TreeSidebar extends View {
     }
   }
 
+  // An agent gone to work in another worktree of its space's repo (Claude's EnterWorktree, a `cd`):
+  // its tab moves into a space for that worktree, under the space it came from, or into the
+  // space already open there. Each agent and worktree is tried once (worktree-spaces.js).
+  autoWorktrees(cx) {
+    if (this.movingWorktree || !this.metaLoaded || !this.cfg?.worktree_spaces) return;
+    const ps = panes(), sp = spaces();
+    const spaceById = new Map(sp.map((s) => [s.id, s]));
+    const [m] = planWorktreeMoves({
+      spaces: sp, panes: ps, agents: agents(), done: this.worktreeDone,
+      agentGit: (a) => { const k = agentWhere(a, ps, spaceById, this.fg); return k ? this.git[k] ?? null : null; },
+      spaceGit: (s) => this.git[where(s, ps, this.folders)] ?? null,
+    });
+    if (!m) return;
+    this.worktreeDone.add(m.key);
+    writeJson("worktree.moved", [...this.worktreeDone].slice(-200));
+    this.movingWorktree = true;
+    const shown = focused()?.tab === m.tab;
+    const hex = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
+    cx.spawn(async (cx) => {
+      try {
+        const id = m.into ?? `sp${hex()}`, tab = `tb${hex()}`;
+        if (!m.into) this.setMeta(await this.doc.update(META_DOC, (v) => withWorktreeSpace(v, id, m.from, m.top)));
+        // A terminal Herdr shows keeps its place whatever its labels say: take its pane away
+        // first, then the new labels adopt it into the other space.
+        for (const t of m.terminals) run("terminal.park", { terminal: t });
+        await this.until(cx, () => !panes().some((p) => m.terminals.includes(p.terminal)), 3000);
+        for (const t of m.terminals) {
+          const r = await hc(["label", t, `herdr.space=${id}`, `herdr.tab=${tab}`]);
+          if (r.code !== 0) this.warn(`worktree space: labelling ${t} failed: ${r.stderr.trim()}`);
+        }
+        if (await this.until(cx, () => spaces().some((s) => s.id === id && (s.tabs ?? []).some((x) => x.id === tab)), 5000)) {
+          if (!m.into) run("space.rename", { id, name: m.name });
+          if (m.tabName) run("tab.rename", { id: tab, name: m.tabName });
+          if (shown) { run("space.select", { id }); run("tab.select", { id: tab }); }
+        } else this.warn(`worktree space: ${m.terminals.join(", ")} did not show up in ${id}`);
+      } catch (e) {
+        this.warn(`worktree space for ${m.address}: ${e.message ?? e}`);
+      }
+      this.movingWorktree = false;
+      cx.notify();
+    });
+  }
+
+  // Waits (at most `ms`) until `ok()` holds; resolves whether it did.
+  async until(cx, ok, ms) {
+    for (const end = Date.now() + ms; Date.now() < end; await this.sleep(100, cx)) if (ok()) return true;
+    return ok();
+  }
+
   checkNew(cx) {
     const now = Date.now();
     const sp = spaces();
@@ -206,6 +263,7 @@ export default class TreeSidebar extends View {
     this.checkForeground(now, cx);
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
+    this.autoWorktrees(cx);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
   }
 
@@ -215,7 +273,7 @@ export default class TreeSidebar extends View {
   due(now, sp, ps) {
     // Moved there: what it knew of that place may be old.
     const at = {};
-    for (const s of sp) at[s.id] = where(s, ps);
+    for (const s of sp) at[s.id] = where(s, ps, this.folders);
     // An agent's own folder too: its branch picks the PR its row shows (when not the space's).
     const spaceById = new Map(sp.map((s) => [s.id, s]));
     const live = agents();
@@ -413,7 +471,7 @@ export default class TreeSidebar extends View {
       );
       const name = repoName(repo);
       const [ahead, behind] = counts.code === 0 ? counts.stdout.trim().split(/\s+/).map(Number) : [0, 0];
-      const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git` };
+      const info = { name, branch: branch.code === 0 ? branch.stdout.trim().replace(/^refs\/heads\//, "") : "(detached)", ahead, behind, repo: JSON.stringify([on, repo]), linked: repo !== `${top}/.git`, top };
       this.git[key] = info;
       if (!on) this.watch(repo, cx);
     } catch {
@@ -464,22 +522,13 @@ export default class TreeSidebar extends View {
   // Spaces in order, each worktree space moved under its main checkout's.
   ordered(compact = true) {
     const sp = spaces(), ps = panes();
-    const ready = (w) => this.shown.has(w.id) || where(w, ps) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
+    const ready = (w) => this.shown.has(w.id) || where(w, ps, this.folders) in this.git || Date.now() - (this.born[w.id] ??= Date.now()) > 1500;
     for (const w of sp) if (!this.shown.has(w.id) && ready(w)) this.shown.add(w.id);
     if (!compact) { this.ordering = null; return sp.filter((w) => this.shown.has(w.id)).map((w, i) => ({ w, i })); }
-    const list = sp.map((w, i) => ({ w, i, g: this.git[where(w, ps)] ?? null }));
-    const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
-    const nested = (r) => r.g?.linked && mains.has(r.g.repo);
-    const out = [];
-    const placed = new Set(); // repos whose worktrees are listed (under the first of its spaces)
-    for (const r of list) {
-      if (nested(r)) continue;
-      out.push({ ...r, tree: null });
-      if (!r.g || r.g.linked || placed.has(r.g.repo)) continue;
-      placed.add(r.g.repo);
-      const kids = list.filter((k) => nested(k) && k.g.repo === r.g.repo);
-      kids.forEach((k, n) => out.push({ ...k, tree: n === kids.length - 1 ? "└─" : "├─" }));
-    }
+    const list = sp.map((w, i) => ({ w, i, g: this.git[where(w, ps, this.folders)] ?? null }));
+    // Worktrees under their repo's main space, worktree spaces under the space they came from.
+    const out = nestSpaces(list, { idOf: (r) => r.w.id, gitOf: (r) => r.g, parentOf: (r) => this.parents[r.w.id] ?? null })
+      .map(({ item, depth, last }) => ({ ...item, tree: depth ? (last ? "└─" : "├─") : null }));
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
     const order = sp.map(w => w.id);
@@ -532,6 +581,9 @@ export default class TreeSidebar extends View {
     this.meta = value && typeof value === "object" ? value : null;
     const spacesMeta = this.meta?.spaces && typeof this.meta.spaces === "object" ? this.meta.spaces : {};
     this.skip = new Set(Object.entries(spacesMeta).filter(([, v]) => v && v.skip).map(([id]) => id));
+    this.parents = parentsOf(this.meta);
+    this.folders = foldersOf(this.meta);
+    this.metaLoaded = true;
   }
 
   // Skip flags live in the shared doc: read it, then read again at each change anyone makes.
@@ -634,7 +686,7 @@ export default class TreeSidebar extends View {
   buildTree(cfg, shownSpaces) {
     const ps = panes();
     const git = {};
-    for (const s of shownSpaces) git[s.id] = this.git[where(s, ps)] ?? null;
+    for (const s of shownSpaces) git[s.id] = this.git[where(s, ps, this.folders)] ?? null;
     const terms = terminals();
     const reviews = reviewsBySpace(ps, spaces(), new Map(terms.map((x) => [x.address, x.labels || {}])), focused()?.terminal ?? null);
     return buildTree({
@@ -646,6 +698,7 @@ export default class TreeSidebar extends View {
       expandedOverrides: this.expanded,
       mode: cfg.agent_children,
       compact: cfg.compact_tree,
+      parents: this.parents,
     });
   }
 

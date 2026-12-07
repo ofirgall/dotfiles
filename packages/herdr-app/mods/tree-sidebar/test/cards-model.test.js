@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace } from "../cards-model.js";
+import { alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace, nestCards } from "../cards-model.js";
 
 test("alpha appends or replaces the alpha byte", () => {
   expect(alpha("#58a8e1", 0.5)).toBe("#58a8e180");
@@ -71,4 +71,11 @@ test("reviewsBySpace lists codediff reviews per space, any program", () => {
     { terminal: "t2", pane: "p2", name: "Review", tabIndex: 2, left: 0, total: 3, focused: false },
   ]);
   expect(m.has("s2")).toBe(false);
+});
+
+test("nestCards: deeper worktrees hang under the nearest one a level up", () => {
+  const n = (id, depth) => ({ id, depth });
+  const tree = nestCards([n("a", 1), n("a1", 2), n("a2", 2), n("b", 1), n("b1", 2)]);
+  const shape = (xs) => xs.map((x) => [x.node.id, shape(x.children)]);
+  expect(shape(tree)).toEqual([["a", [["a1", []], ["a2", []]]], ["b", [["b1", []]]]]);
 });

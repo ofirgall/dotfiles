@@ -39,6 +39,7 @@ const lookup = (m, k) => (m instanceof Map ? m.get(k) : m ? m[k] : undefined);
  * `expandedOverrides` maps space id -> boolean. `mode`: off | collapsed | expanded.
  * `reviews` maps space id -> codediff reviews (cards-model reviewsBySpace): one open in a
  * terminal that is no agent becomes a row among the agents (`review: true`), numbered with them.
+ * `parents` maps space id -> the space it hangs under (see nestSpaces), object or Map.
  */
 export function buildTree({
   spaces = [],
@@ -49,6 +50,7 @@ export function buildTree({
   mode = "expanded",
   compact = true,
   reviews = new Map(),
+  parents = {},
 } = {}) {
   const addresses = new Set(agents.map((a) => a.address));
   // A kept hc sub-agent has a terminal whose parent is another agent: no row of its own,
@@ -125,24 +127,62 @@ export function buildTree({
 
   if (!compact) return nodes;
 
-  // Worktrees go under the first main space of their repository, in space order.
-  const mains = new Set(nodes.filter((n) => n.git && !n.git.linked).map((n) => n.git.repo));
-  const isNested = (n) => Boolean(n.git && n.git.linked && mains.has(n.git.repo));
-  const out = [];
-  const placed = new Set();
-  for (const n of nodes) {
-    if (isNested(n)) continue;
-    out.push(n);
-    if (!n.git || n.git.linked || placed.has(n.git.repo)) continue;
-    placed.add(n.git.repo);
-    const kids = nodes.filter((k) => isNested(k) && k.git.repo === n.git.repo);
-    kids.forEach((k, i) => {
-      k.depth = 1;
-      k.lastInGroup = i === kids.length - 1;
-      out.push(k);
-    });
-    if (kids.length) n.lastInGroup = false;
+  const placed = nestSpaces(nodes, { idOf: (n) => n.id, gitOf: (n) => n.git, parentOf: (n) => lookup(parents, n.id) ?? null });
+  return placed.map(({ item, depth, last, parent }, i) => {
+    item.depth = depth;
+    // A main space with spaces under it leads a group; one under another is last among its siblings.
+    item.lastInGroup = depth === 0 ? !(placed[i + 1]?.depth > 0) : last;
+    item.parent = parent;
+    return item;
+  });
+}
+
+/**
+ * nestSpaces(items, { idOf, gitOf, parentOf }) -> [{ item, depth, last, parent }] in display order.
+ *
+ * A space hangs under the space `parentOf(item)` names (a worktree an agent moved into, made a
+ * space of its own under the space it started in), when that space is listed and no loop
+ * forms; otherwise a linked worktree hangs under the first main checkout of its repo; the
+ * rest are roots. Children keep the items' order. `last`: the last among its siblings
+ * (roots: true, as a main space closes its own group).
+ */
+export function nestSpaces(items, { idOf, gitOf, parentOf = () => null }) {
+  const byId = new Map(items.map((it) => [idOf(it), it]));
+  const mainOf = new Map(); // repo -> the first main checkout's id
+  for (const it of items) {
+    const g = gitOf(it);
+    if (g && !g.linked && !mainOf.has(g.repo)) mainOf.set(g.repo, idOf(it));
   }
+  const up = new Map();
+  for (const it of items) {
+    const id = idOf(it);
+    const p = parentOf(it);
+    if (p && p !== id && byId.has(p)) { up.set(id, p); continue; }
+    const g = gitOf(it);
+    if (g && g.linked && mainOf.has(g.repo)) up.set(id, mainOf.get(g.repo));
+  }
+  // A loop (a names b, b names a) is cut where it closes: that space becomes a root.
+  for (const it of items) {
+    const seen = new Set([idOf(it)]);
+    for (let at = up.get(idOf(it)); at !== undefined; at = up.get(at)) {
+      if (seen.has(at)) { up.delete(idOf(it)); break; }
+      seen.add(at);
+    }
+  }
+  const kids = new Map();
+  const roots = [];
+  for (const it of items) {
+    const p = up.get(idOf(it));
+    if (p === undefined) roots.push(it);
+    else (kids.get(p) ?? kids.set(p, []).get(p)).push(it);
+  }
+  const out = [];
+  const walk = (it, depth, last, parent) => {
+    out.push({ item: it, depth, last, parent });
+    const list = kids.get(idOf(it)) ?? [];
+    list.forEach((k, i) => walk(k, depth + 1, i === list.length - 1, idOf(it)));
+  };
+  for (const r of roots) walk(r, 0, true, null);
   return out;
 }
 
@@ -197,12 +237,12 @@ export function flattenRows(tree, cfg = {}) {
   tree.forEach((s, i) => {
     const next = tree[i + 1] ?? null;
     const shown = s.expanded && s.agents.length > 0;
-    const followers = next ? next.depth === 1 : false; // worktrees follow this space's agents
+    const followers = next ? next.depth > s.depth : false; // spaces under this one follow its agents
     const agentFocused = shown && s.agents.some((a) => a.focused);
     const wtRail = fit(c.worktrees.rail, c.width);
     rows.push(make(
       spaceKey(s.id), "space", s.depth,
-      s.depth === 1 ? (s.lastInGroup ? c.worktrees.last : c.worktrees.branch) : null,
+      s.depth >= 1 ? (s.lastInGroup ? c.worktrees.last : c.worktrees.branch) : null,
       [], wtRail, s.active && !agentFocused, s,
     ));
     if (shown) {
@@ -210,20 +250,20 @@ export function flattenRows(tree, cfg = {}) {
       s.agents.forEach((a, k) => {
         const lastAgent = k === s.agents.length - 1;
         // A main space's last agent stays a branch while worktrees follow, as the fork does.
-        const glyph = lastAgent && !(s.depth === 0 && followers) ? c.agents.last : c.agents.branch;
-        const rails = s.depth === 1 ? [!s.lastInGroup] : [];
+        const glyph = lastAgent && !followers ? c.agents.last : c.agents.branch;
+        const rails = s.depth >= 1 ? [!s.lastInGroup] : [];
         const row = make(agentKey(a.address), "agent", s.depth + 1, glyph, rails, wtRail, a.focused, a);
         // What subagent rows under this agent draw: the agents' rail, then a blank when this is the last agent.
         row.connector.agentRail = railGlyph;
-        row.connector.lastAgent = lastAgent && !(s.depth === 0 && followers);
+        row.connector.lastAgent = lastAgent && !followers;
         rows.push(row);
       });
     }
     if (next) {
-      const closes = s.depth === 1 && next.depth === 0;
+      const closes = s.depth >= 1 && next.depth === 0;
       let gap = 0;
       if (!(c.row_gap_after_agents_only && !shown && !closes)) {
-        gap = next.depth === 1 ? c.subspace_row_gap : closes && c.group_gap != null ? c.group_gap : c.row_gap;
+        gap = next.depth >= 1 ? c.subspace_row_gap : closes && c.group_gap != null ? c.group_gap : c.row_gap;
       }
       for (let n = 0; n < gap; n++) rows.push(make(`gap:${s.id}:${n}`, "gap", 0, null, [], wtRail, false, null));
     }
