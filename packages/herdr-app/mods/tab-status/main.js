@@ -65,7 +65,16 @@ export default class Tabs extends View {
     // Moved tabs slide to their new place.
     this.flip = new Flip("left", () => settings().zoom ?? 1);
     // For the names' cap (fit.js): the bar's width, and each tab's width without its name.
-    this.view = 0; this.chrome = new Map();
+    this.view = 0; this.chrome = new Map(); this.tabW = new Map(); this.nameW = new Map();
+  }
+
+  // A tab's width without its name (both measured, from the same layout), for the names' cap.
+  measured(id, cx) {
+    const tab = this.tabW.get(id), name = this.nameW.get(id);
+    if (tab == null || name == null) return;
+    const prev = this.chrome.get(id), chrome = tab - name;
+    this.chrome.set(id, chrome);
+    if (prev == null || Math.abs(prev - chrome) > 1) cx.notify();
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -161,7 +170,7 @@ export default class Tabs extends View {
       const look = tabLook(tabStatus(all, c.id, subs), t, sp, c.active, t.chrome);
       // A glyph ending in .svg is an icon path (from the app root), drawn in the status color.
       const mark = look && (look.glyph.frames
-        ? div().flex_none().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
+        ? div().flex_none().w(12).flex().justify_center().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
         : look.glyph.text.endsWith(".svg")
           ? svg(look.glyph.text).flex_none().size(12).text_color(look.bg)
           : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
@@ -193,7 +202,8 @@ export default class Tabs extends View {
         .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
         .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
-        .child(div().when(cap !== Infinity, el => el.max_w(cap)).truncate().child(name))
+        .child(div().id(`name-${c.id}`).when(cap !== Infinity, el => el.max_w(cap)).truncate().child(name)
+          .on_size_change((size, cx) => { this.nameW.set(c.id, size.width / zoom()); this.measured(c.id, cx); }))
         // Outside the truncated name, so a long title never hides it.
         .when(hidden > 0, el => el.child(div().id(`hidden-${c.id}`).flex_none().text_color(t.dim)
           .tooltip(`${hidden} of ${tabPanes.length} panes hidden (Ctrl+Alt+n shows them)`).child(`(${tabPanes.length})`)))
@@ -209,13 +219,10 @@ export default class Tabs extends View {
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])));
       // A rename or status dot on this or an earlier tab can push the active one out.
-      // The tab's size is for this render's cap: what's left without the name is its chrome.
-      const drawn = Math.min(name.length * CHAR_PX, cap);
       return this.flip.item(tab, "tabs", c.id, (size, cx) => {
-        const chrome = size.width / zoom() - drawn, prev = this.chrome.get(c.id);
-        this.chrome.set(c.id, chrome);
-        if (i <= active) this.scroll.scroll_to_item(active + 1);
-        if (i <= active || prev == null || Math.abs(prev - chrome) > 1) cx.notify();
+        this.tabW.set(c.id, size.width / zoom());
+        if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); }
+        this.measured(c.id, cx);
       });
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
