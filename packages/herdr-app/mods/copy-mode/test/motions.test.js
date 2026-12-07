@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  cachedBuffer, charClass, clamp, firstNonBlank, lineEnd, rowChars, rowText, search, wordBack, wordEnd, wordForward,
+  cachedBuffer, charClass, clamp, findChar, firstNonBlank, lineEnd, matchPair, paragraph, rowChars, rowText, search,
+  textBetween, textObject, wordBack, wordEnd, wordEndBack, wordForward,
 } from "../motions.js";
 
 // Rows as terminalRows returns them, padded to `w` columns; a trailing "\" marks a wrapped row.
@@ -98,4 +99,83 @@ describe("search", () => {
     expect(search(b, at(0, 0), "error", -1)).toEqual(at(3, 3));
   });
   test("no match gives null", () => expect(search(b, at(0, 0), "nope")).toBeNull());
+});
+
+describe("ge", () => {
+  const b = buffer(["foo.bar  baz", "qux"]);
+  test("ends of earlier words, across lines", () => {
+    expect(wordEndBack(b, at(0, 10))).toEqual(at(0, 6));
+    expect(wordEndBack(b, at(0, 6))).toEqual(at(0, 3));
+    expect(wordEndBack(b, at(1, 1))).toEqual(at(0, 11));
+    expect(wordEndBack(b, at(0, 5), true)).toEqual(at(0, 5));
+  });
+});
+
+describe("f F t T", () => {
+  const b = buffer(["a,b,c d"]);
+  test("finds on the row, with counts", () => {
+    expect(findChar(b, at(0, 0), "f", ",")).toEqual(at(0, 1));
+    expect(findChar(b, at(0, 0), "f", ",", 2)).toEqual(at(0, 3));
+    expect(findChar(b, at(0, 0), "f", " ")).toEqual(at(0, 5));
+    expect(findChar(b, at(0, 0), "f", "z")).toBeNull();
+    expect(findChar(b, at(0, 4), "F", ",")).toEqual(at(0, 3));
+  });
+  test("t stops short; a repeat skips the adjacent hit", () => {
+    expect(findChar(b, at(0, 0), "t", ",")).toEqual(at(0, 0));
+    expect(findChar(b, at(0, 0), "t", ",", 1, true)).toEqual(at(0, 2));
+    expect(findChar(b, at(0, 4), "T", ",")).toEqual(at(0, 4));
+    expect(findChar(b, at(0, 4), "T", ",", 1, true)).toEqual(at(0, 2));
+  });
+  test("t lands on a wide character's left half", () => {
+    expect(findChar(buffer(["a中b"]), at(0, 0), "t", "b")).toEqual(at(0, 1));
+  });
+});
+
+describe("{ }", () => {
+  const b = buffer(["a", "b", "", "", "c", "d"]);
+  test("blank rows between paragraphs, buffer edges at the ends", () => {
+    expect(paragraph(b, at(0, 0), 1)).toEqual(at(2, 0));
+    expect(paragraph(b, at(2, 0), 1)).toEqual(at(5, 0));
+    expect(paragraph(b, at(5, 0), -1)).toEqual(at(3, 0));
+    expect(paragraph(b, at(1, 0), -1)).toEqual(at(0, 0));
+  });
+});
+
+describe("%", () => {
+  const b = buffer(["f(a[1], {", "  x)}"]);
+  test("jumps between partners, across rows", () => {
+    expect(matchPair(b, at(0, 0))).toEqual(at(1, 3));
+    expect(matchPair(b, at(1, 3))).toEqual(at(0, 1));
+    expect(matchPair(b, at(0, 3))).toEqual(at(0, 5));
+    expect(matchPair(b, at(0, 8))).toEqual(at(1, 4));
+  });
+});
+
+describe("text objects", () => {
+  const b = buffer(['say "hi there" (a (b) c)']);
+  test("iw and aw", () => {
+    expect(textObject(b, at(0, 1), "i", "w")).toEqual({ start: at(0, 0), end: at(0, 2) });
+    expect(textObject(b, at(0, 1), "a", "w")).toEqual({ start: at(0, 0), end: at(0, 3) });
+  });
+  test("quotes, from inside or before them", () => {
+    expect(textObject(b, at(0, 6), "i", '"')).toEqual({ start: at(0, 5), end: at(0, 12) });
+    expect(textObject(b, at(0, 0), "a", '"')).toEqual({ start: at(0, 4), end: at(0, 13) });
+  });
+  test("brackets, nested and on the bracket", () => {
+    expect(textObject(b, at(0, 16), "i", "(")).toEqual({ start: at(0, 16), end: at(0, 22) });
+    expect(textObject(b, at(0, 19), "a", "b")).toEqual({ start: at(0, 18), end: at(0, 20) });
+    expect(textObject(b, at(0, 23), "i", ")")).toEqual({ start: at(0, 16), end: at(0, 22) });
+    expect(textObject(b, at(0, 0), "i", "(")).toBeNull();
+  });
+  test("textBetween joins rows", () => {
+    expect(textBetween(buffer(["ab", "cd\\", "ef"], 2), at(0, 1), at(2, 0))).toBe("b\ncde");
+  });
+});
+
+describe("whole-word search", () => {
+  const b = buffer(["foobar foo", "Foo foo"]);
+  test("skips partial and other-case hits", () => {
+    expect(search(b, at(0, 0), "foo", 1, { whole: true, exact: true })).toEqual(at(0, 7));
+    expect(search(b, at(0, 7), "foo", 1, { whole: true, exact: true })).toEqual(at(1, 4));
+  });
 });
