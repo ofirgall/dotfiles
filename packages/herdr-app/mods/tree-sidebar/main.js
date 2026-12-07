@@ -4,8 +4,9 @@
 // space or agent to switch, right-click a space for its menu, drag a space to reorder.
 
 import { View, div, svg } from "gpui-kit";
+import { Flip } from "./flip.js";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, checking, nextCommand, setAgentOrder, focused, notify, home } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home } from "herdr";
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
@@ -102,6 +103,7 @@ const writeJson = (key, value) => {
 
 export default class TreeSidebar extends View {
   init(_props, cx) {
+    this.flip = new Flip("top", () => settings().zoom ?? 1); // moved spaces and agents slide (cards style)
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked, top }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -799,7 +801,7 @@ export default class TreeSidebar extends View {
     const fresh = new Set(Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : []);
     const creating = this.ezJobs?.creating() ?? [];
     const ctx = {
-      t, cfg, jumps, numbers, now: Date.now(),
+      t, cfg, jumps, numbers, now: Date.now(), flip: this.flip,
       // ez background creates: is this space new (unseen), and which are still being made under a repo.
       fresh: (n) => fresh.has(n.folder),
       creatingUnder: (n) => creating.filter((c) => c.repoPath === n.folder),
@@ -852,9 +854,12 @@ export default class TreeSidebar extends View {
         };
       },
     };
-    return cardGroups(nodes).map((g) => {
+    const groups = cardGroups(nodes), list = `groups:${nodes[0]?.machine ?? ""}`;
+    this.flip.list(list, groups.map((g) => g.main.id));
+    return groups.map((g) => {
       const keys = [g.main, ...g.worktrees].flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
-      return [div().pb(10).min_w(0).child(cardGroup(g, ctx)), keys];
+      // Opaque, so groups sliding past each other don't mix their (translucent) cards.
+      return [this.flip.item(div().id(`cards-group-${g.main.id}`).pb(10).min_w(0).bg(t.chrome), list, g.main.id).child(cardGroup(g, ctx)), keys];
     });
   }
 
@@ -958,7 +963,7 @@ export default class TreeSidebar extends View {
       .child(div().absolute().right(5).text_color(tone(t, n.status ?? "unknown")).child(glyph(n.status ?? "unknown"))));
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const cfg = this.config(t);
     // A space made by an ez background create stops being "new" once it's shown.
@@ -1012,6 +1017,7 @@ export default class TreeSidebar extends View {
       this.reveal = null;
       if (at >= 0) this.scroll.scroll_to_item(at);
     }
+    this.flip.run(cx);
     return v_flex().size_full().min_h(0).bg(t.chrome).text_size(13)
       .child(h_flex().h(22).flex_none().pl(16).pr(10).items_center().justify_between().text_size(11).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())

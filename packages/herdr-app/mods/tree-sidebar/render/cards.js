@@ -332,7 +332,12 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .on_mouse_move(h.move)
     .on_mouse_down("right", h.menu)
     .child(header);
-  if (showAgents) card.child(v_flex().px(3).pb(3).children(n.agents.map((a) => agentRow(t, cfg, a, ctx, n))));
+  if (showAgents) {
+    // Agents slide when their tabs move (main.js's Flip).
+    const key = `agents:${n.id}`;
+    ctx.flip?.list(key, n.agents.map((a) => a.address));
+    card.child(v_flex().px(3).pb(3).children(n.agents.map((a) => slide(ctx, agentRow(t, cfg, a, ctx, n), key, a.address))));
+  }
   return card;
 }
 
@@ -348,6 +353,9 @@ export const CARD_GAP = 10;
 export function cardGroup({ main, worktrees }, ctx) {
   return cardBranch(main, nestCards(worktrees), ctx, false);
 }
+
+/** An item of a list that slides when reordered, when the caller passed a Flip. */
+const slide = (ctx, el, key, id) => (ctx.flip ? ctx.flip.item(el, key, id) : el);
 
 /** The green of a new space and a "creating" card. */
 const freshColor = (t, cfg) => cfg.colors.fresh || t.ansi2 || t.idle;
@@ -371,11 +379,14 @@ function cardBranch(node, children, ctx, sub) {
   const group = v_flex().gap(CARD_GAP).min_w(0).child(spaceCard(t, cfg, node, ctx, sub));
   const pending = sub ? [] : (ctx.creatingUnder?.(node) ?? []);
   children = [...children, ...pending.map((c) => ({ creating: c }))];
+  // Worktree cards slide when their spaces move (main.js's Flip).
+  const key = `branch:${node.id}`, idOf = (c) => c.creating ? `creating:${c.creating.id}` : c.node.id;
+  ctx.flip?.list(key, children.map(idOf), CARD_GAP);
   children.forEach((c, i) => {
     const last = i === children.length - 1;
     const line = cfg.colors.connector || alpha(t.foreground, 0.14);
     // The elbow and rail reach up and down through the gap to meet the cards around them.
-    group.child(h_flex().items_start().min_w(0)
+    group.child(slide(ctx, h_flex().id(`cards-branch-${idOf(c)}`).items_start().min_w(0), key, idOf(c))
       .child(div().relative().flex_none().w(18).self_stretch()
         .child(div().absolute().left(11).top(-CARD_GAP).w(7).h(13 + CARD_GAP).border_l(1).border_b(1).rounded_bl(6).border_color(line))
         .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-CARD_GAP).w(1).bg(line))))

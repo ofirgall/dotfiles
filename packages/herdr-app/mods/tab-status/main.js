@@ -1,6 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
+import { Flip } from "./flip.js";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -57,6 +58,8 @@ export default class Tabs extends View {
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
+    // Moved tabs slide to their new place.
+    this.flip = new Flip("left", () => settings().zoom ?? 1);
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -110,7 +113,7 @@ export default class Tabs extends View {
     localStorage.setItem("panels", JSON.stringify(this.panels));
   }
 
-  render() {
+  render(cx) {
     const t = theme();
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
@@ -121,6 +124,7 @@ export default class Tabs extends View {
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active);
     }
+    this.flip.list("tabs", shown.map(tab => tab.id), 3);
     const stop = (_e, cx) => cx.stop_propagation();
     const sp = resolveProps(props());
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
@@ -146,9 +150,7 @@ export default class Tabs extends View {
         : look.glyph.text.endsWith(".svg")
           ? svg(look.glyph.text).flex_none().size(12).text_color(look.bg)
           : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
-      return h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
-        // A rename or status dot on this or an earlier tab can push the active one out.
-        .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
+      const tab = h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         // An agent's status colors only the border (and its mark), and the tab keeps its own fill;
         // without one, the selected tab's border is `active_border`.
         .border(1).border_color(look ? look.bg : c.active ? t[sp.activeBorder] ?? sp.activeBorder : t.border).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
@@ -191,6 +193,8 @@ export default class Tabs extends View {
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
+      // A rename or status dot on this or an earlier tab can push the active one out.
+      return this.flip.item(tab, "tabs", c.id, i <= active ? (_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); } : null);
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
@@ -203,6 +207,7 @@ export default class Tabs extends View {
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
+    this.flip.run(cx);
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_mouse_up("middle", () => { this.middle = null; })
