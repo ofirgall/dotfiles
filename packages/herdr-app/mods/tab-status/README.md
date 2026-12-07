@@ -2,8 +2,9 @@
 
 The shipped tab bar (select, close, rename, drag, wheel, side-panel buttons; middle click closes a tab; a
 sidebar icon at its start while the sidebar is hidden or folded to the rail, which brings it back) plus each tab's most
-urgent agent status: a glyph in the label and a status-colored tab background (fork
-`ui.tab_status`). Urgency is blocked > working > done > idle, computed from `agents()` per tab
+urgent agent status: a glyph in the label and a 2 px status-colored line along the tab's bottom (fork
+`ui.tab_status`). Tabs are quiet: no borders, and the selected tab's soft fill is one pill that slides
+(and resizes) to the next tab selected; moved tabs slide to their new place (`flip.js`). Urgency is blocked > working > done > idle, computed from `agents()` per tab
 (kept sub-agents are ignored). It is not `tab.status`, whose order differs. A tab with no agent
 looks as before.
 
@@ -18,8 +19,7 @@ looks as before.
 A glyph ending in `.svg` is drawn as an icon from that path (from the app root) in the status color.
 | `glyph_position` | `"before"` | `"before"` or `"after"` the tab name. |
 | `status_colors` | `{}` | Per status hex color. Unset statuses use the theme's `blocked/working/done/idle`. |
-| `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color fades toward the plain tab color. |
-| `active_border` | `"accent"` | The selected tab's border: a theme color name or a hex color. An agent's status color takes priority over it. |
+| `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color (mark and line) fades toward the bar's color. |
 | `review_color` | `"#f5c04a"` | A codediff review's icon (in place of the program's) and files viewed of all (`5/8`, after the tab's name), shown while a terminal in it has the `codediff.left` / `codediff.total` labels; a green check once every file is viewed. |
 
 `ofir` layout: the TUI's sand for working (45 braille frames, 80 ms), a Nerd Font blocked glyph, and a filled and a hollow check (`icons/check-filled.svg`, `icons/check-hollow.svg`) for done and idle, and `ui.tab_status` colors with `inactive_dim: 42`.
@@ -29,5 +29,6 @@ Example: `{"glyph_position": "after", "inactive_dim": 42, "status_colors": {"blo
 ## Files
 
 `main.js` (tabs copy, label content changed), `status.js` (pure: per-tab selection, props, colors),
-`glyphs.js` (byte-identical copy of `tree-sidebar/glyphs.js`; never edit it here). Tests: `bun test`
+`glyphs.js` (byte-identical copy of `tree-sidebar/glyphs.js`; never edit it here).
+`flip.js` (byte-identical copy of `tree-sidebar/flip.js`: reorder slides and the pill's place; never edit it here). Tests: `bun test`
 (`make test-mods`).

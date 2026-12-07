@@ -33,13 +33,14 @@ export class Flip {
   /** axis: "top" (a column) or "left" (a row). zoom(): settings().zoom, since sizes come in window px. */
   constructor(axis = "top", zoom = () => 1, policy = SLIDE) {
     this.axis = axis; this.zoom = zoom; this.policy = policy;
-    this.orders = new Map(); this.sizes = new Map(); this.offsets = new Map(); this.pending = false;
+    this.orders = new Map(); this.gaps = new Map(); this.sizes = new Map(); this.offsets = new Map(); this.pending = false;
   }
 
   /** Call each render, before `item`, with a list's ids in drawn order. */
   list(key, ids, gap = 0) {
     const prev = this.orders.get(key);
     this.orders.set(key, ids);
+    this.gaps.set(key, gap);
     if (!prev) return;
     const d = offsetsFor(prev, ids, (id) => this.sizes.get(`${key}\0${id}`), gap);
     if (!d?.size) return;
@@ -56,6 +57,21 @@ export class Flip {
         this.sizes.set(k, (this.axis === "top" ? size.height : size.width) / (this.zoom() || 1));
         onSize?.(size, cx);
       });
+  }
+
+  /** Where item `id` of list `key` rests: { at, size } along the list (its own and earlier items'
+   *  measured sizes and the gap), or null while one of them is unmeasured. For an indicator that
+   *  slides to the selected item. */
+  place(key, id) {
+    const gap = this.gaps.get(key) ?? 0;
+    let at = 0;
+    for (const x of this.orders.get(key) ?? []) {
+      const size = this.sizes.get(`${key}\0${x}`);
+      if (size == null) return null;
+      if (x === id) return { at, size };
+      at += size + gap;
+    }
+    return null;
   }
 
   /** Call at the end of render: starts the slides of the moves this render found. */

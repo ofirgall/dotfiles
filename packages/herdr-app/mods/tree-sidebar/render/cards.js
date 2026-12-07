@@ -209,12 +209,21 @@ function reviewRow(t, cfg, a, ctx) {
     .child(reviewCount(t, cfg, r));
   return v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
     .tooltip(tip)
-    .when(a.focused, (el) => el.bg(alpha(focusColor, 0.1)))
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
+    .child(focusFill(a, alpha(focusColor, 0.1)))
     .child(head);
 }
+
+/** Focus fades in and out rather than jumping: the focused agent's fill, and the active space's
+ *  border (spaceCard). */
+const FADE = { duration: 180, easing: "ease-out" };
+
+/** An agent row's focus fill: always drawn, faded to 0 when not focused. First in the row, so it
+ *  paints under the row's content. */
+const focusFill = (a, color) => div().id(`cards-agent-focus-${a.address}`).absolute().top(0).left(0).right(0).bottom(0)
+  .bg(color).opacity(a.focused ? 1 : 0).transition("opacity", FADE);
 
 function agentRow(t, cfg, a, ctx, space) {
   if (a.review) return reviewRow(t, cfg, a, ctx);
@@ -243,11 +252,11 @@ function agentRow(t, cfg, a, ctx, space) {
 
   const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
     .tooltip(tip)
-    .when(a.focused, (el) => el.bg(alpha(focusColor, 0.1)))
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
+    .child(focusFill(a, alpha(focusColor, 0.1)))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;
@@ -317,13 +326,17 @@ function spaceCard(t, cfg, n, ctx, sub) {
   const glow = urgent === "blocked" ? (statusColor(t, cfg.colors, urgent) || t[urgent]) : fresh ? freshColor(t, cfg) : null;
   const radius = sub ? 6 : 7;
   const card = v_flex().id(`cards-space-${n.id}`).relative().overflow_hidden().rounded(radius).border_1().min_w(0)
-    .border_color(n.active ? accent : glow ? alpha(glow, 0.35) : alpha(t.foreground, 0.07))
+    .border_color(glow ? alpha(glow, 0.35) : alpha(t.foreground, 0.07))
     .bg(alpha(t.foreground, 0.025))
     .when(!n.active, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.05)).border_color(alpha(t.foreground, 0.12))))
     .when(Boolean(glow), (el) => el
       .child(gradient(alpha(glow, 0.13), alpha(glow, 0), 180))
       .child(div().absolute().top(0).left(0).size_full().rounded(radius).border_1().border_color(glow)
         .loop("opacity", { from: 0.1, to: 0.9, period: 1600 })))
+    // The active space's border: a ring just inside the card's own (the card clips at its border, as
+    // the glow's ring), on every card, faded to 0 unless active.
+    .child(div().id(`cards-focus-${n.id}`).absolute().top(0).left(0).size_full().rounded(radius)
+      .border_1().border_color(accent).opacity(n.active ? 1 : 0).transition("opacity", FADE))
     .when(h.faded, (el) => el.opacity(0.45))
     .when(Boolean(h.drop), (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))

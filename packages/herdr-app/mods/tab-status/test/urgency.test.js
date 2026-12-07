@@ -29,9 +29,6 @@ describe("resolveProps", () => {
     expect(p.dim).toBe(0);
     expect(p.font).toBe("JetBrainsMono Nerd Font");
     expect(p.glyphs.working).toEqual(["●"]);
-    expect(p.activeBorder).toBe("accent");
-    expect(resolveProps({ active_border: " #58a8e1 " }).activeBorder).toBe("#58a8e1");
-    expect(resolveProps({ active_border: "" }).activeBorder).toBe("accent");
   });
   test("values and clamping", () => {
     const p = resolveProps({ glyph_position: "after", inactive_dim: 250, status_animation_ms: 5, status_glyphs: { working: ["a", "b"] }, status_colors: { idle: "#123456" } });

@@ -1,7 +1,7 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
-import { Flip } from "./flip.js";
+import { Flip, SLIDE } from "./flip.js";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -23,6 +23,9 @@ function isFirstInColumn(node, id) {
   }
   return null;
 }
+
+/** `#rrggbb` with an alpha (0..1) as `#rrggbbaa`; anything else unchanged. */
+const alpha = (color, a) => /^#[0-9a-f]{6}$/i.test(color ?? "") ? color + Math.round(a * 255).toString(16).padStart(2, "0") : color;
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
@@ -122,9 +125,11 @@ export default class Tabs extends View {
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
-      if (active >= 0) this.scroll.scroll_to_item(active);
+      if (active >= 0) this.scroll.scroll_to_item(active + 1);
     }
     this.flip.list("tabs", shown.map(tab => tab.id), 3);
+    const pill = selected ? this.flip.place("tabs", selected) : null;
+    const fill = alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
     const stop = (_e, cx) => cx.stop_propagation();
     const sp = resolveProps(props());
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
@@ -150,11 +155,14 @@ export default class Tabs extends View {
         : look.glyph.text.endsWith(".svg")
           ? svg(look.glyph.text).flex_none().size(12).text_color(look.bg)
           : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
+      // Quiet tabs: no borders and no fill of their own. The selected tab's soft fill is the pill
+      // that slides under the tabs (drawn by the tab itself until the pill is placed); an agent's
+      // status is its mark and a 2 px line along the tab's bottom (dimmed on inactive tabs).
       const tab = h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
-        // An agent's status colors only the border (and its mark), and the tab keeps its own fill;
-        // without one, the selected tab's border is `active_border`.
-        .border(1).border_color(look ? look.bg : c.active ? t[sp.activeBorder] ?? sp.activeBorder : t.border).bg(c.active ? t.raised : t.chrome).text_color(c.active ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover))
+        .when(c.active && !pill, el => el.bg(fill)).text_color(c.active ? t.foreground : t.muted)
+        .when(!c.active, el => el.hover(s => s.bg(hoverFill)))
+        // First, so it paints under the tab's content.
+        .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
@@ -194,7 +202,7 @@ export default class Tabs extends View {
         .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/pane/close.svg").size(12))));
       // A rename or status dot on this or an earlier tab can push the active one out.
-      return this.flip.item(tab, "tabs", c.id, i <= active ? (_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); } : null);
+      return this.flip.item(tab, "tabs", c.id, i <= active ? (_size, cx) => { this.scroll.scroll_to_item(active + 1); cx.notify(); } : null);
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
@@ -208,14 +216,21 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
     this.flip.run(cx);
+    const tabs = shown.map(item);
     return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_mouse_up("middle", () => { this.middle = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .when(folded, el => el.child(button("sidebar-expand", svg("mods/workspace-chrome/panel-left.svg").size(14), () => expandSidebar(sidebar)).tooltip("Show sidebar")))
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
-        .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
-        .children(shown.map(item)))
+      .child(h_flex().id("tab-scroll").relative().flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
+        .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active + 1); cx.notify(); } })
+        // The selected tab's fill: one pill that slides (and resizes) to the tab selected
+        // next. First, so it paints under the tabs, so scroll_to_item counts tabs from 1. Hidden
+        // (the tab fills itself) until the tabs up to the selected one are measured.
+        .child(div().id("tab-pill").absolute().top(0).bottom(0).flex().items_center()
+          .when(Boolean(pill), el => el.left(pill.at).w(pill.size).transition("left", SLIDE).transition("width", SLIDE)
+            .child(div().w_full().h(29).rounded(7).bg(fill))))
+        .children(tabs))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))
         .child(button("maximize", w.platform === "windows" ? svg(`mods/tabs/${w.maximized ? "win-restore" : "win-max"}.svg`).size(16) : "□", () => run("window.maximize")))
