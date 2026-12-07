@@ -107,6 +107,11 @@ dst = "~/.config/herdr-app/mods/history"
 poke = true
 
 [[files]]
+src = "mods/ez-worktree"
+dst = "~/.config/herdr-app/mods/ez-worktree"
+poke = true
+
+[[files]]
 src = "mods/term-menu"
 dst = "~/.config/herdr-app/mods/term-menu"
 poke = true

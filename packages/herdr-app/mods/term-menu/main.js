@@ -1,10 +1,10 @@
 // The terminal right-click menu: a copy of the shipped `menu` mod (layouts/ofir.json sets
 // "terminal_menu": "term-menu", and a personal menu replaces the whole one) plus "Copy terminal id".
-// tree-sidebar opens it too, on an agent row's right-click. Keep the rest in step with
+// tree-sidebar opens it too, on an agent row's or a space's right-click. Keep the rest in step with
 // ~/.config/herdr-app/mods/menu/main.js when Herdr updates it.
 // Opened as a popup with props { tab: "pane" | "tab" | "space" | "global", target }.
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
-// a command "worktree" opens the worktree dialog instead, "copy" puts args.text on the clipboard.
+// a command "worktree" opens the worktree dialog (mods/ez-worktree, ez sessions as worktrees) instead, "copy" puts args.text on the clipboard.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -121,7 +121,7 @@ export default class Menu extends View {
     if (it[1] === "copy") {
       cx.write_to_clipboard(it[2].text);
       notify({ title: `Copied ${it[2].text}`, level: "success", timeout: 1500 });
-    } else if (it[1] === "worktree") openOverlay({ mod: "worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
+    } else if (it[1] === "worktree") openOverlay({ mod: "ez-worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else run(it[1], it[2]);
   }
 

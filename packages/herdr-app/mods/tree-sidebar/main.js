@@ -505,7 +505,8 @@ export default class TreeSidebar extends View {
 
   menu(w) {
     // A popup is as tall as its items; height is only the most.
-    openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
+    // term-menu: its worktree items go through ez (mods/ez-worktree).
+    openOverlay({ mod: "term-menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
   }
 
   // An agent row's right-click: the terminal menu (mods/term-menu), as right-clicking its pane would.
