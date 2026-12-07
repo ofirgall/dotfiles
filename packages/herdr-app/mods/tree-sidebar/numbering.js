@@ -114,22 +114,36 @@ export function step(list, current, dir, opts = {}) {
 }
 
 // A space's block: it and, when it leads a worktree group, its worktrees.
-const blockOf = (tree, id) => {
-  const at = tree.findIndex((s) => s.id === id);
-  if (at === -1) return null;
-  let start = at;
-  while (start > 0 && tree[start].depth >= 1) start -= 1;
-  let end = start + 1;
-  while (end < tree.length && tree[end].depth >= 1) end += 1;
-  return { start, end }; // [start, end)
+// [start, end) of the space at `at` and every space nested under it.
+const subtreeAt = (tree, at) => {
+  let end = at + 1;
+  while (end < tree.length && tree[end].depth > tree[at].depth) end += 1;
+  return { start: at, end };
+};
+
+/**
+ * The space.move steps that turn the spaces' current order (their positions) into `want`
+ * (ids, in order). space.move takes a space out and puts it back at a 1-based index, so
+ * each step is played on a copy to keep the later indexes right.
+ */
+const movesTo = (tree, want) => {
+  const cur = [...tree].sort((x, y) => x.position - y.position).map((s) => s.id);
+  const moves = [];
+  for (let i = 0; i < want.length; i += 1) {
+    if (cur[i] === want[i]) continue;
+    const from = cur.indexOf(want[i]);
+    cur.splice(i, 0, ...cur.splice(from, 1));
+    moves.push(["space.move", { id: want[i], index: i + 1 }]);
+  }
+  return moves;
 };
 
 /**
  * What moves the current entry one place (dir 1 down, -1 up), without wrapping, or null.
  * Returns { run: [name, args], rest?: [name, args][] }: run first, then each of `rest`.
- * A space moves with its whole worktree group (led by its main space), never splitting
- * it, so the shipped ordered() grouping has nothing to undo. An agent moves its tab past
- * the nearest tab with a shown agent in its space.
+ * A space swaps places with its sibling (the next or previous space at its own depth
+ * under the same parent), each taking the spaces nested under it along, so a group is
+ * never split. An agent moves its tab past the nearest tab with a shown agent in its space.
  */
 export function moveAction(tree, current, dir) {
   if (!current) return null;
@@ -146,22 +160,30 @@ export function moveAction(tree, current, dir) {
     }
     return target ? { run: ["tab.move", { id: me.tab, index: target.tabIndex }] } : null;
   }
-  const block = blockOf(tree, current.id);
-  if (!block) return null;
-  const mine = tree.slice(block.start, block.end);
-  const machine = mine[0].machine;
+  const at = tree.findIndex((s) => s.id === current.id);
+  if (at === -1) return null;
+  const depth = tree[at].depth;
+  const mine = subtreeAt(tree, at);
   let other;
   if (dir > 0) {
-    if (block.end >= tree.length) return null;
-    other = blockOf(tree, tree[block.end].id);
+    if (mine.end >= tree.length || tree[mine.end].depth !== depth) return null;
+    other = subtreeAt(tree, mine.end);
   } else {
-    if (block.start === 0) return null;
-    other = blockOf(tree, tree[block.start - 1].id);
+    let j = at - 1;
+    while (j >= 0 && tree[j].depth > depth) j -= 1;
+    if (j < 0 || tree[j].depth !== depth) return null;
+    other = subtreeAt(tree, j);
   }
-  const neighbours = tree.slice(other.start, other.end);
   // space.move stays inside a machine's block of spaces.
-  if (neighbours[0].machine !== machine) return null;
-  const first = dir > 0 ? neighbours[neighbours.length - 1].position - (mine.length - 1) : neighbours[0].position;
-  const moves = mine.map((s, i) => ["space.move", { id: s.id, index: first + i }]);
-  return { run: moves[0], ...(moves.length > 1 ? { rest: moves.slice(1) } : {}) };
+  if (tree[other.start].machine !== tree[at].machine) return null;
+  const [first, second] = dir > 0 ? [mine, other] : [other, mine];
+  const ids = tree.map((s) => s.id);
+  const want = [
+    ...ids.slice(0, first.start),
+    ...ids.slice(second.start, second.end),
+    ...ids.slice(first.start, first.end),
+    ...ids.slice(second.end),
+  ];
+  const moves = movesTo(tree, want);
+  return moves.length ? { run: moves[0], ...(moves.length > 1 ? { rest: moves.slice(1) } : {}) } : null;
 }

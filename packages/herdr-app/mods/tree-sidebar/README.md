@@ -112,6 +112,7 @@ A mod command is `tree-sidebar.<name>`.
 | `ctrl-1` ... `ctrl-9` | `tree-sidebar.agent-1` ... `agent-9` (the numbered agents in the tree) |
 | `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped) |
 | `ctrl-alt-.` / `ctrl-alt-,` | `space.next` / `space.prev` |
+| `ctrl-shift-.` / `ctrl-shift-,` | `tree-sidebar.move-space-down` / `move-space-up` (the focused space and its worktree group, even from one of its agents) |
 | `alt-1` ... `alt-9` | `tab.select:1` ... `9` |
 | `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers; its agents lose their numbers too) |
 | `ctrl-b a` | `tree-sidebar.toggle-subagents` |

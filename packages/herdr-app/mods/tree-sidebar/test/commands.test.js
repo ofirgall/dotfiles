@@ -11,7 +11,7 @@ describe("parseCommand", () => {
     expect(parseCommand("agent-0")).toEqual({ type: "agent", n: 10 });
   });
   test("named commands", () => {
-    for (const c of ["next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down", "toggle-skip", "toggle-subagents", "toggle-history"]) {
+    for (const c of ["next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down", "move-space-up", "move-space-down", "toggle-skip", "toggle-subagents", "toggle-history"]) {
       expect(parseCommand(c)).toEqual({ type: c });
     }
   });
@@ -60,14 +60,18 @@ describe("planCommand", () => {
     expect(run("move-down", m)).toEqual([{ run: ["tab.move", { id: "t-s1-1", index: 2 }] }]);
     expect(run("move-up", m)).toEqual([]);
   });
+  test("move-space moves the focused agent's space, not its tab", () => {
+    const m = model({ focused: { agent: "a", space: "s1" } });
+    expect(run("move-space-down", m)).toEqual([{ run: ["space.move", { id: "s2", index: 1 }] }]);
+    expect(run("move-space-up", m)).toEqual([]);
+  });
   test("move a space and its worktree group", () => {
     const tree = buildTree({
       spaces: ["m", "w", "z"].map((id) => space(id, { active: id === "m" })),
       git: { m: gitInfo("/r/.git", false), w: gitInfo("/r/.git", true) },
     });
     expect(planCommand({ type: "move-down" }, { tree, skip: new Set() })).toEqual([
-      { run: ["space.move", { id: "m", index: 2 }] },
-      { run: ["space.move", { id: "w", index: 3 }] },
+      { run: ["space.move", { id: "z", index: 1 }] },
     ]);
   });
   test("toggle-skip targets the current space, even from one of its agents", () => {

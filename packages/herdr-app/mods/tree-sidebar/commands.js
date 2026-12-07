@@ -4,6 +4,7 @@ import { agentNumbers, currentEntry, entries, moveAction, spaceForJump, step, vi
 
 const SIMPLE = new Set([
   "next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down",
+  "move-space-up", "move-space-down",
   "toggle-skip", "toggle-subagents", "toggle-history",
 ]);
 
@@ -57,6 +58,13 @@ export function planCommand(cmd, model) {
     case "move-up":
     case "move-down": {
       const m = moveAction(tree, current, cmd.type === "move-down" ? 1 : -1);
+      return m ? [{ run: m.run }, ...(m.rest || []).map((run) => ({ run }))] : [];
+    }
+    case "move-space-up":
+    case "move-space-down": {
+      // The focused space, even when one of its agents is focused.
+      const id = current ? (current.kind === "space" ? current.id : current.space) : null;
+      const m = id && moveAction(tree, { kind: "space", id }, cmd.type === "move-space-down" ? 1 : -1);
       return m ? [{ run: m.run }, ...(m.rest || []).map((run) => ({ run }))] : [];
     }
     case "toggle-skip": {

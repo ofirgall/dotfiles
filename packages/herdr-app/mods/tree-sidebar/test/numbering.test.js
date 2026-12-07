@@ -152,10 +152,20 @@ describe("moveAction", () => {
     const t = buildTree({ spaces: [space("s1")], agents: [agent("a", "s1", 1), agent("b", "s1", 2)], mode: "collapsed" });
     expect(moveAction(t, { kind: "agent", address: "a", space: "s1" }, 1)).toBeNull();
   });
-  test("space moves with space.move to the neighbour's position", () => {
+  // Plays an action's space.move steps as the app does (out, then back in at index-1).
+  const after = (t, action) => {
+    const order = [...t].sort((x, y) => x.position - y.position).map((s) => s.id);
+    if (!action) return order;
+    for (const [name, { id, index }] of [action.run, ...(action.rest || [])]) {
+      expect(name).toBe("space.move");
+      order.splice(index - 1, 0, ...order.splice(order.indexOf(id), 1));
+    }
+    return order;
+  };
+  test("space swaps with its neighbour", () => {
     const t = buildTree({ spaces: ids(3) });
-    expect(moveAction(t, { kind: "space", id: "s1" }, 1)).toEqual({ run: ["space.move", { id: "s1", index: 2 }] });
-    expect(moveAction(t, { kind: "space", id: "s3" }, -1)).toEqual({ run: ["space.move", { id: "s3", index: 2 }] });
+    expect(moveAction(t, { kind: "space", id: "s1" }, 1)).toEqual({ run: ["space.move", { id: "s2", index: 1 }] });
+    expect(after(t, moveAction(t, { kind: "space", id: "s3" }, -1))).toEqual(["s1", "s3", "s2"]);
     expect(moveAction(t, { kind: "space", id: "s1" }, -1)).toBeNull();
     expect(moveAction(t, { kind: "space", id: "s3" }, 1)).toBeNull();
     expect(moveAction(t, null, 1)).toBeNull();
@@ -166,24 +176,35 @@ describe("moveAction", () => {
     const git = { m: gitInfo("/r/.git", false), w1: gitInfo("/r/.git", true), w2: gitInfo("/r/.git", true) };
     const t = buildTree({ spaces, git });
     test("a main space moves its whole group past the next space", () => {
-      expect(moveAction(t, { kind: "space", id: "m" }, 1)).toEqual({
-        run: ["space.move", { id: "m", index: 3 }],
-        rest: [["space.move", { id: "w1", index: 4 }], ["space.move", { id: "w2", index: 5 }]],
-      });
+      expect(after(t, moveAction(t, { kind: "space", id: "m" }, 1))).toEqual(["A", "Z", "m", "w1", "w2"]);
     });
     test("moving up passes the previous space as a block", () => {
-      expect(moveAction(t, { kind: "space", id: "m" }, -1).run).toEqual(["space.move", { id: "m", index: 1 }]);
+      expect(after(t, moveAction(t, { kind: "space", id: "m" }, -1))).toEqual(["m", "w1", "w2", "A", "Z"]);
     });
-    test("a worktree moves its group, never leaving it", () => {
-      expect(moveAction(t, { kind: "space", id: "w2" }, -1)).toEqual(moveAction(t, { kind: "space", id: "m" }, -1));
+    test("a worktree swaps with its sibling inside the group", () => {
+      expect(after(t, moveAction(t, { kind: "space", id: "w2" }, -1))).toEqual(["A", "m", "w2", "w1", "Z"]);
+      expect(after(t, moveAction(t, { kind: "space", id: "w1" }, 1))).toEqual(["A", "m", "w2", "w1", "Z"]);
+      expect(moveAction(t, { kind: "space", id: "w1" }, -1)).toBeNull();
+      expect(moveAction(t, { kind: "space", id: "w2" }, 1)).toBeNull();
     });
     test("an outside space steps over the whole group", () => {
-      expect(moveAction(t, { kind: "space", id: "A" }, 1)).toEqual({ run: ["space.move", { id: "A", index: 4 }] });
-      expect(moveAction(t, { kind: "space", id: "Z" }, -1)).toEqual({ run: ["space.move", { id: "Z", index: 2 }] });
+      expect(after(t, moveAction(t, { kind: "space", id: "A" }, 1))).toEqual(["m", "w1", "w2", "A", "Z"]);
+      expect(after(t, moveAction(t, { kind: "space", id: "Z" }, -1))).toEqual(["A", "Z", "m", "w1", "w2"]);
     });
     test("does not cross into another machine's block", () => {
       const sp = [space("a"), space("b", { machine: "box" })];
       expect(moveAction(buildTree({ spaces: sp }), { kind: "space", id: "a" }, 1)).toBeNull();
     });
+  });
+  test("sub-spaces swap with their own sub-spaces along", () => {
+    // drift > [lsw > dr], [scale > idp], graf; dr and idp hang under lsw and scale.
+    const order = ["drift", "lsw", "dr", "scale", "idp", "graf", "dots"];
+    const g = { drift: gitInfo("/d/.git", false), lsw: gitInfo("/d/.git", true), scale: gitInfo("/d/.git", true), graf: gitInfo("/d/.git", true) };
+    const t = buildTree({ spaces: order.map((id) => space(id)), git: g, parents: { dr: "lsw", idp: "scale" } });
+    expect(t.map((s) => s.depth)).toEqual([0, 1, 2, 1, 2, 1, 0]);
+    expect(after(t, moveAction(t, { kind: "space", id: "lsw" }, 1))).toEqual(["drift", "scale", "idp", "lsw", "dr", "graf", "dots"]);
+    expect(after(t, moveAction(t, { kind: "space", id: "scale" }, -1))).toEqual(["drift", "scale", "idp", "lsw", "dr", "graf", "dots"]);
+    expect(after(t, moveAction(t, { kind: "space", id: "graf" }, -1))).toEqual(["drift", "lsw", "dr", "graf", "scale", "idp", "dots"]);
+    expect(moveAction(t, { kind: "space", id: "dr" }, 1)).toBeNull();
   });
 });

@@ -84,6 +84,8 @@
     "ctrl-,": "tree-sidebar.prev-agent",
     "ctrl-alt-.": "space.next",
     "ctrl-alt-,": "space.prev",
+    "ctrl->": "tree-sidebar.move-space-down",
+    "ctrl-<": "tree-sidebar.move-space-up",
     "ctrl-b -": "tree-sidebar.toggle-skip",
     "ctrl-b a": "tree-sidebar.toggle-subagents",
     "alt-shift-e": "pane.split:right",
