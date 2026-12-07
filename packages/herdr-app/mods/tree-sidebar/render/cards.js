@@ -144,7 +144,7 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
     const text = r.description ? firstLine(r.description) : r.kind;
     lines.push(activityLine(t, sz, `${id}-sub-${r.id}-${i}`, {
       icon: activityIcon(t, subColor, r.state, false, sz.activity_mono, `${a.address}:${r.id}`),
-      tag: r.description ? pill(subColor, r.kind, sz.activity_kind) : null,
+      tag: r.description && r.kind !== "general-purpose" ? pill(subColor, r.kind, sz.activity_kind) : null,
       text, timing: r.timing, color: subColor, depth: r.depth, focus, live: r.state === "running",
       tooltip: r.description ? `${r.kind}: ${firstLine(r.description)}` : r.kind,
     }));
