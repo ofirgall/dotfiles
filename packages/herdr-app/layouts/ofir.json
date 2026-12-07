@@ -2,6 +2,7 @@
   "id": "root",
   "type": "row",
   "titlebar": "none",
+  "terminal_menu": "term-menu",
   "window_buttons": false,
   "traffic_lights": [
     12,

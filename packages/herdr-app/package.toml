@@ -107,6 +107,11 @@ dst = "~/.config/herdr-app/mods/history"
 poke = true
 
 [[files]]
+src = "mods/term-menu"
+dst = "~/.config/herdr-app/mods/term-menu"
+poke = true
+
+[[files]]
 src = "mods/extrakto"
 dst = "~/.config/herdr-app/mods/extrakto"
 poke = true

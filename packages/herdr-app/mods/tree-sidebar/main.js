@@ -450,6 +450,12 @@ export default class TreeSidebar extends View {
     openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
   }
 
+  // An agent row's right-click: the terminal menu (mods/term-menu), as right-clicking its pane would.
+  agentMenu(a, cx) {
+    cx?.stop_propagation();
+    openOverlay({ mod: "term-menu", kind: "popup", width: 270, height: 300, props: { tab: "pane", target: { pane: a.pane, terminal: a.address } } });
+  }
+
   orderingDue(now) {
     return this.ordering && now - this.ordering.at >= 1000
       && this.ordering.machines.every(name => machines().some(m => m.name === name && m.layout === "ready"));
@@ -718,7 +724,7 @@ export default class TreeSidebar extends View {
       }
       out.push([treeRow(row, {
         theme: t, cfg, lines, idPrefix: `agent-${a.address}`, toggle: null, trailing: act.trailing, extra: act.extra,
-        on: { click: () => run("agent.focus", { terminal: a.address }) },
+        on: { click: () => run("agent.focus", { terminal: a.address }), menu: (_e, cx) => this.agentMenu(a, cx) },
       }), row.key]);
     }
     return out;
@@ -746,6 +752,7 @@ export default class TreeSidebar extends View {
       },
       watched: ((set) => (id) => set.has(id))(watchedSpaces(shared(NOTIFY_KEY), panes(), spaces())),
       focusAgent: (address) => run("agent.focus", { terminal: address }),
+      agentMenu: (a, cx) => this.agentMenu(a, cx),
       activityOf: (a) => {
         if (!this.activity) return null;
         const view = {
