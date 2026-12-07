@@ -42,6 +42,14 @@ export function agentNumbers(tree, skipSet) {
   return out;
 }
 
+/** The numbers drawn beside agents: "1".."9" then "0" for the tenth, as the jump keys go;
+ *  the eleventh agent on gets none. */
+export function agentLabels(tree, skipSet) {
+  const out = new Map();
+  for (const [address, n] of agentNumbers(tree, skipSet)) if (n <= MAX_JUMP) out.set(address, String(n % 10));
+  return out;
+}
+
 /** Focusable rows in display order: each space, then its shown agents. */
 export function entries(tree) {
   const out = [];

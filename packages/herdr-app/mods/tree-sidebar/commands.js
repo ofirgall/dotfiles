@@ -13,8 +13,8 @@ export function parseCommand(str) {
   const s = str.trim();
   let m = /^space-([0-9])$/.exec(s);
   if (m) return { type: "space", n: Number(m[1]) };
-  m = /^agent-([1-9])$/.exec(s);
-  if (m) return { type: "agent", n: Number(m[1]) };
+  m = /^agent-([0-9])$/.exec(s);
+  if (m) return { type: "agent", n: Number(m[1]) || 10 }; // agent-0 is the tenth, drawn as 0
   return SIMPLE.has(s) ? { type: s } : null;
 }
 

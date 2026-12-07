@@ -12,7 +12,7 @@ import { resolveProps } from "./props.js";
 import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows, nestSpaces } from "./tree.js";
 import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace } from "./worktree-spaces.js";
-import { jumpNumbers, agentNumbers } from "./numbering.js";
+import { jumpNumbers, agentLabels } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks, spaceLinks } from "./links.js";
@@ -865,7 +865,7 @@ export default class TreeSidebar extends View {
     const tree = this.buildTree(cfg, shownSpaces);
     this.tree = tree;
     const jumps = jumpNumbers(tree, this.skip);
-    const numbers = agentNumbers(tree, this.skip);
+    const numbers = agentLabels(tree, this.skip);
     const drawNodes = (nodes) => (collapsed
       ? nodes.map((n) => [this.compact(n, jumps, t), `space:${n.id}`])
       : cfg.style === "cards"

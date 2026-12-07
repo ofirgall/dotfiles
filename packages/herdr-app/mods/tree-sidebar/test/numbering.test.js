@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree } from "../tree.js";
-import { agentNumbers, currentEntry, entries, jumpNumbers, moveAction, spaceForJump, step } from "../numbering.js";
+import { agentLabels, agentNumbers, currentEntry, entries, jumpNumbers, moveAction, spaceForJump, step } from "../numbering.js";
 import { agent, gitInfo, space } from "./tree-fixtures.js";
 
 const ids = (n) => Array.from({ length: n }, (_, i) => space(`s${i + 1}`));
@@ -59,6 +59,20 @@ describe("agentNumbers", () => {
       expandedOverrides: { s1: false },
     });
     expect(obj(agentNumbers(t))).toEqual({ c: 1 });
+  });
+});
+
+describe("agentLabels", () => {
+  test("1..9 then 0 for the tenth, none from the eleventh", () => {
+    const t = buildTree({
+      spaces: [space("s1")],
+      agents: Array.from({ length: 12 }, (_, i) => agent(`a${i + 1}`, "s1", i + 1)),
+    });
+    const m = obj(agentLabels(t));
+    expect(m.a1).toBe("1");
+    expect(m.a9).toBe("9");
+    expect(m.a10).toBe("0");
+    expect("a11" in m || "a12" in m).toBe(false);
   });
 });
 

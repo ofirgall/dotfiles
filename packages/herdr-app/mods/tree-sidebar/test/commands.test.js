@@ -8,6 +8,7 @@ describe("parseCommand", () => {
     expect(parseCommand("space-0")).toEqual({ type: "space", n: 0 });
     expect(parseCommand("space-9")).toEqual({ type: "space", n: 9 });
     expect(parseCommand("agent-3")).toEqual({ type: "agent", n: 3 });
+    expect(parseCommand("agent-0")).toEqual({ type: "agent", n: 10 });
   });
   test("named commands", () => {
     for (const c of ["next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down", "toggle-skip", "toggle-subagents", "toggle-history"]) {
@@ -15,7 +16,7 @@ describe("parseCommand", () => {
     }
   });
   test("unknown or malformed", () => {
-    for (const c of ["agent-0", "space-10", "space-", "nope", "", "space:1", null, undefined, 3]) expect(parseCommand(c)).toBeNull();
+    for (const c of ["agent-10", "space-10", "space-", "nope", "", "space:1", null, undefined, 3]) expect(parseCommand(c)).toBeNull();
   });
 });
 
