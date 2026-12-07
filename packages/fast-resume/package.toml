@@ -1,7 +1,17 @@
 schema = 1
 name = "fast-resume"
+description = "fr: fuzzy-find and resume coding agent sessions (fork with claude-swap accounts)"
 when = 'os = "macos"'
-bin = "fast-resume"
+bin = "fr"
+requires = ["git", "rustup"]
 
-[providers.brew]
-tap = "angristan/tap"
+# Built from our fork's working clone. The claude-accounts branch scans ~/.claude and every cswap profile, tags
+# each Claude session with its account (`account:<email|label|default>`, Ctrl+O cycles them in the TUI) and
+# resumes it on that account with `cswap run <email> -- --resume <id>`. Each cswap account keeps its own history
+# (run.shareHistory stays off). `upstream` in the clone is angristan/fast-resume.
+[providers.git]
+url    = "git@github.com:ofirgall/fast-resume.git"
+dst    = "~/workspace/personal/fast-resume"
+branch = "claude-accounts"
+build  = "cargo install --locked --path ."
+check  = "test -x $HOME/.cargo/bin/fr"
