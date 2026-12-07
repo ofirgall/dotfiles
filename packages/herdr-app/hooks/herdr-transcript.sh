@@ -13,10 +13,12 @@ for c in "${HC_BIN:-}" "$HOME/.local/bin/hc" "$HOME/workspace/personal/herdr-cor
 done
 [ -n "$hc" ] || exit 0
 
-path=""; source=""
+path=""; source=""; event=""; session=""
 if command -v jq >/dev/null 2>&1; then
   path=$(printf '%s' "$input" | jq -r '.transcript_path // empty')
   source=$(printf '%s' "$input" | jq -r '.source // empty')
+  event=$(printf '%s' "$input" | jq -r '.hook_event_name // empty')
+  session=$(printf '%s' "$input" | jq -r '.session_id // empty')
 elif command -v python3 >/dev/null 2>&1; then
   path=$(printf '%s' "$input" | python3 -I -c 'import sys,json;print(json.load(sys.stdin).get("transcript_path") or "")')
   source=$(printf '%s' "$input" | python3 -I -c 'import sys,json;print(json.load(sys.stdin).get("source") or "")')
@@ -25,6 +27,18 @@ else
   source=$(printf '%s' "$input" | sed -n 's/.*"source"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 fi
 [ -n "$path" ] || exit 0
+
+# How the session runs, for herdr-fr (ctrl-b r) to reopen it the same way: as a KoalaVim
+# sidekick (kv sets SIDEKICK_NVIM) or bare. The first launch decides: a later resume
+# elsewhere does not change it.
+if [ "$event" = SessionStart ] && [ -n "$session" ]; then
+  state="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app"
+  mkdir -p "$state" && touch "$state/claude-sessions.tsv"
+  if ! grep -q "^$session	" "$state/claude-sessions.tsv"; then
+    mode=bare; [ -n "${SIDEKICK_NVIM:-}" ] && mode=sidekick
+    printf '%s\t%s\n' "$session" "$mode" >> "$state/claude-sessions.tsv"
+  fi
+fi
 
 run() {
   if command -v timeout >/dev/null 2>&1; then timeout 5 "$@"; else "$@"; fi

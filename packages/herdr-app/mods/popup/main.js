@@ -1,4 +1,4 @@
-// ctrl-b e/E/n/N, c, ctrl-e, ctrl-shift-e (keys.json): a command in a floating terminal that
+// ctrl-b e/E/n/N, c, ctrl-e, ctrl-shift-e, r (keys.json): a command in a floating terminal that
 // closes when it exits, as the TUI's popup keys.
 import { View, div } from "gpui-kit";
 import { focused, home, appHome, hc, exec, openOverlay, nextCommand, notify } from "herdr";

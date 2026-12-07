@@ -9,6 +9,9 @@ export const COMMANDS = {
   "pick-repo": { size: 0.8, cmd: () => "ez --on-enter herdr" },
   new: { size: 0.65, cmd: () => "ez --on-create herdr session new" },
   note: { size: 0.65, cmd: () => "ez session note open" },
+  // fast-resume: Enter shows the session's terminal when it runs, else opens it in a new space
+  // the way it ran (bin/herdr-fr).
+  resume: { size: 0.85, cmd: () => "herdr-fr" },
   // The agent's reported state (herdr-app agents report it; nothing is detected from the screen).
   explain: {
     size: 0.8, height: 0.6, needs: "terminal",
@@ -26,7 +29,7 @@ export const COMMANDS = {
   },
 };
 
-// Not popups: run in the background with a toast for the outcome (TUI prefix+r).
+// Not popups: run in the background with a toast for the outcome (ctrl-b R; the TUI's prefix+r).
 export const BACKGROUND = {
   // Touching the layout links makes the app reread them: it watches its own folder, not the link targets.
   reload: { title: "Reload config", cmd: "dots apply herdr-app --files-only --yes && touch -h ~/.config/herdr-app/layouts/*.json" },

@@ -156,6 +156,11 @@ poke = true
 src = "bin/ofir-link"
 dst = "~/.local/bin/ofir-link"
 
+# `herdr-fr`: fast-resume for ctrl-b r (popup.resume); focuses a running session or opens it in a new space.
+[[files]]
+src = "bin/herdr-fr"
+dst = "~/.local/bin/herdr-fr"
+
 # Claude SessionStart and SubagentStart hook (registered in packages/claude/settings.json): publishes the transcript path as an
 # hc label so tree-sidebar can show subagents and background shells.
 [[files]]
