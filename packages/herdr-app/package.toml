@@ -131,6 +131,12 @@ src = "mods/navigator"
 dst = "~/.config/herdr-app/mods/navigator"
 poke = true
 
+# fast-resume as a native dialog (ctrl-b r): fr searches, the mod draws the list, filters and preview.
+[[files]]
+src = "mods/resume"
+dst = "~/.config/herdr-app/mods/resume"
+poke = true
+
 [[files]]
 src = "mods/auto-rename"
 dst = "~/.config/herdr-app/mods/auto-rename"
@@ -155,11 +161,6 @@ poke = true
 [[files]]
 src = "bin/ofir-link"
 dst = "~/.local/bin/ofir-link"
-
-# `herdr-fr`: fast-resume for ctrl-b r (popup.resume); focuses a running session or opens it in a new space.
-[[files]]
-src = "bin/herdr-fr"
-dst = "~/.local/bin/herdr-fr"
 
 # Claude SessionStart and SubagentStart hook (registered in packages/claude/settings.json): publishes the transcript path as an
 # hc label so tree-sidebar can show subagents and background shells.

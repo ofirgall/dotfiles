@@ -28,7 +28,7 @@ else
 fi
 [ -n "$path" ] || exit 0
 
-# How the session runs, for herdr-fr (ctrl-b r) to reopen it the same way: as a KoalaVim
+# How the session runs, for the resume mod (ctrl-b r) to reopen it the same way: as a KoalaVim
 # sidekick (kv sets SIDEKICK_NVIM) or bare. The first launch decides: a later resume
 # elsewhere does not change it.
 if [ "$event" = SessionStart ] && [ -n "$session" ]; then

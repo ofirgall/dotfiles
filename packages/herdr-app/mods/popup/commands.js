@@ -9,9 +9,6 @@ export const COMMANDS = {
   "pick-repo": { size: 0.8, cmd: () => "ez --on-enter herdr" },
   new: { size: 0.65, cmd: () => "ez --on-create herdr session new" },
   note: { size: 0.65, cmd: () => "ez session note open" },
-  // fast-resume: Enter shows the session's terminal when it runs, else opens it in a new space
-  // the way it ran (bin/herdr-fr).
-  resume: { size: 0.85, cmd: () => "herdr-fr" },
   // The agent's reported state (herdr-app agents report it; nothing is detected from the screen).
   explain: {
     size: 0.8, height: 0.6, needs: "terminal",

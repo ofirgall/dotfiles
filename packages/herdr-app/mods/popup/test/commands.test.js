@@ -15,10 +15,6 @@ test("terminal commands target the focused terminal and need one", () => {
   expect(runArgs("explain", { appHome: "/h", terminal: "t7" }).at(-1)).toContain("hc get 't7' --json");
 });
 
-test("resume runs herdr-fr", () => {
-  expect(runArgs("resume", { cwd: "/repo", appHome: "/h" }).at(-1)).toEndWith("; herdr-fr");
-});
-
 test("unknown commands and a missing cwd", () => {
   expect(runArgs("nope", { appHome: "/h" })).toBeNull();
   expect(runArgs("note", { appHome: "/h" })).not.toContain("--cwd");
