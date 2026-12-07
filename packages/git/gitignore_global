@@ -13,3 +13,4 @@ _ofir*
 *.null-ls*
 
 **/.claude/settings.local.json
+.claude/worktrees/
