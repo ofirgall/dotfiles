@@ -51,7 +51,6 @@ function gpvc {
 }
 function gpar { gh pr edit --add-reviewer @args }
 function ghd { gh dash @args }
-function mdp { gh markdown-preview --full @args }
 
 function gh_select_account {
     $users = gh auth status 2>$null | Select-String 'Logged in' | ForEach-Object {

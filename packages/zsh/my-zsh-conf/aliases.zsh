@@ -9,7 +9,7 @@ alias lzlog='XDG_CONFIG_HOME=~/dotfiles_wip/editors/lazynvim/ XDG_DATA_HOME=~/.l
 alias cat='bat'
 if [[ "$OSTYPE" == darwin* ]]; then BTM_CONF_DIR="$HOME/Library/Application Support/bottom"; else BTM_CONF_DIR="$HOME/.config/bottom"; fi
 alias btmf='btm -C "${BTM_CONF_DIR}/bottom-full.toml"'
-alias open-codex-plan='codex-latest-plan.sh | mdp --full'
+alias open-codex-plan='codex-latest-plan.sh | mdp'
 alias del='ez session delete'
 alias new='ez session new'
 alias note='ez session note open'
@@ -105,22 +105,6 @@ alias gpv="gh pr view --web"
 alias gpc="gh pr view | egrep \"url:\" | head -n 1 | sed \"s/url://g\" | xargs echo -n | toclip"
 alias gpar="gh pr edit --add-reviewer"
 alias ghd="gh dash"
-function mdp() {
-	# if [[ $OSTYPE == darwin* ]]; then
-	# 	local args=()
-	# 	local arg
-	# 	for arg in "$@"; do
-	# 		if [[ -e "$arg" ]]; then
-	# 			args+=("${arg:A}")
-	# 		else
-	# 			args+=("$arg")
-	# 		fi
-	# 	done
-	# 	open -a "Markdown Preview" "${args[@]}"
-	# else
-	gh markdown-preview --full "$@"
-	# fi
-}
 
 
 function gh_select_account() {

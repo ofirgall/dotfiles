@@ -1,0 +1,13 @@
+schema = 1
+name = "mdp"
+description = "mdp: live Markdown preview (claude-markdown-viewer's CLI) in a herdr-app web pane or the browser"
+when = 'not(os = "windows")'
+requires = ["git", "node"]
+
+# The CLI lives in the Claude plugin's repo (bin/mdp.mjs) and shares its page; ~/.local/bin/mdp links to it.
+[providers.git]
+url    = "git@github.com:ofirgall/claude-markdown-viewer.git"
+dst    = "~/workspace/personal/claude-markdown-viewer"
+branch = "main"
+build  = 'mkdir -p "$HOME/.local/bin" && ln -sfn "$HOME/workspace/personal/claude-markdown-viewer/bin/mdp.mjs" "$HOME/.local/bin/mdp"'
+check  = 'test -x "$HOME/.local/bin/mdp"'

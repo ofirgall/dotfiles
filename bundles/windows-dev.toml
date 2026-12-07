@@ -9,5 +9,5 @@ packages = [
   # CLIs
   "bottom", "du-dust", "igrep", "tuitab", "lumen", "ftdv", "hunk", "yazi", "ez-workspaces",
   # github
-  "gh", "gh-dash", "gh-enhance", "gh-markdown-preview",
+  "gh", "gh-dash", "gh-enhance",
 ]

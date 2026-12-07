@@ -1,5 +1,5 @@
 [Desktop Entry]
 Type=Application
-Name=GitHub Markdown Preview
-Exec=gh markdown-preview --full %f
+Name=Markdown Preview (mdp)
+Exec=mdp %f
 MimeType=text/markdown;text/x-markdown;
