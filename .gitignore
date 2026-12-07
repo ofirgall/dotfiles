@@ -14,3 +14,6 @@ legacy/windows/herdr/config-dev.generated.toml
 
 # dots writes the lock per machine; not shared through git
 dots.lock
+
+# gpui-shell writes its typings next to every script it runs; the copy-mode tests need no copy in git
+packages/herdr-app/mods/copy-mode/test/gpui-kit.d.ts
