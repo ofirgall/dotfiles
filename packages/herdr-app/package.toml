@@ -92,6 +92,11 @@ dst = "~/.config/herdr-app/mods/sidebar-footer"
 poke = true
 
 [[files]]
+src = "mods/keybinds"
+dst = "~/.config/herdr-app/mods/keybinds"
+poke = true
+
+[[files]]
 src = "mods/sidebar-header"
 dst = "~/.config/herdr-app/mods/sidebar-header"
 poke = true

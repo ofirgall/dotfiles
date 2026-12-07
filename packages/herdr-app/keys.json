@@ -33,7 +33,7 @@
     "cmd-alt-shift-down": "pane.swap:down",
     "f2": "tab.rename",
     "shift-f2": "space.rename",
-    "alt-f1": "app.help",
+    "alt-f1": "mod.open:keybinds",
     "cmd-b": "layout.toggle:sidebar",
     "cmd-=": "sizes.terminal-bigger",
     "cmd-+": "sizes.app-bigger",

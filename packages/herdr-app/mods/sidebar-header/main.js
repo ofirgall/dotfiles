@@ -47,7 +47,7 @@ export default class SidebarHeader extends View {
       .when(window()?.platform === "macos" && !window()?.fullscreen && !window()?.buttons_hidden && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(7).items_center().child(image("frame/welcome/herdr.png").size(16).rounded(4)).child(div().font_semibold().text_color(t.foreground).child("Herdr"))))
       .when(!collapsed, el => el.child(this.button("search", "Search", svg(`${ICONS}/search.svg`).size(13), () => run("mod.open", { name: "picker" }))))
-      .when(!collapsed, el => el.child(this.button("keybinds", "Keybinds (Alt-F1)", svg(`${OWN}/icons/help.svg`).size(13), () => run("app.help"))))
+      .when(!collapsed, el => el.child(this.button("keybinds", "Keybinds (Alt-F1)", svg(`${OWN}/icons/help.svg`).size(13), () => run("mod.open", { name: "keybinds" }))))
       .when(!collapsed, el => el.child(this.button("new-app", "Open another Herdr window on these terminals", svg(`${OWN}/icons/window-plus.svg`).size(13), openAnotherApp)))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
       .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", "Toggle sidebar", svg(`${ICONS}/sidebar.svg`).size(13), toggleSidebar)));
