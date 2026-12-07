@@ -2,7 +2,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
 import { Flip, SLIDE } from "./flip.js";
-import { fitsWhole, NAME_CAP } from "./fit.js";
+import { CHAR_PX, nameCap } from "./fit.js";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -64,9 +64,8 @@ export default class Tabs extends View {
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     // Moved tabs slide to their new place.
     this.flip = new Flip("left", () => settings().zoom ?? 1);
-    // Names are whole while every tab fits the bar (see fit.js): the bar's width, each name's
-    // drawn width, and its whole width (by tab id, for the text it was measured with).
-    this.view = 0; this.drawn = new Map(); this.whole = new Map(); this.pxPerChar = 7.7; this.uncut = false;
+    // For the names' cap (fit.js): the bar's width, and each tab's width without its name.
+    this.view = 0; this.chrome = new Map();
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -136,15 +135,14 @@ export default class Tabs extends View {
     const fill = alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
     const stop = (_e, cx) => cx.stop_propagation();
     const sp = resolveProps(props());
-    const zoom = () => settings().zoom || 1;
-    // A name only seen cut is estimated from its length.
-    const wholeOf = (c, name) => { const k = this.whole.get(c.id); return k?.text === name ? k.w : name.length * this.pxPerChar; };
     const leadOf = (c) => panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
     const names = new Map(shown.map(c => [c.id, label(c, leadOf(c))]));
-    this.uncut = fitsWhole(shown.map(c => {
-      const d = this.drawn.get(c.id), name = names.get(c.id);
-      return { tab: this.flip.sizes.get(`tabs\0${c.id}`), drawn: d?.text === name ? d.w : null, full: wholeOf(c, name) };
-    }), this.view, 3);
+    const zoom = () => settings().zoom || 1;
+    const cap = nameCap(shown.map(c => ({ chrome: this.chrome.get(c.id), name: names.get(c.id).length * CHAR_PX })), this.view, 3);
+    // Left scrolled from a time the tabs didn't fit: all fit now, so back to the start (revealing
+    // the first tab is the smallest scroll that gets there).
+    const off = this.scroll.offset(), content = this.scroll.content_size(), port = this.scroll.viewport_size();
+    if (off.x > 0.5 && content.width <= port.width + 1) this.scroll.scroll_to_item(1);
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
     const terms = terminals();
     const subs = new Set(terms.filter(x => x.parent).map(x => x.address));
@@ -195,17 +193,7 @@ export default class Tabs extends View {
         .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
         .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
-        .child(div().id(`name-${c.id}`).when(!this.uncut, el => el.max_w(NAME_CAP)).truncate().child(name)
-          .on_size_change((size, cx) => {
-            const w = size.width / zoom(), prev = this.drawn.get(c.id);
-            this.drawn.set(c.id, { text: name, w });
-            // Under the cap the name is whole: remember it, and how wide a letter is.
-            if (this.uncut || w < NAME_CAP - 0.5) {
-              this.whole.set(c.id, { text: name, w });
-              if (name.length >= 4) this.pxPerChar = w / name.length;
-            }
-            if (prev?.text !== name || Math.abs(prev.w - w) > 0.5) cx.notify();
-          }))
+        .child(div().when(cap !== Infinity, el => el.max_w(cap)).truncate().child(name))
         // Outside the truncated name, so a long title never hides it.
         .when(hidden > 0, el => el.child(div().id(`hidden-${c.id}`).flex_none().text_color(t.dim)
           .tooltip(`${hidden} of ${tabPanes.length} panes hidden (Ctrl+Alt+n shows them)`).child(`(${tabPanes.length})`)))
@@ -221,7 +209,14 @@ export default class Tabs extends View {
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])));
       // A rename or status dot on this or an earlier tab can push the active one out.
-      return this.flip.item(tab, "tabs", c.id, i <= active ? (_size, cx) => { this.scroll.scroll_to_item(active + 1); cx.notify(); } : null);
+      // The tab's size is for this render's cap: what's left without the name is its chrome.
+      const drawn = Math.min(name.length * CHAR_PX, cap);
+      return this.flip.item(tab, "tabs", c.id, (size, cx) => {
+        const chrome = size.width / zoom() - drawn, prev = this.chrome.get(c.id);
+        this.chrome.set(c.id, chrome);
+        if (i <= active) this.scroll.scroll_to_item(active + 1);
+        if (i <= active || prev == null || Math.abs(prev - chrome) > 1) cx.notify();
+      });
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.

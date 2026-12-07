@@ -4,7 +4,7 @@ The shipped tab bar (select, rename, drag, wheel, side-panel buttons; no close b
 sidebar icon at its start while the sidebar is hidden or folded to the rail, which brings it back) plus each tab's most
 urgent agent status: a glyph in the label and a 2 px status-colored line along the tab's bottom (fork
 `ui.tab_status`). Tabs are quiet: no borders, and the selected tab's soft fill is one pill that slides
-(and resizes) to the next tab selected; moved tabs slide to their new place (`flip.js`). Names are whole while every tab fits the bar, and cut at 170 px once they don't (`fit.js`). Urgency is blocked > working > done > idle, computed from `agents()` per tab
+(and resizes) to the next tab selected; moved tabs slide to their new place (`flip.js`). Names share the bar: whole while every tab fits, else long names are cut at the widest common width that fits, never under 100 px, and past that the bar scrolls (`fit.js`). Urgency is blocked > working > done > idle, computed from `agents()` per tab
 (kept sub-agents are ignored). It is not `tab.status`, whose order differs. A tab with no agent
 looks as before.
 
