@@ -55,7 +55,8 @@ export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) 
   restore.delete(host);
   if (agentPane) {
     steps.push(["pane.focus", { pane: agentPane.pane }]);
-    if (rezoom && !agentPane.zoomed) steps.push(["pane.zoom", { pane: agentPane.pane }]);
+    // Its zoom group (with a preview beside it) when it had one, else the agent alone.
+    if (rezoom && !agentPane.zoomed) steps.push(["pane.zoom_group", { pane: agentPane.pane, mode: "on" }]);
   }
   return steps;
 }
