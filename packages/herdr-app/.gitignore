@@ -4,3 +4,6 @@ mods/*/herdr.d.ts
 
 # A reverse link dots makes to the app's AGENTS.md (its target is this machine's home).
 /AGENTS.md
+
+# Dependencies a mod installs for its tests or editor.
+node_modules/
