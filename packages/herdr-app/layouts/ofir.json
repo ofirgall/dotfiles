@@ -131,7 +131,11 @@
                     "subagent_focused": "#e6db74",
                     "shell": "#398492",
                     "shell_focused": "#58cbe1",
-                    "connector": "#5c6fae"
+                    "connector": "#5c6fae",
+                    "header": "#194ca338",
+                    "header_divider": "#6594e71a",
+                    "done": "#3fb97f",
+                    "idle": "#3fb97fa6"
                   },
                   "style": "cards",
                   "text_sizes": {
@@ -329,16 +333,16 @@
                   "⠁",
                   "⠁"
                 ],
-                "done": "mods/tab-status/icons/check-filled.svg",
-                "idle": "mods/tab-status/icons/check-hollow.svg",
+                "done": "mods/tab-status/icons/check-circle-filled.svg",
+                "idle": "mods/tab-status/icons/check-circle-hollow.svg",
                 "unknown": " "
               },
               "status_animation_ms": 80,
               "status_colors": {
                 "blocked": "#cf1313",
                 "working": "#fa7900",
-                "done": "#1e88ff",
-                "idle": "#5CB317"
+                "done": "#3fb97f",
+                "idle": "#2b7b5a"
               },
               "inactive_dim": 42,
               "fg": "#11111b",

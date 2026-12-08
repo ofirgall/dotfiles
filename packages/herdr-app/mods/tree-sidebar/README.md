@@ -78,6 +78,9 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `connector` | `dim` |
 | `review` | `#f5c04a` |
 | `pr_merged` | `#cba6f7` (the merged PR glyph) |
+| `done`, `idle` | `#3fb97f`, `#3fb97f` at 65% (`a6`) (status marks) |
+| `header` | `#194ca3` at 22% (`38`) (a space's header band, fading out to the right) |
+| `header_divider` | `#6594e7` at 10% (`1a`) (the line under a header with agents) |
 
 A space's PR tokens use the PR section's colors (the `colors` prop of the layout's `pull-requests`
 block, or that mod's theme defaults), so they match it. `pr_merged` and the built-in tones apply only
@@ -86,8 +89,9 @@ when the layout has no `pull-requests` block.
 ### Status marks (cards style)
 
 A working agent shows the herdr TUI's sand (45 braille frames, 80 ms, each row at its own
-step); a blocked one a pulsing dot; done a filled check and idle a hollow one
-(`icons/check-filled.svg`, `icons/check-hollow.svg`). A card with a blocked agent glows pink. A running subagent shows the TUI's three-dot snake (160 ms), its kind
+step); a blocked one a pulsing dot; done a filled circle-check and idle a hollow one
+(`icons/check-circle-filled.svg`, `icons/check-circle-hollow.svg`). Every space's header, main or
+worktree, sits on the `header` band. A card with a blocked agent glows pink. A running subagent shows the TUI's three-dot snake (160 ms), its kind
 after its description; a running shell keeps the spinner. A PR whose checks are running shows a
 pulsing task list (nf-oct-tasklist).
 

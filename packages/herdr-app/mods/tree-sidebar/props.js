@@ -56,6 +56,12 @@ const COLOR_DERIVATION = {
   connector: ["dim"],
   review: ["#f5c04a"],
   pr_merged: ["#cba6f7"],
+  // Status marks: done a green filled circle-check, idle the same green hollow at 65%.
+  done: ["#3fb97f"],
+  idle: ["#3fb97f", "a6"],
+  // A space's header band (main spaces and worktrees), fading out to the right, and the line under it.
+  header: ["#194ca3", "38"],
+  header_divider: ["#6594e7", "1a"],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
 

@@ -24,6 +24,17 @@ const gradient = (from, to, angle = 90) =>
   window.paint_path(RECT(), Background.linear_gradient(angle, Background.stop(from, 0), Background.stop(to, 100)))
     .absolute().top(0).left(0).size_full();
 
+/** Layers filling their (relative) parent with `color` fading out to the right: strips of
+ *  falling alpha, since a gradient painted on a path draws flat at this size. */
+const FADE_STEPS = 16;
+function fadeRight(color) {
+  const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
+  const a = m && m[2] ? parseInt(m[2], 16) / 255 : 1;
+  return Array.from({ length: FADE_STEPS }, (_, i) => div().absolute().top(0).bottom(0)
+    .left(`${(i * 100) / FADE_STEPS}%`).right(`${100 - ((i + 1) * 100) / FADE_STEPS}%`)
+    .bg(alpha(color, a * (1 - (i + 0.5) / FADE_STEPS))));
+}
+
 const stop = (_e, cx) => cx.stop_propagation();
 const firstLine = (s) => String(s ?? "").split("\n")[0];
 
@@ -42,9 +53,9 @@ function statusMark(t, cfg, status, size = 12, key = null) {
         .child(div().absolute().size(size).rounded(size / 2).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
         .child(div().size(Math.round(size * 0.55)).rounded(size).bg(color));
     case "done":
-      return box().child(svg(`${OWN}/check-filled.svg`).size(size).text_color(color));
+      return box().child(svg(`${OWN}/check-circle-filled.svg`).size(size + 1).text_color(color));
     case "idle":
-      return box().child(svg(`${OWN}/check-hollow.svg`).size(size + 1).text_color(color));
+      return box().child(svg(`${OWN}/check-circle-hollow.svg`).size(size + 1).text_color(color));
     default:
       return box().child(div().size(4).rounded(2).bg(t.dim));
   }
@@ -207,7 +218,7 @@ function reviewRow(t, cfg, a, ctx) {
       .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(a.paneName))
     .child(div().flex_1())
     .child(reviewCount(t, cfg, r));
-  return v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
+  return v_flex().id(`cards-agent-${a.address}`).relative().pl(3).pr(7).min_w(0).cursor_pointer()
     .tooltip(tip)
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
@@ -250,7 +261,7 @@ function agentRow(t, cfg, a, ctx, space) {
     .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${a.address}-`))))
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
-  const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(16).pr(7).min_w(0).cursor_pointer()
+  const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(3).pr(7).min_w(0).cursor_pointer()
     .tooltip(tip)
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
@@ -299,7 +310,11 @@ function spaceCard(t, cfg, n, ctx, sub) {
   const pr = ctx.prOf(branch);
   const sz = cfg.text_sizes;
 
-  const header = h_flex().h(26).gap(6).items_center().min_w(0).px(6)
+  // The header band: the `header` color fading out to the right, a faint line under it when agents follow.
+  const band = cfg.colors.header;
+  const header = h_flex().relative().h(26).gap(6).items_center().min_w(0).px(6)
+    .when(Boolean(band), (el) => el.children(fadeRight(band)))
+    .when(showAgents && Boolean(cfg.colors.header_divider), (el) => el.child(div().absolute().left(0).right(0).bottom(0).h(1).bg(cfg.colors.header_divider)))
     .tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n"))
     // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
     // are blue, agent numbers purple; size and color carry the hierarchy.
