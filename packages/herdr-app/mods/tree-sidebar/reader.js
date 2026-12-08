@@ -75,15 +75,20 @@ function sliceFromByte(text, offset) {
 const MAX_CHUNKS = 64;
 
 /**
- * read(path, state) -> { lines, state, reset }. state = { offset, size }.
+ * read(path, state, sink?) -> { lines, state, reset }. state = { offset, size }.
  * reset is true when the file shrank (rewritten): the caller must drop what it
  * parsed so far; lines then hold the whole file.
+ *
+ * With a sink ({ reset(), lines(arr) }) each chunk goes to it as it is read and
+ * the result's lines stay empty: a first read of a big transcript then never
+ * holds more than one chunk. Mods share one script heap with a hard ceiling, and
+ * a whole tens-of-MB backlog as lines, joined and re-split runs it out of memory.
  */
 export function makeReader({ exec, readFile, platform, chunkBytes = 4194304, windowsCapBytes = 33554432, onNotice }) {
   let noticed = false;
   const windows = platform === "win32" || platform === "windows";
 
-  async function readWindows(path, state) {
+  async function readWindows(path, state, sink) {
     let text;
     try {
       text = await readFile(path, "utf8");
@@ -99,12 +104,18 @@ export function makeReader({ exec, readFile, platform, chunkBytes = 4194304, win
     const reset = size < state.offset;
     const from = reset ? 0 : state.offset;
     const t = takeLines(size + "\n" + sliceFromByte(text, from));
+    text = null;
+    if (sink) {
+      if (reset) sink.reset();
+      sink.lines(t.lines);
+      return { lines: [], state: { offset: from + t.consumed, size }, reset };
+    }
     return { lines: t.lines, state: { offset: from + t.consumed, size }, reset };
   }
 
-  async function read(path, state) {
+  async function read(path, state, sink) {
     const st = state || { offset: 0, size: 0 };
-    if (windows) return readWindows(path, st);
+    if (windows) return readWindows(path, st, sink);
     let offset = st.offset;
     let size = st.size;
     let reset = false;
@@ -125,10 +136,12 @@ export function makeReader({ exec, readFile, platform, chunkBytes = 4194304, win
         // Rewritten: start over from the top.
         reset = true;
         lines.length = 0;
+        if (sink) sink.reset();
         offset = 0;
         continue;
       }
-      lines.push(...t.lines);
+      if (sink) sink.lines(t.lines);
+      else for (const l of t.lines) lines.push(l);
       offset += t.consumed;
       if (t.consumed === 0) {
         // A single line longer than a whole chunk can never complete: skip it.

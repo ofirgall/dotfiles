@@ -74,8 +74,13 @@ export class ShellLog {
 
   // Consume whole transcript lines. Returns whether any record changed.
   feed(text) {
+    return this.feedLines(String(text).split("\n"));
+  }
+
+  // The same, from lines already split (no joined copy of a big backlog).
+  feedLines(lines) {
     let changed = false;
-    for (const line of String(text).split("\n")) {
+    for (const line of lines) {
       if (line.length > 0) changed = this._line(line) || changed;
     }
     return changed;

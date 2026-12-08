@@ -29,6 +29,7 @@ function stubs() {
     constructor() { this.fed = []; log.push("new"); }
     reset() { this.fed = []; log.push("reset"); }
     feed(t) { this.fed.push(t); }
+    feedLines(ls) { if (ls.length) this.fed.push(ls.join("\n") + "\n"); }
     records() { return this.fed.join("").split("\n").filter(Boolean).map((l) => ({ id: l, command: l, status: "running", startedAt: 1, endedAt: null })); }
   }
   const claude = {

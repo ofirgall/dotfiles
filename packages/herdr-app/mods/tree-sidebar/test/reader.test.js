@@ -143,3 +143,24 @@ describe("birth time", () => {
     expect(parseBirth("")).toBeNull();
   });
 });
+
+describe("makeReader with a sink", () => {
+  test("streams each chunk and keeps none, resets on a rewrite", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "reader-sink-"));
+    const f = join(dir, "t.jsonl");
+    writeFileSync(f, "aaaa\nbbbb\ncccc\ndddd\n");
+    const reader = makeReader({ exec: realExec, platform: "darwin", chunkBytes: 10 });
+    const got = [];
+    const sink = { reset: () => got.push("RESET"), lines: (ls) => got.push(ls) };
+    let r = await reader.read(f, { offset: 0, size: 0 }, sink);
+    expect(r.lines).toEqual([]);
+    expect(got).toEqual([["aaaa", "bbbb"], ["cccc", "dddd"]]);
+    expect(r.state.offset).toBe(20);
+    writeFileSync(f, "eeee\n");
+    got.length = 0;
+    r = await reader.read(f, r.state, sink);
+    expect(got).toEqual(["RESET", ["eeee"]]);
+    expect(r.reset).toBe(true);
+  });
+});
+

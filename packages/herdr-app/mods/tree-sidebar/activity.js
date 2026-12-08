@@ -161,13 +161,15 @@ export function makeActivity(deps) {
     await fillStart(e);
     const t = now();
     // Background shells: incremental transcript tail.
-    const r = await reader.read(e.transcript, e.readState);
+    // Streamed chunk by chunk into the log (see makeReader): never the whole backlog at once.
+    const r = await reader.read(e.transcript, e.readState, {
+      reset: () => {
+        e.log.reset();
+        e.shellsCur = [];
+      },
+      lines: (lines) => e.log.feedLines(lines),
+    });
     e.readState = r.state;
-    if (r.reset) {
-      e.log.reset();
-      e.shellsCur = [];
-    }
-    if (r.lines.length > 0) e.log.feed(r.lines.join("\n") + "\n");
     const shellRecords = e.log.records();
     e.shellsCur = shells.pruneDoneShells(
       shells.reconcileShells({
