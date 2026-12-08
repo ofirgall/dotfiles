@@ -1,0 +1,3 @@
+# fr defaults (~/.config/fast-resume/config.toml); a yolo flag on the command line overrides them.
+kv = true        # resume Claude sessions inside KoalaVim (kv --ai -- ...)
+no_yolo = true   # resume without auto-approve flags and skip the yolo dialog

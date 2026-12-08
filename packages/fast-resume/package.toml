@@ -15,3 +15,7 @@ dst    = "~/workspace/personal/fast-resume"
 branch = "claude-accounts"
 build  = "cargo install --locked --path ."
 check  = "test -x $HOME/.cargo/bin/fr"
+
+[[files]]
+src = "config.toml"
+dst = "~/.config/fast-resume/config.toml"
