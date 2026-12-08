@@ -81,6 +81,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `done`, `idle` | `#3fb97f`, `#3fb97f` at 65% (`a6`) (status marks) |
 | `header` | `#194ca3` at 22% (`38`) (a space's header band, fading out to the right) |
 | `active_border` | `index_focused` (the active space's card border) |
+| `focused_row` | `tab_focused` at 10% (the focused agent's row) |
 | `header_divider` | `#6594e7` at 10% (`1a`) (the line under a header with agents) |
 
 A space's PR tokens use the PR section's colors (the `colors` prop of the layout's `pull-requests`

@@ -136,7 +136,8 @@
                     "header_divider": "#6594e738",
                     "done": "#3fb97f",
                     "idle": "#3fb97fc4",
-                    "active_border": "#115d97ff"
+                    "active_border": "#115d97ff",
+                    "focused_row": "#30195dc9"
                   },
                   "style": "cards",
                   "text_sizes": {

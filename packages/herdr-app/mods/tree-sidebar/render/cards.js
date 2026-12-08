@@ -223,7 +223,7 @@ function reviewRow(t, cfg, a, ctx) {
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
-    .child(focusFill(a, alpha(focusColor, 0.1)))
+    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1)))
     .child(head);
 }
 
@@ -267,7 +267,7 @@ function agentRow(t, cfg, a, ctx, space) {
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
-    .child(focusFill(a, alpha(focusColor, 0.1)))
+    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1)))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;

@@ -64,6 +64,8 @@ const COLOR_DERIVATION = {
   header_divider: ["#6594e7", "1a"],
   // The active space's card border; unset: index_focused.
   active_border: [],
+  // The focused agent's row; unset: tab_focused at 10%.
+  focused_row: [],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
 
