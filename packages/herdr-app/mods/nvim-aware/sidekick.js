@@ -43,7 +43,7 @@ export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) 
   if (verb === "editor_enter") {
     // Unzoom first: focusing Neovim in a zoomed tab would hand it the agent's zoom.
     if (agentPane?.zoomed) {
-      steps.push(["pane.zoom", { pane: agentPane.pane }]);
+      steps.push(["pane.zoom", { pane: agentPane.pane, mode: "off" }]);
       restore.set(host, agent);
     } else {
       restore.delete(host);

@@ -60,7 +60,7 @@ test("alt-a on an agent whose neovim isn't shown keeps the key", () => {
 test("an edit from a zoomed agent unzooms, then restores the zoom (with its group)", () => {
   const restore = new Map();
   expect(sidekickPlan("editor_enter:t2:t1", null, terms, panes("p2"), restore)).toEqual([
-    ["pane.zoom", { pane: "p2" }],
+    ["pane.zoom", { pane: "p2", mode: "off" }],
     ["pane.focus", { pane: "p1" }],
   ]);
   expect(sidekickPlan("editor_leave:t2:t1", null, terms, panes(), restore)).toEqual([
