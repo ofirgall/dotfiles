@@ -20,11 +20,13 @@ git fetch -q --depth 1 https://github.com/tywr/Nordwand-Mono "$NORDWAND_REV"
 git checkout -q FETCH_HEAD
 uv sync -q
 
-# Use the plain (slanted) k and x in italics instead of their alternate forms.
+# Use the plain (slanted) k, v, w and x in italics instead of their alternate forms.
 # `-i.bak` is the form both GNU and BSD sed accept.
 sed -i.bak 's/^    default_italic = True$/    italic_only = True/' \
-	src/glyphs/lowercase/k_2.py src/glyphs/lowercase/x_2.py
-rm -f src/glyphs/lowercase/k_2.py.bak src/glyphs/lowercase/x_2.py.bak
+	src/glyphs/lowercase/k_2.py src/glyphs/lowercase/v_2.py \
+	src/glyphs/lowercase/w_2.py src/glyphs/lowercase/x_2.py
+rm -f src/glyphs/lowercase/k_2.py.bak src/glyphs/lowercase/v_2.py.bak \
+	src/glyphs/lowercase/w_2.py.bak src/glyphs/lowercase/x_2.py.bak
 uv run python -m generate_font --ttf --font-version 1.4.0 >/dev/null 2>&1
 make build-nerd-font >/dev/null 2>&1
 cp fonts/nerd-font/*.ttf "$FONTS_DIR/"
@@ -34,4 +36,4 @@ unzip -oq "$TMP_DIR/lyth.zip" -d "$TMP_DIR/lyth"
 uv run python -m scripts.nerd_font -i "$TMP_DIR/lyth/LythMono/TTF" -o "$TMP_DIR/lyth-nfm" \
 	--family "LythMono NFM" >/dev/null 2>&1
 cp "$TMP_DIR"/lyth-nfm/*.ttf "$FONTS_DIR/"
-touch "$FONTS_DIR/.nerdwand-plain-italic-k-x"
+touch "$FONTS_DIR/.nerdwand-plain-italic-kvwx"

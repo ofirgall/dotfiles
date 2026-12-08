@@ -4,12 +4,13 @@ description = "Windows: Nerdwand Mono, patched locally with single-cell Nerd Fon
 when = 'os = "windows"'
 requires = ["fontforge", "uv", "git"]
 
-# Built from the Nordwand release TTFs with the 1.5.2 patch script (the 1.4.0 script crashes on glyphs the patcher adds).
-# The macOS/Linux build (font-nerdwand-lyth) pins a different Nordwand commit and also builds Lyth Mono.
+# TTFs built from source at the same Nordwand commit as font-nerdwand-lyth (plain italic k, v, w, x),
+# then patched with the 1.5.2 nerd font script (the older script crashes on glyphs the patcher adds).
+# `.nerdwand-plain-italic-kvwx` in the font dir marks a finished run. font-nerdwand-lyth also builds Lyth Mono.
 # TODO(dots-windows): replace with an archive/font provider once patched fonts can be declared (tasks 7.1, 7.9).
 [providers.script]
 shell       = "pwsh"
 versionless = true
 timeout     = "40m"
-check       = "if (Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts') -Filter 'NerdwandMono-*.ttf' -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"
+check       = "$d = Join-Path $env:LOCALAPPDATA 'Microsoft\\Windows\\Fonts'; if ((Test-Path (Join-Path $d '.nerdwand-plain-italic-kvwx')) -and (Get-ChildItem $d -Filter 'NerdwandMono-*.ttf' -ErrorAction SilentlyContinue)) { exit 0 } else { exit 1 }"
 install     = "install.ps1"
