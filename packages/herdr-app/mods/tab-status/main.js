@@ -1,8 +1,12 @@
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, ScrollHandle } from "gpui-base";
+import { h_flex, ScrollHandle, Popup } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
+import * as herdr from "herdr";
 import { Flip, SLIDE } from "./flip.js";
 import { CHAR_PX, nameCap } from "./fit.js";
+import { tabPreview } from "./preview.js";
+
+const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -128,6 +132,39 @@ export default class Tabs extends View {
     localStorage.setItem("panels", JSON.stringify(this.panels));
   }
 
+  // The tab preview opens after the pointer rests on a tab, and closes a moment after it leaves
+  // both the tab and the card. While it's open, web panes hide: their pages draw above the app.
+  hoverTabChanged(id, on, cx) {
+    if (on) {
+      this.overTab = id;
+      if (this.previewTab) { this.showPreview(id, cx); return; }
+      cx.spawn(async (acx) => {
+        await acx.sleep(PREVIEW_OPEN_MS);
+        if (this.overTab === id) this.showPreview(id, acx);
+      });
+    } else if (this.overTab === id) {
+      this.overTab = null;
+      this.closeSoon(cx);
+    }
+  }
+
+  showPreview(id, cx) {
+    if (this.previewTab === id) return;
+    if (!this.previewTab) herdr.setWebCovered?.(true);
+    this.previewTab = id;
+    cx.notify();
+  }
+
+  closeSoon(cx) {
+    cx.spawn(async (acx) => {
+      await acx.sleep(PREVIEW_CLOSE_MS);
+      if (this.overTab || this.overCard || !this.previewTab) return;
+      this.previewTab = null;
+      herdr.setWebCovered?.(false);
+      acx.notify();
+    });
+  }
+
   render(cx) {
     const t = theme();
     const space = spaces().find(p => p.active);
@@ -180,6 +217,7 @@ export default class Tabs extends View {
       const tab = h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         .when(c.active && !pill, el => el.bg(fill)).text_color(c.active ? t.foreground : t.muted)
         .when(!c.active, el => el.hover(s => s.bg(hoverFill)))
+        .on_hover((on, cx) => this.hoverTabChanged(c.id, on, cx))
         // First, so it paints under the tab's content.
         .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
         .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
@@ -219,11 +257,18 @@ export default class Tabs extends View {
         .when(!look && c.status === "working", el => el.child(svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(!look && (c.status === "blocked" || c.status === "done"), el => el.child(div().size(6).rounded(3).bg(t[c.status])));
       // A rename or status dot on this or an earlier tab can push the active one out.
-      return this.flip.item(tab, "tabs", c.id, (size, cx) => {
+      const placed = this.flip.item(tab, "tabs", c.id, (size, cx) => {
         this.tabW.set(c.id, size.width / zoom());
         if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); }
         this.measured(c.id, cx);
       });
+      // Hover: a skeleton of the whole tab (see preview.js), about a fifth of the window wide.
+      const width = Math.round(Math.min(560, Math.max(240, (this.barW ?? 1200) * 0.24)));
+      // Away from the window edge the row sits on: up from a bottom row, down from a top one.
+      return Popup.new(`preview-${c.id}`, placed).anchor(atBottom ? "bottom_center" : "top_center")
+        .when(this.previewTab === c.id, el => el.content(div().id(`preview-card-${c.id}`)
+          .on_hover((on, cx) => { this.overCard = on; if (!on) this.closeSoon(cx); })
+          .child(tabPreview({ tab: c, tl: herdr.tabLayout?.(c.id) ?? null, panes: tabPanes, t, sp, width, height: Math.round(width * 0.58) }))));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
@@ -238,7 +283,8 @@ export default class Tabs extends View {
     this.syncPanel(space, panel, body, enabled);
     this.flip.run(cx);
     const tabs = shown.map(item);
-    return h_flex().size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
+    return h_flex().id("tab-row").size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
+      .on_size_change((size, cx) => { const w = size.width / zoom(); if (Math.abs(w - (this.barW ?? 0)) > 8) { this.barW = w; cx.notify(); } })
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_mouse_up("middle", () => { this.middle = null; })
       .on_scroll_wheel(e => this.wheel(e))
