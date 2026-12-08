@@ -303,7 +303,7 @@
           "id": "tab-status",
           "type": "block",
           "size": {
-            "px": 42
+            "px": 36
           },
           "window_drag": true,
           "content": {
