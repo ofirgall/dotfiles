@@ -26,13 +26,23 @@ const gradient = (from, to, angle = 90) =>
 
 /** Layers filling their (relative) parent with `color` fading out to the right: strips of
  *  falling alpha, since a gradient painted on a path draws flat at this size. */
-const FADE_STEPS = 16;
-function fadeRight(color) {
+const FADE_STEPS = 32;
+/** `color` fading out to the right, drawn as FADE_STEPS strips (a painted gradient draws flat).
+ *  Solid up to `start` percent of the width, then falling along `(1 - k) ^ curve` to `end` (a
+ *  fraction of the color's alpha) at `reach` percent, and `end` from there on. */
+function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0 } = {}) {
   const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
   const a = m && m[2] ? parseInt(m[2], 16) / 255 : 1;
-  return Array.from({ length: FADE_STEPS }, (_, i) => div().absolute().top(0).bottom(0)
-    .left(`${(i * 100) / FADE_STEPS}%`).right(`${100 - ((i + 1) * 100) / FADE_STEPS}%`)
-    .bg(alpha(color, a * (1 - (i + 0.5) / FADE_STEPS))));
+  const strip = (l, r, f) => div().absolute().top(0).bottom(0).left(`${l}%`).right(`${100 - r}%`).bg(alpha(color, a * f));
+  const from = Math.min(start, reach), span = reach - from;
+  const out = [];
+  if (from > 0) out.push(strip(0, from, 1));
+  for (let i = 0; i < FADE_STEPS && span > 0; i++) {
+    const k = (i + 0.5) / FADE_STEPS;
+    out.push(strip(from + (i * span) / FADE_STEPS, from + ((i + 1) * span) / FADE_STEPS, end + (1 - end) * Math.pow(1 - k, curve)));
+  }
+  if (reach < 100 && end > 0) out.push(strip(reach, 100, end));
+  return out;
 }
 
 const stop = (_e, cx) => cx.stop_propagation();
@@ -40,9 +50,9 @@ const firstLine = (s) => String(s ?? "").split("\n")[0];
 
 /** The status mark of an agent: the TUI's sand, a pulsing dot, a filled check or a hollow one.
  *  `key` staggers the sand so working rows do not move in step. */
-function statusMark(t, cfg, status, size = 12, key = null) {
+function statusMark(t, cfg, status, size = 12, key = null, check = size + 1) {
   const color = statusColor(t, cfg.colors, status) || t.dim;
-  const box = () => h_flex().flex_none().size(size).items_center().justify_center();
+  const box = (s = size) => h_flex().flex_none().size(s).items_center().justify_center();
   switch (status) {
     case "working":
       // Built like the subagent dots: a width-only box, so the glyph's own line height shows it.
@@ -53,9 +63,9 @@ function statusMark(t, cfg, status, size = 12, key = null) {
         .child(div().absolute().size(size).rounded(size / 2).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
         .child(div().size(Math.round(size * 0.55)).rounded(size).bg(color));
     case "done":
-      return box().child(svg(`${OWN}/check-circle-filled.svg`).size(size + 1).text_color(color));
+      return box(Math.max(size, check)).child(svg(`${OWN}/check-circle-filled.svg`).size(check).text_color(color));
     case "idle":
-      return box().child(svg(`${OWN}/check-circle-hollow.svg`).size(size + 1).text_color(color));
+      return box(Math.max(size, check)).child(svg(`${OWN}/check-circle-hollow.svg`).size(check).text_color(color));
     default:
       return box().child(div().size(4).rounded(2).bg(t.dim));
   }
@@ -185,6 +195,18 @@ export function cardActivity(t, cfg, a, snapshot, view, actions, focus) {
 const number = (color, text, size, bold = false) => div().flex_none().w(10).text_size(size).font_family(MONO)
   .when(bold, (el) => el.font_bold()).text_color(color).child(String(text));
 
+/** An agent's number: bold in the focus color when focused. */
+/** An agent's title color: `agent_title`, or `agent_title_focused` when focused (unset: the focus
+ *  color with a "fill" row, the unfocused color with a "fade" row). */
+function titleColor(cfg, a, focusColor) {
+  const plain = cfg.colors.agent_title || alpha(focusColor, 0.85);
+  if (!a.focused) return plain;
+  return cfg.colors.agent_title_focused || (cfg.focused_row_style === "fade" ? plain : focusColor);
+}
+
+const agentNumber = (cfg, a, n, focusColor) =>
+  number(a.focused ? cfg.colors.agent_index_focused || focusColor : cfg.colors.agent_index || alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused);
+
 function chevron(t, id, open, onClick) {
   return div().id(id).flex_none().size(16).flex().items_center().justify_center().rounded(4)
     .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
@@ -212,10 +234,10 @@ function reviewRow(t, cfg, a, ctx) {
   const iconColor = cfg.colors.review || "#f5c04a";
   const tip = r.left === 0 ? `${a.paneName}: review done, all ${r.total} files viewed` : `${a.paneName}: ${r.left} of ${r.total} files left to review`;
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
-    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused))
+    .child(agentNumber(cfg, a, n, focusColor))
     .child(div().flex_none().w(11).flex().justify_center().text_size(12).font_family(cfg.glyph_font).text_color(iconColor).child("\uea64"))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
-      .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(a.paneName))
+      .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(a.paneName))
     .child(div().flex_1())
     .child(reviewCount(t, cfg, r));
   return v_flex().id(`cards-agent-${a.address}`).relative().pl(3).pr(7).min_w(0).cursor_pointer()
@@ -223,7 +245,7 @@ function reviewRow(t, cfg, a, ctx) {
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
-    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1)))
+    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade))
     .child(head);
 }
 
@@ -233,8 +255,10 @@ const FADE = { duration: 180, easing: "ease-out" };
 
 /** An agent row's focus fill: always drawn, faded to 0 when not focused. First in the row, so it
  *  paints under the row's content. */
-const focusFill = (a, color) => div().id(`cards-agent-focus-${a.address}`).absolute().top(0).left(0).right(0).bottom(0)
-  .bg(color).opacity(a.focused ? 1 : 0).transition("opacity", FADE);
+const focusFill = (a, color, fade = false, opts = {}) => div().id(`cards-agent-focus-${a.address}`).absolute().top(0).left(0).right(0).bottom(0)
+  .when(!fade, (el) => el.bg(color)).when(fade, (el) => el.children(fadeRight(color, opts)))
+  .when(fade && opts.edge > 0, (el) => el.child(div().absolute().top(0).bottom(0).left(0).w(opts.edge).bg(alpha(color, 1))))
+  .opacity(a.focused ? 1 : 0).transition("opacity", FADE);
 
 function agentRow(t, cfg, a, ctx, space) {
   if (a.review) return reviewRow(t, cfg, a, ctx);
@@ -251,10 +275,10 @@ function agentRow(t, cfg, a, ctx, space) {
   const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`, own && `branch ${own.branch}`].filter(Boolean).join("\n");
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
-    .child(number(a.focused ? cfg.colors.agent_index_focused || focusColor : alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused))
-    .child(statusMark(t, cfg, a.status, 11, a.address))
+    .child(agentNumber(cfg, a, n, focusColor))
+    .child(statusMark(t, cfg, a.status, 11, a.address, cfg.text_sizes.check))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
-      .text_color(a.focused ? focusColor : alpha(focusColor, 0.85)).child(name))
+      .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(name))
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
     .when(Boolean(review), (el) => el.child(reviewCount(t, cfg, review)))
@@ -267,7 +291,7 @@ function agentRow(t, cfg, a, ctx, space) {
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
-    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1)))
+    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;
@@ -319,10 +343,10 @@ function spaceCard(t, cfg, n, ctx, sub) {
     // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
     // are blue, agent numbers purple; size and color carry the hierarchy.
     .child(div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub && !n.active ? 400 : 700)
-      .text_color(n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim).child(String(jump ?? "")))
+      .text_color((sub ? (n.active ? cfg.colors.worktree_index_active : cfg.colors.worktree_index) : null) || (n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim)).child(String(jump ?? "")))
     .child(div().when(Boolean(showBranch), (el) => el.flex_none()).when(!showBranch, (el) => el.flex_initial().min_w(0).truncate())
-      .text_size(sub ? sz.worktree : sz.space).font_weight(sub ? 400 : 700)
-      .text_color(sub ? alpha(cfg.colors.index_focused || t.accent, n.active ? 1 : 0.85) : t.foreground).child(n.name))
+      .text_size(sub ? sz.worktree : sz.space).font_weight(sub ? (n.active ? cfg.worktree_active_weight : cfg.worktree_weight) : n.active ? cfg.space_active_weight : cfg.space_weight)
+      .text_color(sub ? (n.active ? cfg.colors.worktree_title_active : cfg.colors.worktree_title) || alpha(cfg.colors.index_focused || t.accent, n.active ? 1 : 0.85) : (n.active ? cfg.colors.space_title_active : cfg.colors.space_title) || t.foreground).child(n.name))
     .when(Boolean(showBranch), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(sz.branch).font_family(MONO).text_color(alpha(t.foreground, 0.38)).child(branch)))
     .when(g?.ahead > 0, (el) => el.child(div().flex_none().text_size(sz.branch).font_family(MONO).text_color(t.idle).child(`↑${g.ahead}`)))
     .when(g?.behind > 0, (el) => el.child(div().flex_none().text_size(sz.branch).font_family(MONO).text_color(t.blocked).child(`↓${g.behind}`)))

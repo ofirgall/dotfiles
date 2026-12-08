@@ -122,11 +122,11 @@
                   "status_animation_ms": 80,
                   "token_link_underline": false,
                   "colors": {
-                    "index": "#4f72b0",
-                    "index_focused": "#a6c4ff",
+                    "index": "#6f73fbbf",
+                    "index_focused": "#aa74fbdb",
                     "tab": "#714fb0",
                     "tab_focused": "#c6a6ff",
-                    "agent_index_focused": "#d4bcff",
+                    "agent_index_focused": "#5cb8ffff",
                     "subagent": "#968e4b",
                     "subagent_focused": "#e6db74",
                     "shell": "#398492",
@@ -137,7 +137,16 @@
                     "done": "#3fb97f",
                     "idle": "#3fb97fc4",
                     "active_border": "#115d97ff",
-                    "focused_row": "#30195dc9"
+                    "focused_row": "#052970bd",
+                    "agent_title": "#5773ffff",
+                    "agent_title_focused": "#57a0ffff",
+                    "worktree_title": "#6bbfffff",
+                    "worktree_title_active": "#6beeffff",
+                    "space_title": "#8387fbff",
+                    "space_title_active": "#b07efbff",
+                    "agent_index": "#5c8dffff",
+                    "worktree_index": "#4f72b0ff",
+                    "worktree_index_active": "#6bbfffff"
                   },
                   "style": "cards",
                   "text_sizes": {
@@ -156,9 +165,23 @@
                     "activity_timing": 10.5,
                     "activity_kind": 10.5,
                     "running": 11.5,
-                    "fold": 11
+                    "fold": 11,
+                    "check": 14
                   },
-                  "glyph_font": "Nerdwand Mono"
+                  "glyph_font": "Nerdwand Mono",
+                  "focused_row_style": "fade",
+                  "focused_row_fade": {
+                    "start": 5,
+                    "reach": 100,
+                    "curve": 0.7,
+                    "end": 0,
+                    "edge": 0
+                  },
+                  "focused_agent_bold": false,
+                  "worktree_weight": 400,
+                  "worktree_active_weight": 450,
+                  "space_weight": 700,
+                  "space_active_weight": 800
                 }
               }
             },
@@ -349,7 +372,8 @@
               "inactive_dim": 42,
               "fg": "#11111b",
               "glyph_font": "Nerdwand Mono",
-              "active_fill": "#ffffff17"
+              "active_fill": "#ffffff17",
+              "glyph_size": 14
             }
           }
         },

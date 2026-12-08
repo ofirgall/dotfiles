@@ -30,6 +30,11 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `row_gap_after_agents_only` | `false` | Gaps only after spaces that show their agents. |
 | `group_gap` | `null` | Gap between worktree groups; `null` uses `row_gap`. |
 | `compact_tree` | `true` | Compact tree layout. |
+| `focused_row_style` | `"fill"` | The focused agent row: `fill` (a solid `focused_row` fill, the title in the focus color), or `fade` (the `focused_row` fill fading out to the right, the title as unfocused). |
+| `focused_agent_bold` | `false` | The focused agent's title in bold |
+| `space_weight`, `space_active_weight` | `700`, `700` | The font weight (100 to 900) of a main space's name, and the active one's |
+| `worktree_weight`, `worktree_active_weight` | `400`, `400` | The font weight (100 to 900; 700 is bold) of a worktree space's name, and the active one's |
+| `focused_row_fade` | `{ "reach": 100, "start": 0, "curve": 1, "end": 0, "edge": 0 }` | With `focused_row_style: "fade"`: `start` the percent of the row width kept solid, `reach` the percent where the fade ends, `curve` the falloff exponent (0.1 to 8; below 1 holds the color longer, above 1 drops it sooner), `end` the share of the alpha left from `reach` on (0 to 1), `edge` a solid left bar in px (0 to 8). The fill's alpha sets its strength. A bare number is the reach. |
 | `worktree_spaces` | `true` | An agent that goes to work in another worktree of its space's repo (Claude's EnterWorktree, a `cd`) has its tab moved into a space for that worktree, nested under the space it came from (or into the space already open there). Detected from the program's own folder (`hc get` foreground cwd), checked when its turn ends. The parent and folder are kept in the `ofir.space-meta` doc; each agent and worktree is moved once. |
 | `tree_worktrees` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for worktree spaces (give only the keys to change). |
 | `tree_agents` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for agents under a space. |
@@ -63,6 +68,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `activity_timing`, `activity_kind` | `10.5`, `10.5` | How long it ran; a subagent's kind pill |
 | `running`, `fold` | `11.5`, `11` | The running counts beside an agent (subagents after a robot, shells after a `$`); "+N more" |
 | `review` | `11` | Files left in a codediff review |
+| `check` | `12` | The done / idle check icon on an agent row, in px |
 
 ### Colors
 
@@ -72,7 +78,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 |---|---|
 | `index`, `index_focused` | `ansi4`, `ansi12` |
 | `tab`, `tab_focused` | `ansi5`, `ansi13` |
-| `agent_index`, `agent_index_focused` | `ansi5`, `ansi13` |
+| `agent_index`, `agent_index_focused` | `ansi5`, `ansi13` (an agent's number, and the focused one's; the cards style also uses them) |
 | `subagent`, `subagent_focused` | `ansi3` at 65% alpha (`a6`), `ansi11` |
 | `shell`, `shell_focused` | `ansi6` at 65% alpha, `ansi14` |
 | `connector` | `dim` |
@@ -82,6 +88,11 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `header` | `#194ca3` at 22% (`38`) (a space's header band, fading out to the right) |
 | `active_border` | `index_focused` (the active space's card border) |
 | `focused_row` | `tab_focused` at 10% (the focused agent's row) |
+| `agent_title` | `tab_focused` at 85% (an agent's title) |
+| `agent_title_focused` | `tab_focused`; with `focused_row_style: "fade"`, `agent_title` (the focused agent's title) |
+| `space_title`, `space_title_active` | the theme foreground (a main space's name, and the active one's) |
+| `worktree_index`, `worktree_index_active` | `index`, `index_focused` (a worktree space's number, and the active one's) |
+| `worktree_title`, `worktree_title_active` | `index_focused` at 85%, and at 100% (a worktree space's name, and the active one's) |
 | `header_divider` | `#6594e7` at 10% (`1a`) (the line under a header with agents) |
 
 A space's PR tokens use the PR section's colors (the `colors` prop of the layout's `pull-requests`

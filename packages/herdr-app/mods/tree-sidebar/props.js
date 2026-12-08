@@ -22,6 +22,15 @@ export const DEFAULTS = {
   row_gap_after_agents_only: false,
   group_gap: null,
   compact_tree: true,
+  focused_row_style: "fill", // the focused agent row: "fill" or "fade"
+  focused_agent_bold: false, // the focused agent's title in bold
+  space_weight: 700, // a main space's name font weight (100 to 900)
+  space_active_weight: 700, // the active main space's name font weight
+  worktree_weight: 400, // a worktree space's name font weight (100 to 900; 700 is bold)
+  worktree_active_weight: 400, // the active worktree space's name font weight
+  // With focused_row_style "fade": reach and start in percent of the row width, curve the falloff
+  // exponent, end the alpha left past reach (0 to 1), edge a solid left bar in px.
+  focused_row_fade: { reach: 100, start: 0, curve: 1, end: 0, edge: 0 },
   worktree_spaces: true,
   tree_worktrees: { branch: "├─", last: "└─", rail: "│" },
   tree_agents: { branch: "├─", last: "└─", rail: "│" },
@@ -66,6 +75,18 @@ const COLOR_DERIVATION = {
   active_border: [],
   // The focused agent's row; unset: tab_focused at 10%.
   focused_row: [],
+  // An agent's title; unset: tab_focused at 85%. Focused; unset: tab_focused (a "fade" row: agent_title).
+  agent_title: [],
+  agent_title_focused: [],
+  // A main space's name, and the active one's; unset: the theme foreground.
+  space_title: [],
+  space_title_active: [],
+  // A worktree space's number, and the active one's; unset: index and index_focused.
+  worktree_index: [],
+  worktree_index_active: [],
+  // A worktree space's name, and the active one's; unset: index_focused at 85% and 100%.
+  worktree_title: [],
+  worktree_title_active: [],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
 
@@ -88,6 +109,7 @@ export const TEXT_SIZES = {
   running: 11.5, // the running count beside an agent
   fold: 11, // "+N more"
   review: 11, // files left in an editor's codediff review
+  check: 12, // the done / idle check icon on an agent row, in px
 };
 
 function textSizes(raw, warnings) {
@@ -185,6 +207,39 @@ function int(raw, def, min, name, warnings) {
   return Math.floor(raw);
 }
 
+const FADE_RANGES = { reach: [1, 100], start: [0, 100], curve: [0.1, 8], end: [0, 1], edge: [0, 8] };
+
+/** focused_row_fade: an object of FADE_RANGES keys (a bare number is the reach). Out of range
+ *  or non-numeric keys warn and keep the default. */
+function fadeOpts(raw, def, warnings) {
+  if (raw === undefined || raw === null) return { ...def };
+  const obj = typeof raw === "number" ? { reach: raw } : raw;
+  if (typeof obj !== "object" || Array.isArray(obj)) {
+    warnings.push("focused_row_fade: expected an object or a number; using the defaults");
+    return { ...def };
+  }
+  const out = { ...def };
+  for (const [k, v] of Object.entries(obj)) {
+    const r = FADE_RANGES[k];
+    if (!r) { warnings.push(`focused_row_fade.${k}: unknown key`); continue; }
+    if (typeof v !== "number" || !Number.isFinite(v) || v < r[0] || v > r[1]) {
+      warnings.push(`focused_row_fade.${k}: expected a number from ${r[0]} to ${r[1]}; using ${def[k]}`);
+      continue;
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+function weight(raw, def, name, warnings) {
+  if (raw === undefined || raw === null) return def;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 100 || raw > 900) {
+    warnings.push(`${name}: expected a number from 100 to 900; using ${def}`);
+    return def;
+  }
+  return Math.round(raw);
+}
+
 function bool(raw, def, name, warnings) {
   if (raw === undefined || raw === null) return def;
   if (typeof raw !== "boolean") {
@@ -266,6 +321,13 @@ export function resolveProps(raw, theme) {
     row_gap_after_agents_only: bool(p.row_gap_after_agents_only, D.row_gap_after_agents_only, "row_gap_after_agents_only", warnings),
     group_gap: groupGap,
     compact_tree: bool(p.compact_tree, D.compact_tree, "compact_tree", warnings),
+    focused_row_style: oneOf(p.focused_row_style, ["fill", "fade"], D.focused_row_style, "focused_row_style", warnings),
+    space_weight: weight(p.space_weight, D.space_weight, "space_weight", warnings),
+    space_active_weight: weight(p.space_active_weight, D.space_active_weight, "space_active_weight", warnings),
+    worktree_weight: weight(p.worktree_weight, D.worktree_weight, "worktree_weight", warnings),
+    worktree_active_weight: weight(p.worktree_active_weight, D.worktree_active_weight, "worktree_active_weight", warnings),
+    focused_agent_bold: bool(p.focused_agent_bold, D.focused_agent_bold, "focused_agent_bold", warnings),
+    focused_row_fade: fadeOpts(p.focused_row_fade, D.focused_row_fade, warnings),
     worktree_spaces: bool(p.worktree_spaces, D.worktree_spaces, "worktree_spaces", warnings),
     tree_worktrees: connectors(p.tree_worktrees, D.tree_worktrees, "tree_worktrees", warnings),
     tree_agents: connectors(p.tree_agents, D.tree_agents, "tree_agents", warnings),

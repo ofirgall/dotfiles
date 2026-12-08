@@ -21,6 +21,7 @@ A glyph ending in `.svg` is drawn as an icon from that path (from the app root) 
 | `status_colors` | `{}` | Per status hex color. Unset statuses use the theme's `blocked/working/done/idle`. |
 | `inactive_dim` | `0` | Percent (0-100) that inactive tabs' status color (mark and line) fades toward the bar's color. |
 | `active_fill` | the foreground at 7.5% | The selected tab's fill, `#rrggbb` or `#rrggbbaa`. |
+| `glyph_size` | `12` | The size in px (6 to 24) of a status glyph given as an `.svg` path |
 | `review_color` | `"#f5c04a"` | A codediff review's icon (in place of the program's) and files viewed of all (`5/8`, after the tab's name), shown while a terminal in it has the `codediff.left` / `codediff.total` labels; a green check once every file is viewed. |
 
 `ofir` layout: the TUI's sand for working (45 braille frames, 80 ms), a Nerd Font blocked glyph, and a filled and a hollow check (`icons/check-filled.svg`, `icons/check-hollow.svg`) for done and idle, and `ui.tab_status` colors with `inactive_dim: 42`.

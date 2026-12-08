@@ -209,7 +209,7 @@ export default class Tabs extends View {
       const mark = look && (look.glyph.frames
         ? div().flex_none().w(12).flex().justify_center().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
         : look.glyph.text.endsWith(".svg")
-          ? svg(look.glyph.text).flex_none().size(12).text_color(look.bg)
+          ? svg(look.glyph.text).flex_none().size(sp.glyphSize).text_color(look.bg)
           : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
       // Quiet tabs: no borders and no fill of their own. The selected tab's soft fill is the pill
       // that slides under the tabs (drawn by the tab itself until the pill is placed); an agent's
