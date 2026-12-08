@@ -7,6 +7,9 @@ import { h_flex, v_flex } from "gpui-base";
 import { run } from "herdr";
 import { ZOOM_COLOR } from "./status.js";
 
+// A web pane (no program of its own): a globe.
+const WEB_ICON = "mods/tab-status/icons/globe.svg";
+
 // The theme's ANSI colors, bright first: a split's color is picked by its id, so it stays put.
 const SPLIT_COLORS = ["ansi12", "ansi13", "ansi11", "ansi10", "ansi14", "ansi9", "ansi4", "ansi5", "ansi3", "ansi2", "ansi6", "ansi1"];
 
@@ -52,22 +55,25 @@ export function tabPreview({ tab, tl, panes, t, sp, width, height }) {
   const pane = (n) => {
     const p = byId.get(n.id);
     const focused = states.focused(n.id), shown = states.shown(n.id);
+    const tint = focused ? t.foreground : t.muted;
     const icon = p?.program?.icon
-      ? (p.program.tint ? svg(p.program.icon).size(11).text_color(t.muted) : image(p.program.icon).size(11))
-      : null;
+      ? (p.program.tint ? svg(p.program.icon).size(20).text_color(tint) : image(p.program.icon).size(20))
+      : p?.mod === "@web" ? svg(WEB_ICON).size(20).text_color(tint) : null;
     // What runs there (Neovim, zsh, Claude Code), unless someone named the pane.
     const known = p?.program && p.program.key !== "program" ? p.program.name : null;
     const title = p?.name || known || (p?.mod === "@web" ? "web" : p?.mod) || p?.title || "";
-    return div().flex().flex_col().id(`pv-${n.id}`).flex_grow(n.weight).flex_basis(0).min_w(0).min_h(0).p(4).gap(2)
+    // The icon in the middle, its name under it: readable at a glance however small the pane.
+    return div().flex().flex_col().items_center().justify_center().id(`pv-${n.id}`).flex_grow(n.weight).flex_basis(0).min_w(0).min_h(0).p(4).gap(4)
       .rounded(4).bg(t.background).border(focused ? 2 : 1).border_color(focused ? t.accent : t.border)
       .when(!shown, (el) => el.opacity(0.35))
       .cursor_pointer().hover((s) => s.bg(t.hover))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => run("pane.focus", { pane: n.id }))
-      .child(h_flex().min_w(0).gap(4).items_center().text_size(10).text_color(focused ? t.foreground : t.muted)
-        .when(Boolean(icon), (el) => el.child(icon))
-        .child(div().min_w(0).truncate().child(title))
-        .when(Boolean(dot(p?.status)), (el) => el.child(dot(p.status))));
+      // The status dot sits by the icon, leaving the name the pane's whole width.
+      .when(Boolean(icon || dot(p?.status)), (el) => el.child(h_flex().gap(4).items_center()
+        .when(Boolean(icon), (r) => r.child(icon))
+        .when(Boolean(dot(p?.status)), (r) => r.child(dot(p.status)))))
+      .child(div().max_w_full().min_w(0).truncate().text_size(10).text_color(focused ? t.foreground : t.muted).child(title));
   };
 
   const node = (n, root) => {
