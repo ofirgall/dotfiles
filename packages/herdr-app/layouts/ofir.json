@@ -140,13 +140,13 @@
                     "focused_row": "#052970bd",
                     "agent_title": "#5773ffff",
                     "agent_title_focused": "#57a0ffff",
-                    "worktree_title": "#6bbfffff",
-                    "worktree_title_active": "#6beeffff",
+                    "worktree_title": "#8387fbff",
+                    "worktree_title_active": "#b07efbff",
                     "space_title": "#8387fbff",
                     "space_title_active": "#b07efbff",
                     "agent_index": "#5c8dffff",
-                    "worktree_index": "#4f72b0ff",
-                    "worktree_index_active": "#6bbfffff"
+                    "worktree_index": "#6f73fbbf",
+                    "worktree_index_active": "#aa74fbdb"
                   },
                   "style": "cards",
                   "text_sizes": {
