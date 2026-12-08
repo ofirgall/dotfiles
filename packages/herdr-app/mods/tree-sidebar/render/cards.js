@@ -30,7 +30,7 @@ const FADE_STEPS = 32;
 /** `color` fading out to the right, drawn as FADE_STEPS strips (a painted gradient draws flat).
  *  Solid up to `start` percent of the width, then falling along `(1 - k) ^ curve` to `end` (a
  *  fraction of the color's alpha) at `reach` percent, and `end` from there on. */
-function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0 } = {}) {
+function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0, corner = 0 } = {}) {
   const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
   const a = m && m[2] ? parseInt(m[2], 16) / 255 : 1;
   const strip = (l, r, f) => div().absolute().top(0).bottom(0).left(`${l}%`).right(`${100 - r}%`).bg(alpha(color, a * f));
@@ -42,6 +42,12 @@ function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0 } = {}) {
     out.push(strip(from + (i * span) / FADE_STEPS, from + ((i + 1) * span) / FADE_STEPS, end + (1 - end) * Math.pow(1 - k, curve)));
   }
   if (reach < 100 && end > 0) out.push(strip(reach, 100, end));
+  // `corner`: the bottom corners' radius, for a fill on a card's last row (the card's
+  // overflow_hidden clips square).
+  if (corner > 0 && out.length) {
+    out[0] = out[0].rounded_bl(corner);
+    out[out.length - 1] = out[out.length - 1].rounded_br(corner);
+  }
   return out;
 }
 
@@ -227,7 +233,7 @@ function reviewCount(t, cfg, { left, total }) {
 
 /** A codediff review open in a terminal that is no agent: a numbered row like an agent's, a pull request
  *  icon where the status mark goes. */
-function reviewRow(t, cfg, a, ctx) {
+function reviewRow(t, cfg, a, ctx, corner = 0) {
   const r = reviewProgress(a.labels) ?? { left: 0, total: 0 };
   const n = ctx.numbers.get(a.address) ?? null;
   const focusColor = cfg.colors.tab_focused || t.accent;
@@ -240,12 +246,12 @@ function reviewRow(t, cfg, a, ctx) {
       .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(a.paneName))
     .child(div().flex_1())
     .child(reviewCount(t, cfg, r));
-  return v_flex().id(`cards-agent-${a.address}`).relative().pl(3).pr(7).min_w(0).cursor_pointer()
+  return v_flex().id(`cards-agent-${a.address}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
     .tooltip(tip)
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
-    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade))
+    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     .child(head);
 }
 
@@ -255,13 +261,14 @@ const FADE = { duration: 180, easing: "ease-out" };
 
 /** An agent row's focus fill: always drawn, faded to 0 when not focused. First in the row, so it
  *  paints under the row's content. */
-const focusFill = (a, color, fade = false, opts = {}) => div().id(`cards-agent-focus-${a.address}`).absolute().top(0).left(0).right(0).bottom(0)
-  .when(!fade, (el) => el.bg(color)).when(fade, (el) => el.children(fadeRight(color, opts)))
-  .when(fade && opts.edge > 0, (el) => el.child(div().absolute().top(0).bottom(0).left(0).w(opts.edge).bg(alpha(color, 1))))
+const focusFill = (a, color, fade = false, opts = {}, corner = 0) => div().id(`cards-agent-focus-${a.address}`).absolute().top(0).left(0).right(0).bottom(0)
+  .when(!fade, (el) => el.bg(color).rounded_bl(corner).rounded_br(corner)).when(fade, (el) => el.children(fadeRight(color, { ...opts, corner })))
+  .when(fade && opts.edge > 0, (el) => el.child(div().absolute().top(0).bottom(0).left(0).w(opts.edge).rounded_bl(corner).bg(alpha(color, 1))))
   .opacity(a.focused ? 1 : 0).transition("opacity", FADE);
 
-function agentRow(t, cfg, a, ctx, space) {
-  if (a.review) return reviewRow(t, cfg, a, ctx);
+/** corner: the card's inner bottom radius on its last row (the focus fill rounds to it), else 0. */
+function agentRow(t, cfg, a, ctx, space, corner = 0) {
+  if (a.review) return reviewRow(t, cfg, a, ctx, corner);
   const program = ctx.programOf(a.address);
   const { name, detail, programName } = agentText(a, program);
   const n = ctx.numbers.get(a.address) ?? null;
@@ -285,13 +292,13 @@ function agentRow(t, cfg, a, ctx, space) {
     .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${a.address}-`))))
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
-  const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(3).pr(7).min_w(0).cursor_pointer()
+  const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
     .tooltip(tip)
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
-    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade))
+    .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;
@@ -388,7 +395,10 @@ function spaceCard(t, cfg, n, ctx, sub) {
     // Agents slide when their tabs move (main.js's Flip).
     const key = `agents:${n.id}`;
     ctx.flip?.list(key, n.agents.map((a) => a.address));
-    card.child(v_flex().px(3).pb(3).children(n.agents.map((a) => slide(ctx, agentRow(t, cfg, a, ctx, n), key, a.address))));
+    // Rows run edge to edge (their own padding keeps the content in place), so the focus fill
+    // reaches the card's sides; the last row's bottom padding lets it reach the bottom too.
+    const last = n.agents.length - 1;
+    card.child(v_flex().children(n.agents.map((a, i) => slide(ctx, agentRow(t, cfg, a, ctx, n, i === last ? radius - 1 : 0).when(i === last, (el) => el.pb(3)), key, a.address))));
   }
   return card;
 }
