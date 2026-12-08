@@ -5,14 +5,14 @@ when = 'os = "macos"'
 bin = "fr"
 requires = ["git", "rustup"]
 
-# Built from our fork's working clone. The claude-accounts branch scans ~/.claude and every cswap profile, tags
+# Built from our fork's working clone. Its master branch scans ~/.claude and every cswap profile, tags
 # each Claude session with its account (`account:<email|label|default>`, Ctrl+O cycles them in the TUI) and
 # resumes it on that account with `cswap run <email> -- --resume <id>`. Each cswap account keeps its own history
 # (run.shareHistory stays off). `upstream` in the clone is angristan/fast-resume.
 [providers.git]
 url    = "git@github.com:ofirgall/fast-resume.git"
 dst    = "~/workspace/personal/fast-resume"
-branch = "claude-accounts"
+branch = "master"
 build  = "cargo install --locked --path ."
 check  = "test -x $HOME/.cargo/bin/fr"
 
