@@ -5,10 +5,10 @@
 //  - ↑/↓ (ctrl-p/ctrl-n) move, the preview is fr's own snippet for the selected row;
 //  - Enter: a session a terminal already runs is shown there; anything else opens in a new
 //    space in its folder, a Claude session under kv the way it ran (see plan() in model.js).
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle, VirtualListScrollHandle, v_virtual_list, Scrollbar, TextView } from "gpui-base";
 import { run, exec, home, theme, props, closeOverlay, terminals, readTextFile, notify } from "herdr";
-import { searchArgs, refreshArgs, allArgs, parseSessions, parseTotal, facets, accountLabel, cycle, ago, tilde, turns, terms, hits, parseModes, runningTerminal, plan, AGENT_COLOR } from "./model.js";
+import { searchArgs, refreshArgs, allArgs, parseSessions, parseTotal, facets, sessionAccount, cycle, ago, tilde, turns, terms, hits, parseModes, runningTerminal, plan, shortDirectories, AGENT_COLOR, AGENT_ICON } from "./model.js";
 
 const ROW = 46;
 // fr answers a search in ~30ms, so a short pause is enough to skip keys typed in a burst.
@@ -193,9 +193,20 @@ export default class Resume extends View {
       .child(label);
   }
 
+  // The rows' directory names, worked out once per list: a name depends on every row's directory.
+  shortDir(s) {
+    if (this.shortDirsOf !== this.sessions) {
+      this.shortDirsOf = this.sessions;
+      this.shortDirs = shortDirectories(this.sessions.map((x) => x.directory ?? ""), home());
+    }
+    return this.shortDirs.get(s.directory ?? "") ?? "";
+  }
+
   row(t, s, i, live) {
     const on = i === this.at;
     const color = AGENT_COLOR[s.agent] ?? t.accent;
+    // The agent's icon says which agent it is; one without an icon keeps a colored bar and its name.
+    const pic = AGENT_ICON[s.agent];
     return h_flex()
       .flex_none()
       .h(ROW - 2)
@@ -208,18 +219,20 @@ export default class Resume extends View {
       .cursor_pointer()
       .when(on, (el) => el.bg(t.hover))
       .hover((el) => el.bg(t.hover))
-      .child(div().w(3).h(26).flex_none().rounded(2).bg(color))
+      .child(pic
+        ? (pic.tint ? svg(pic.icon).size(18).flex_none().text_color(color) : image(pic.icon).w(18).h(18).flex_none())
+        : div().w(3).h(26).flex_none().rounded(2).bg(color))
       .child(
         v_flex().flex_1().min_w(0).gap(2)
           .child(
             h_flex().gap(6).items_center().min_w(0)
-              .when(!!s.account, (el) => el.child(div().flex_none().text_size(10.5).text_color(t.accent).child(accountLabel(s.account))))
+              .when(!!s.account, (el) => el.child(div().flex_none().text_size(10.5).text_color(t.accent).child(sessionAccount(s))))
               .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).when(on, (d) => d.font_semibold()).child(s.title || "(untitled)")),
           )
           .child(
             h_flex().gap(8).items_center().min_w(0).text_size(11).text_color(t.dim)
-              .child(div().flex_none().text_color(color).child(s.agent))
-              .child(div().flex_1().min_w(0).truncate().child(tilde(s.directory, home()))),
+              .when(!pic, (el) => el.child(div().flex_none().text_color(color).child(s.agent)))
+              .child(div().flex_1().min_w(0).truncate().child(this.shortDir(s))),
           ),
       )
       .child(
@@ -256,7 +269,7 @@ export default class Resume extends View {
           .child(
             h_flex().gap(10).text_size(11).text_color(t.dim)
               .child(div().text_color(color).child(s.agent))
-              .when(!!s.account, (el) => el.child(div().text_color(t.accent).child(s.account)))
+              .when(!!s.account, (el) => el.child(div().text_color(t.accent).child(sessionAccount(s))))
               .child(div().flex_1().min_w(0).truncate().child(tilde(s.directory, home())))
               .child(div().flex_none().child(new Date(s.timestamp).toLocaleString())),
           ),
@@ -317,7 +330,7 @@ export default class Resume extends View {
           .child(div().flex_1().pl(8).text_size(11).text_color(t.dim).child(this.error ?? (this.loading ? "loading…" : `${this.total ?? rows.length} sessions${(this.total ?? 0) > rows.length ? `, top ${rows.length}` : ""}`)))
           .when(this.facets.accounts.length > 1, (el) =>
             el.children([null, ...this.facets.accounts].map((a) =>
-              this.chip(t, `res-a-${a ?? "all"}`, a ? accountLabel(a) : "all accounts", this.account === a, (_e, cx) => this.setFilter(cx, "account", a), t.accent)))
+              this.chip(t, `res-a-${a ?? "all"}`, a ?? "all accounts", this.account === a, (_e, cx) => this.setFilter(cx, "account", a), t.accent)))
               .child(div().w(1).h(14).mx(4).bg(t.border)))
           .children([null, ...this.facets.agents].map((g) =>
             this.chip(t, `res-g-${g ?? "all"}`, g ?? "all agents", this.agent === g, (_e, cx) => this.setFilter(cx, "agent", g), g ? AGENT_COLOR[g] : null)))

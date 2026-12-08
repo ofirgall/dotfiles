@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { searchArgs, refreshArgs, parseSessions, parseTotal, allArgs, facets, accountLabel, cycle, ago, turns, terms, hits, parseModes, plan } from "../model.js";
+import { searchArgs, refreshArgs, parseSessions, parseTotal, allArgs, facets, accountLabel, sessionAccount, shortDirectories, cycle, ago, turns, terms, hits, parseModes, plan } from "../model.js";
 
 const cswap = (id) => ({ id, agent: "claude", directory: "/w/app", account: "me@x.io", resume_command: ["cswap", "run", "me@x.io", "--", "--resume", id] });
 
@@ -24,7 +24,13 @@ test("fr output parses; anything else is empty", () => {
 test("facets, labels and cycling", () => {
   const f = facets([cswap("a"), { agent: "codex", account: "" }, { agent: "claude", account: "default" }]);
   expect(f).toEqual({ accounts: ["me@x.io", "default"], agents: ["claude", "codex"] });
-  expect(accountLabel("me@x.io")).toBe("me");
+  const g = facets([{ agent: "claude", account: "default", account_label: "me" }, { agent: "claude", account: "me@gmail.com", account_label: "me" }]);
+  expect(g.accounts).toEqual(["me"]);
+  expect(sessionAccount({ account: "default", account_label: "me" })).toBe("me");
+  expect(sessionAccount({ account: "me@gmail.com" })).toBe("me");
+  expect(sessionAccount({})).toBe("");
+  expect(accountLabel("me@x.io")).toBe("me@x.io");
+  expect(accountLabel("me@GMail.com")).toBe("me");
   expect(accountLabel("default")).toBe("default");
   expect(cycle(["a", "b"], null)).toBe("a");
   expect(cycle(["a", "b"], "b")).toBe(null);
@@ -74,4 +80,16 @@ test("other agents keep fr's command; a missing folder opens in home", () => {
   const codex = { id: "c", agent: "codex", directory: "/gone", resume_command: ["codex", "resume", "c"] };
   expect(plan(codex, { folderExists: () => false, home: "/h" })).toEqual({ folder: "/h", argv: ["codex", "resume", "c"] });
   expect(plan({ resume_command: [] })).toBeNull();
+});
+
+test("directories show their last folder, with parents only while names collide", () => {
+  const names = shortDirectories(["/h/w/a/api", "/h/w/b/api", "/h/w/c/web", "/x/a/api", "/b", "/r/b", "", "/h/w/c/web"], "/h");
+  expect(names.get("/h/w/c/web")).toBe("web");
+  expect(names.get("/h/w/b/api")).toBe("b/api");
+  expect(names.get("/h/w/a/api")).toBe("w/a/api");
+  expect(names.get("/x/a/api")).toBe("/x/a/api");
+  expect(names.get("/b")).toBe("/b");
+  expect(names.get("/r/b")).toBe("/r/b");
+  expect(names.get("")).toBe("");
+  expect(names.size).toBe(7);
 });

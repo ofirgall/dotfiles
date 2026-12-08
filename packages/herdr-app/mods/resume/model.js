@@ -55,19 +55,88 @@ export function parseTotal(stdout) {
 /** Every session, light enough to read once per open for the filter chips. */
 export const allArgs = () => ["--json", "--no-refresh", "--all"];
 
-/** The accounts and agents among sessions, in first-seen order, for the filter chips. */
+/** A session's account as fr shows it: its `account_label` (the default store's is the email
+ *  it's logged in as), else worked out from the account. "" without an account. */
+export const sessionAccount = (s) => (s?.account ? s.account_label || accountLabel(s.account) : "");
+
+/** The account labels and agents among sessions, in first-seen order, for the filter chips.
+ *  A chip filters by label (`account:<label>`), so one label covers every store it names. */
 export function facets(sessions) {
   const accounts = [];
   const agents = [];
   for (const s of sessions) {
-    if (s.account && !accounts.includes(s.account)) accounts.push(s.account);
+    const account = sessionAccount(s);
+    if (account && !accounts.includes(account)) accounts.push(account);
     if (s.agent && !agents.includes(s.agent)) agents.push(s.agent);
   }
   return { accounts, agents };
 }
 
-/** An account's short name: "default", else the email's local part. */
-export const accountLabel = (account) => (account ? String(account).split("@")[0] : "");
+/** Mail providers whose addresses are labelled by their local part alone (fr's list). */
+const PERSONAL_MAIL = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com",
+  "mac.com", "yahoo.com", "proton.me", "protonmail.com", "pm.me", "aol.com", "gmx.com", "fastmail.com",
+]);
+
+/** An account's short name, as fr labels it: "default", the local part of a personal mail
+ *  address (me@gmail.com is "me"), else the whole address (me@corp.io). */
+export function accountLabel(account) {
+  const a = String(account ?? "");
+  const at = a.lastIndexOf("@");
+  return at > 0 && PERSONAL_MAIL.has(a.slice(at + 1).toLowerCase()) ? a.slice(0, at) : a;
+}
+
+/** The app's icon for an agent (a path in the app's home folder, as programs.json has it);
+ *  `tint`: a one-color glyph drawn with svg() in the agent's color, else image(). */
+export const AGENT_ICON = {
+  antigravity: { icon: "icons/antigravity.svg", tint: false },
+  claude: { icon: "icons/claude.svg", tint: false },
+  codex: { icon: "icons/codex.svg", tint: false },
+  "copilot-cli": { icon: "icons/copilot.svg", tint: true },
+  "copilot-vscode": { icon: "icons/copilot.svg", tint: true },
+  crush: { icon: "icons/crush.svg", tint: false },
+  cursor: { icon: "icons/cursor.svg", tint: true },
+  grok: { icon: "icons/grok.svg", tint: true },
+  hermes: { icon: "icons/hermes.svg", tint: true },
+  kimi: { icon: "icons/kimi.svg", tint: false },
+  opencode: { icon: "icons/opencode.svg", tint: true },
+  pi: { icon: "icons/pi.svg", tint: true },
+};
+
+/**
+ * Short names for directories, as fr's list shows them: each its last folder, with folders
+ * before it added one at a time while another directory would end the same way (~/a/api and
+ * ~/b/api are a/api and b/api). Under home, ~ counts as the first folder; a name that needs
+ * the whole path keeps its leading /. A Map from directory to name.
+ */
+export function shortDirectories(directories, home = "") {
+  const paths = [];
+  for (const dir of directories) {
+    if (paths.some((p) => p.dir === dir)) continue;
+    const shown = tilde(dir, home);
+    paths.push({ dir, parts: shown.split("/").filter(Boolean), depth: 1 });
+  }
+  const tail = (p) => p.parts.slice(Math.max(0, p.parts.length - p.depth)).join("/");
+  for (let deepened = true; deepened;) {
+    const counts = new Map();
+    for (const p of paths) counts.set(tail(p), (counts.get(tail(p)) ?? 0) + 1);
+    deepened = false;
+    for (const p of paths) {
+      if (counts.get(tail(p)) > 1 && p.depth < p.parts.length) {
+        p.depth += 1;
+        deepened = true;
+      }
+    }
+  }
+  return new Map(paths.map((p) => {
+    let name;
+    if (!p.dir) name = "";
+    else if (!p.parts.length) name = "/";
+    else if (p.depth >= p.parts.length && p.dir.startsWith("/") && !tilde(p.dir, home).startsWith("~")) name = `/${p.parts.join("/")}`;
+    else name = tail(p);
+    return [p.dir, name];
+  }));
+}
 
 /** Steps through [null, ...list] (null: all) by `by`, wrapping. */
 export function cycle(list, current, by = 1) {
