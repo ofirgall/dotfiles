@@ -133,9 +133,10 @@
                     "shell_focused": "#58cbe1",
                     "connector": "#5c6fae",
                     "header": "#194ca338",
-                    "header_divider": "#6594e71a",
+                    "header_divider": "#6594e738",
                     "done": "#3fb97f",
-                    "idle": "#3fb97fa6"
+                    "idle": "#3fb97fc4",
+                    "active_border": "#115d97ff"
                   },
                   "style": "cards",
                   "text_sizes": {
@@ -342,11 +343,12 @@
                 "blocked": "#cf1313",
                 "working": "#fa7900",
                 "done": "#3fb97f",
-                "idle": "#2b7b5a"
+                "idle": "#329066"
               },
               "inactive_dim": 42,
               "fg": "#11111b",
-              "glyph_font": "Nerdwand Mono"
+              "glyph_font": "Nerdwand Mono",
+              "active_fill": "#ffffff17"
             }
           }
         },

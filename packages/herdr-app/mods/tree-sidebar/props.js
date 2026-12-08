@@ -62,6 +62,8 @@ const COLOR_DERIVATION = {
   // A space's header band (main spaces and worktrees), fading out to the right, and the line under it.
   header: ["#194ca3", "38"],
   header_divider: ["#6594e7", "1a"],
+  // The active space's card border; unset: index_focused.
+  active_border: [],
 };
 export const COLOR_KEYS = Object.keys(COLOR_DERIVATION);
 
@@ -237,6 +239,7 @@ function deriveColors(raw, theme, warnings) {
       warnings.push(`colors.${key}: expected #rgb, #rrggbb or #rrggbbaa; using the theme color`);
     }
     const [themeKey, alpha] = COLOR_DERIVATION[key];
+    if (!themeKey) { out[key] = null; continue; }
     const base = themeKey.startsWith("#") ? themeKey : t[themeKey];
     out[key] = typeof base !== "string" || !base ? null : alpha && /^#[0-9a-fA-F]{6}$/.test(base) ? base + alpha : base;
   }

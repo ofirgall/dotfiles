@@ -15,7 +15,7 @@ export function tabStatus(agents, tabId, skip) {
   return mostUrgent(found);
 }
 
-export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null, review_color: "#f5c04a" };
+export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null, review_color: "#f5c04a", active_fill: null };
 
 /** raw: the mod's layout props. Invalid values fall back to the defaults. */
 export function resolveProps(raw) {
@@ -30,6 +30,8 @@ export function resolveProps(raw) {
     colors,
     dim: Math.min(100, Math.max(0, Math.round(dim))),
     fg: parseHex(p.fg) ? p.fg.trim() : null,
+    // The selected tab's fill (#rrggbb or #rrggbbaa); unset: the foreground at 7.5%.
+    activeFill: parseHex(p.active_fill) ? p.active_fill.trim() : null,
     reviewColor: typeof p.review_color === "string" && p.review_color.trim() ? p.review_color.trim() : DEFAULT_PROPS.review_color,
   };
 }

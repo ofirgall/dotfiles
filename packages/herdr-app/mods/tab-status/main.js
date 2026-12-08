@@ -178,9 +178,9 @@ export default class Tabs extends View {
     }
     this.flip.list("tabs", shown.map(tab => tab.id), 3);
     const pill = selected ? this.flip.place("tabs", selected) : null;
-    const fill = alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
-    const stop = (_e, cx) => cx.stop_propagation();
     const sp = resolveProps(props());
+    const fill = sp.activeFill ?? alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
+    const stop = (_e, cx) => cx.stop_propagation();
     const leadOf = (c) => panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
     const names = new Map(shown.map(c => [c.id, label(c, leadOf(c))]));
     const zoom = () => settings().zoom || 1;

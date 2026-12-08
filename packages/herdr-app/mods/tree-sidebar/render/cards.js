@@ -351,7 +351,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     // The active space's border: a ring just inside the card's own (the card clips at its border, as
     // the glow's ring), on every card, faded to 0 unless active.
     .child(div().id(`cards-focus-${n.id}`).absolute().top(0).left(0).size_full().rounded(radius)
-      .border_1().border_color(accent).opacity(n.active ? 1 : 0).transition("opacity", FADE))
+      .border_1().border_color(cfg.colors.active_border || accent).opacity(n.active ? 1 : 0).transition("opacity", FADE))
     .when(h.faded, (el) => el.opacity(0.45))
     .when(Boolean(h.drop), (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))
