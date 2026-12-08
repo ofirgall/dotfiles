@@ -3,12 +3,12 @@ name = "font-nerdwand-lyth"
 description = "Nerdwand Mono + Lyth Mono NFM, patched locally with single-cell Nerd Font icons (Ghostty uses Nerdwand)"
 requires = [{ name = "font-fontforge", when = 'os = "linux"' }, { name = "fontforge", when = 'os = "macos"' }, "font-ttfautohint", "uv", "git", "curl", "unzip", "build-essential"]
 
-# Both OSes. The font dir differs; `.nerdwand-plain-italic-kvwx` marks a finished patch run.
+# Both OSes. The font dir differs; `.nerdwand-plain-italic-ekvwx` marks a finished patch run.
 # TODO(dots-migration): replace with an archive/font provider once patched fonts can be declared (task 7.1)
 [providers.script]
 check = '''
 d="$HOME/Library/Fonts"; [ "$DOTS_OS" = macos ] || d="$HOME/.local/share/fonts/dots/font-nerdwand-lyth"
-[ -f "$d/.nerdwand-plain-italic-kvwx" ] && ls "$d"/NerdwandMono-*.ttf "$d"/LythMonoNFM-*.ttf >/dev/null 2>&1
+[ -f "$d/.nerdwand-plain-italic-ekvwx" ] && ls "$d"/NerdwandMono-*.ttf "$d"/LythMonoNFM-*.ttf >/dev/null 2>&1
 '''
 versionless = true
 timeout     = "40m"

@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 # Nerdwand Mono is patched locally with single-cell icons using Nordwand's nerd font script
 # (the patched font is not attached to releases).
 $NordwandVersion = '1.4.0'
-# The TTFs are built from source at the same commit as font-nerdwand-lyth, so italics can use plain k, v, w, x.
+# The TTFs are built from source at the same commit as font-nerdwand-lyth, so italics can use plain e, k, v, w, x.
 $NordwandRev = '6a58cb2c1cbc6a502a7a3df5dd37743bcced6e1c'
 # The 1.4.0 patch script crashes on glyphs added by the patcher, fixed later.
 $NordwandScriptVersion = '1.5.2'
@@ -26,8 +26,8 @@ try {
         git -c advice.detachedHead=false checkout -q FETCH_HEAD
         if ($LASTEXITCODE -ne 0) { throw 'git checkout failed' }
 
-        # Use the plain (slanted) k, v, w and x in italics instead of their alternate forms.
-        foreach ($letter in 'k', 'v', 'w', 'x') {
+        # Use the plain (slanted) e, k, v, w and x in italics instead of their alternate forms.
+        foreach ($letter in 'round\e', 'k', 'v', 'w', 'x') {
             $glyph = "src\glyphs\lowercase\${letter}_2.py"
             $text = Get-Content $glyph -Raw
             if (-not $text.Contains('    default_italic = True')) { throw "no default_italic in $glyph" }
@@ -60,7 +60,7 @@ try {
 
     Copy-FontsFrom "$tmp\nordwand\fonts\nerd-font"
     Register-UserFonts
-    New-Item -ItemType File -Force -Path (Join-Path (Get-UserFontDir) '.nerdwand-plain-italic-kvwx') | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path (Get-UserFontDir) '.nerdwand-plain-italic-ekvwx') | Out-Null
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
