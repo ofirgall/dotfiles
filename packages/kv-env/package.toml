@@ -9,7 +9,8 @@ requires = ["kv", "koala-config", "git", "curl"]
 # The version is the KoalaVim commit: `dots outdated` lists it when master moves, `dots upgrade` runs
 # `kv update` (it refuses a dirty checkout or one on another branch).
 [providers.script]
-check   = "kv check"
+# An old kv has no `check` and opens nvim on the word instead: probe with `kv help check` (exit 2 there).
+check   = "kv help check >/dev/null 2>&1 && kv check"
 version = "kv version"
 latest  = "kv latest"
 install = "kv install && kv update"
@@ -25,7 +26,7 @@ requires = ["kv", "koala-config", "git"]    # no curl on Windows
 
 [platform.windows.providers.script]
 shell   = "pwsh"
-check   = "kv check; exit $LASTEXITCODE"
+check   = "kv help check *> $null; if ($LASTEXITCODE -ne 0) { exit 1 }; kv check; exit $LASTEXITCODE"
 # kv installs fzy with MSYS2's pacman (`pacman -S fzy`), which is not on PATH.
 install = '''
 if (Test-Path 'C:\msys64\usr\bin\pacman.exe') { $env:PATH = "C:\msys64\usr\bin;$env:PATH" }

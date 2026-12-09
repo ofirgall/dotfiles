@@ -4,7 +4,10 @@ description = "KoalaVim launcher / env manager"
 bin = "kv"
 providers_only = true
 
-# Mac today runs a build from ~/workspace/personal/koala-monorepo/kv; git source shows `outdated` until reinstalled.
+# Pinned: kv-env needs `kv check/version/latest` (c615c7a). A pinned rev is part of the spec, so `dots apply`
+# reinstalls kv on a machine with another commit. Bump it when the dotfiles need a newer kv.
+# TODO(dots-migration): replace the hand bump with pin_on_commit (dotrobot openspec pin-config-dependencies).
 [providers.cargo]
 git = "https://github.com/KoalaVim/kv"
+rev = "c615c7a"
 git_fetch_with_cli = true
