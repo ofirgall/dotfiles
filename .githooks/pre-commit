@@ -16,4 +16,9 @@ fi
 for mod in packages/koala-config/KoalaConfig packages/zsh/zsh-conf packages/hyprland/hypr-dots packages/vscode/vscode-settings; do
     [ -e "$mod/.git" ] && git add "$mod"
 done
+
+# Raise min_rev of pin_on_commit packages to what this machine built (DOTS_NO_PIN=1 skips it).
+if command -v dots >/dev/null 2>&1; then
+    dots pin --from-build --staged || echo "dots pin --from-build failed; min_rev left as is"
+fi
 exit 0

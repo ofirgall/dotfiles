@@ -4,10 +4,12 @@ description = "KoalaVim launcher / env manager"
 bin = "kv"
 providers_only = true
 
-# Pinned: kv-env needs `kv check/version/latest` (c615c7a). A pinned rev is part of the spec, so `dots apply`
-# reinstalls kv on a machine with another commit. Bump it when the dotfiles need a newer kv.
-# TODO(dots-migration): replace the hand bump with pin_on_commit (dotrobot openspec pin-config-dependencies).
+# Follows master with a floor: `dots apply` reinstalls kv on a machine whose build is older than min_rev,
+# and the pre-commit hook raises min_rev to the kv this machine built (pin_on_commit).
 [providers.cargo]
 git = "https://github.com/KoalaVim/kv"
-rev = "c615c7a"
+branch = "master"
+# kv-env needs `kv check`, `kv version` and `kv latest` (c615c7a).
+min_rev = "c615c7a"
+pin_on_commit = true
 git_fetch_with_cli = true

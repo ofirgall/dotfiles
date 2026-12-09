@@ -12,6 +12,9 @@ requires = ["kv", "koala-config", "git", "curl"]
 # An old kv has no `check` and opens nvim on the word instead: probe with `kv help check` (exit 2 there).
 check   = "kv help check >/dev/null 2>&1 && kv check"
 version = "kv version"
+repo    = "~/.local/share/kvim-envs/main/lazy/KoalaVim"
+min_rev = "012e3c5"
+pin_on_commit = true
 latest  = "kv latest"
 install = "kv install && kv update"
 upgrade = "kv update"
@@ -26,6 +29,8 @@ requires = ["kv", "koala-config", "git"]    # no curl on Windows
 
 [platform.windows.providers.script]
 shell   = "pwsh"
+# kv keeps the env data in %LOCALAPPDATA%\kvim-envs\main-data (not checked on the PC yet).
+repo    = "~/AppData/Local/kvim-envs/main-data/lazy/KoalaVim"
 check   = "kv help check *> $null; if ($LASTEXITCODE -ne 0) { exit 1 }; kv check; exit $LASTEXITCODE"
 # kv installs fzy with MSYS2's pacman (`pacman -S fzy`), which is not on PATH.
 install = '''

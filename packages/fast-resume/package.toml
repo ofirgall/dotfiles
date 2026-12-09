@@ -13,6 +13,8 @@ requires = ["git", "rustup"]
 url    = "git@github.com:ofirgall/fast-resume.git"
 dst    = "~/workspace/personal/fast-resume"
 branch = "master"
+min_rev = "aaf9f84"
+pin_on_commit = true
 build  = "cargo install --locked --path ."
 check  = "test -x $HOME/.cargo/bin/fr"
 

@@ -13,6 +13,8 @@ providers_only = true
 url    = "git@github.com:ofirgall/dopamine.git"
 dst    = "~/workspace/personal/dopamine"
 branch = "master"
+min_rev = "4f67db6"
+pin_on_commit = true
 check  = "test -d /Applications/Dopamine.app"
 build  = """
 git remote get-url upstream >/dev/null 2>&1 || git remote add upstream https://github.com/digimezzo/dopamine.git
