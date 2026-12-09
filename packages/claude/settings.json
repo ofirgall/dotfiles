@@ -77,8 +77,8 @@
     },
     "claude-markdown-viewer": {
       "source": {
-        "source": "github",
-        "repo": "ofirgall/claude-markdown-viewer"
+        "source": "directory",
+        "path": "~/workspace/personal/claude-markdown-viewer"
       }
     }
   },

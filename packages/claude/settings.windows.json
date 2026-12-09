@@ -1,4 +1,13 @@
 {
+  "extraKnownMarketplaces": {
+    "claude-markdown-viewer": {
+      "source": {
+        "source": "github",
+        "repo": "ofirgall/claude-markdown-viewer",
+        "path": "__dots_delete__"
+      }
+    }
+  },
   "hooks": {
     "SessionStart": [
       {
