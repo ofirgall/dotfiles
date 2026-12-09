@@ -1,39 +1,41 @@
 // cmd-= / cmd-- (keys.json): terminal text bigger or smaller. cmd-shift-= / cmd-shift--: the app
 // (panels, sidebar, tabs) bigger or smaller with the terminal text kept as it is. cmd-0: both back
-// to 100% zoom, terminal text as it shows now. Edits settings.json, which the app applies live.
+// to the defaults (settings.json's). cmd-shift-0: make what shows now the default.
+// The steps last until Herdr quits (app.size): only the save writes settings.json.
 import { View, div } from "gpui-kit";
-import { appHome, exec, nextCommand, notify, readTextFile, writeTextFile } from "herdr";
-import { appStep, describe, terminalStep } from "./sizes.js";
+import { nextCommand, notify, run, settings } from "herdr";
+import { DEFAULT_FONT_SIZE, appStep, describe, terminalStep } from "./sizes.js";
 
 const STEPS = {
   "terminal-bigger": (p) => terminalStep(p, 1),
   "terminal-smaller": (p) => terminalStep(p, -1),
   "app-bigger": (p) => appStep(p, 1),
   "app-smaller": (p) => appStep(p, -1),
-  // Back to zoom 100%, the terminal text as big as it shows now.
-  "app-reset": (p) => ((p.zoom ?? 1) === 1 ? p : { ...p, zoom: 1, font_size: describe(p).terminal }),
 };
 
-async function apply(name) {
+// What the app runs with now: the zoom and the terminals' font size (px at zoom 1).
+const current = () => {
+  const s = settings() ?? {};
+  return { zoom: typeof s.zoom === "number" ? s.zoom : 1, font_size: typeof s.font_size === "number" ? s.font_size : DEFAULT_FONT_SIZE };
+};
+
+function apply(name) {
+  if (name === "app-reset") {
+    run("app.zoom_reset");
+    return notify({ title: "Sizes back to the default", level: "info", timeout: 1500 });
+  }
+  if (name === "save") {
+    run("app.zoom_save");
+    const d = describe(current());
+    return notify({ title: `Default size: app ${d.app}% · terminal ${d.terminal}px`, level: "info", timeout: 2000 });
+  }
   const step = STEPS[name];
   if (!step) return console.warn(`sizes: unknown command "${name}"`);
-  const file = `${appHome()}/settings.json`;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const raw = await readTextFile(file);
-    const person = raw ? JSON.parse(raw) : {};
-    const next = step(person);
-    if (next === person) return;
-    try {
-      await writeTextFile(file, JSON.stringify(next, null, 2) + "\n", raw);
-      // settings.json is a link into dotfiles: the app watches its folder, so touch the link to apply now.
-      await exec("touch", ["-h", file]);
-      const d = describe(next);
-      notify({ title: `App ${d.app}% · terminal ${d.terminal}px`, level: "info", timeout: 1500 });
-      return;
-    } catch (e) {
-      if (attempt === 2) notify({ title: "sizes: settings.json not saved", body: String(e?.message ?? e), level: "error" });
-    }
-  }
+  const now = current(), next = step(now);
+  if (next === now) return;
+  run("app.size", { zoom: next.zoom, font_size: next.font_size });
+  const d = describe(next);
+  notify({ title: `App ${d.app}% · terminal ${d.terminal}px`, level: "info", timeout: 1500 });
 }
 
 // No UI: a zero-size block in the layout keeps one copy shown so it gets key commands.
@@ -43,7 +45,7 @@ export default class Sizes extends View {
       for (;;) {
         const name = await nextCommand();
         try {
-          await apply(name);
+          apply(name);
         } catch (e) {
           console.warn(`sizes ${name}: ${e?.message ?? e}`);
         }

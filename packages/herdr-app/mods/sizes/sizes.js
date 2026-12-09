@@ -1,4 +1,4 @@
-// Pure: the settings.json edits behind the sizes keys. Zoom scales the whole app, terminals
+// Pure: the size steps behind the sizes keys, over { zoom, font_size } (the shape of settings.json). Zoom scales the whole app, terminals
 // included (a terminal shows at font_size × zoom), so app steps rescale font_size to keep the
 // terminal where it was, and terminal steps change font_size alone.
 

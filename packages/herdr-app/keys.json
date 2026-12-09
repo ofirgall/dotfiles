@@ -40,6 +40,7 @@
     "cmd-_": "sizes.app-smaller",
     "cmd--": "sizes.terminal-smaller",
     "cmd-0": "sizes.app-reset",
+    "cmd-shift-0": "sizes.save",
     "cmd-shift-=": "sizes.app-bigger",
     "cmd-shift--": "sizes.app-smaller",
     "cmd-1": "tab.select:1",

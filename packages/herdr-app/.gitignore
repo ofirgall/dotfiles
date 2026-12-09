@@ -1,6 +1,7 @@
-# Written into every mod folder by the app on start.
-mods/*/gpui-kit.d.ts
-mods/*/herdr.d.ts
+# Written by the app into every mod folder on start, and by gpui-shell next to every script
+# folder it runs (render/, test/, ...): generated from the running version, never edited.
+mods/**/gpui-kit.d.ts
+mods/**/herdr.d.ts
 
 # A reverse link dots makes to the app's AGENTS.md (its target is this machine's home).
 /AGENTS.md
