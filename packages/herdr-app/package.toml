@@ -46,12 +46,30 @@ path = ["~/AppData/Local/Programs/herdr-app"]
 # shared.json is the app's own state (shown layout, sidebar width, space colours, history), so it is not a link. On a
 # new machine it does not exist yet and the app would start on its built-in `main` layout: seed it with ours, once.
 # An existing shared.json is never touched (the layout is switched in the app: Layout menu or ctrl-shift-l).
+# shared.json: start on the ofir layout. window.json (the app's own record of its window) opens
+# maximized: the app has no fullscreen command, and it reopens as window.json says, so a windowed
+# state is turned into maximized on apply (bounds stay: un-maximizing goes back to them).
 [hooks]
-post_files = '''f="$HOME/.config/herdr-app/shared.json"; [ -e "$f" ] || printf '{"layout":"ofir"}\n' > "$f"'''
+post_files = '''
+d="$HOME/.config/herdr-app"; mkdir -p "$d"
+[ -e "$d/shared.json" ] || printf '{"layout":"ofir"}\n' > "$d/shared.json"
+w="$d/window.json"
+if [ -e "$w" ]; then
+  sed 's/"state": *"windowed"/"state": "maximized"/' "$w" > "$w.tmp" && mv "$w.tmp" "$w"
+else
+  printf '{"state":"maximized","bounds":[0.0,0.0,1280.0,820.0]}\n' > "$w"
+fi
+'''
 
 # Windows hooks run in PowerShell.
 [platform.windows.hooks]
-post_files = '''$f = Join-Path $HOME '.config\herdr-app\shared.json'; if (-not (Test-Path $f)) { New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; [IO.File]::WriteAllText($f, "{`"layout`":`"ofir`"}`n") }'''
+post_files = '''
+$d = Join-Path $HOME '.config\herdr-app'; New-Item -ItemType Directory -Force $d | Out-Null
+$f = Join-Path $d 'shared.json'; if (-not (Test-Path $f)) { [IO.File]::WriteAllText($f, "{`"layout`":`"ofir`"}`n") }
+$w = Join-Path $d 'window.json'
+if (Test-Path $w) { $t = [IO.File]::ReadAllText($w); $n = $t -replace '"state":\s*"windowed"', '"state": "maximized"'; if ($n -ne $t) { [IO.File]::WriteAllText($w, $n) } }
+else { [IO.File]::WriteAllText($w, "{`"state`":`"maximized`",`"bounds`":[0.0,0.0,1280.0,820.0]}`n") }
+'''
 
 # ~/.config/herdr-app is a REAL directory owned by the app (socket, data/, frame/, *.d.ts, telemetry,
 # window.json, shipped mods and layouts). Only the entries below are managed by dots. The app writes
