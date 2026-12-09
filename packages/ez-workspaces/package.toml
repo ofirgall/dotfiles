@@ -3,11 +3,23 @@ name = "ez-workspaces"
 description = "KoalaVim/ez-workspaces (`ez`) + per-OS config"
 bin = "ez"
 providers_only = true
+requires = ["git", "rustup"]
 
-# The Mac runs a build from ~/workspace/personal/koala-monorepo/ez-workspaces; a git source shows
-# `outdated` until reinstalled.
-[providers.cargo]
-git = "https://github.com/KoalaVim/ez-workspaces"
+# Built from a clone, held at min_rev or newer (`dots pin --from-build` raises it). https: the repo is
+# public and the dev bundle also runs in the sandbox, which has no ssh keys. e8844ee has the herdr
+# plugin's herdr-app backend (854852f) and its Windows fixes, which ez -a --on-enter herdr in the app's popups needs.
+[providers.git]
+url     = "https://github.com/KoalaVim/ez-workspaces.git"
+dst     = "~/workspace/personal/ez-workspaces"
+branch  = "main"
+min_rev = "e8844ee"
+pin_on_commit = true
+build   = "cargo install --locked --path ."
+check   = "test -x $HOME/.cargo/bin/ez"
+
+[platform.windows.providers.git]
+shell = "pwsh"
+check = "if (Test-Path \"$HOME\\.cargo\\bin\\ez.exe\") { exit 0 } else { exit 1 }"
 
 [[files]]
 src  = "linux/config.toml"
