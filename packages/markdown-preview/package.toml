@@ -9,5 +9,5 @@ requires = ["claude"]
 plugin        = "markdown-preview"
 marketplace   = "claude-markdown-viewer"
 source        = { github = "ofirgall/claude-markdown-viewer" }
-min_rev       = "206f930"
+min_rev       = "6c061d1"
 pin_on_commit = true
