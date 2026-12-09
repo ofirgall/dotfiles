@@ -1,0 +1,11 @@
+schema = 1
+name = "llvm"
+description = "LLVM (libclang): bindgen in the herdr-app build needs it on Windows"
+when = 'os = "windows"'
+
+[providers.winget]
+id = "LLVM.LLVM"
+
+# bindgen finds libclang.dll through LIBCLANG_PATH (the herdr-app fork's CI sets the same).
+[env]
+vars = { LIBCLANG_PATH = "C:/Program Files/LLVM/bin" }

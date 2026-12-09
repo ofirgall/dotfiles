@@ -12,4 +12,6 @@ packages = [
   "herdr-zig", "herdr", "herdr-last-tab",
   "herdr-nvim-aware", "extrakto-herdr", "herdr-automatic-rename", "herdr-navigator",
   "herdr-pr-tracker",
+  # Herdr 2 desktop app (built from source)
+  "herdr-app",
 ]

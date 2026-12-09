@@ -1,13 +1,15 @@
 schema = 1
 name = "herdr-app"
 description = "Herdr 2 desktop app config: settings, keys, ofirkai theme, ofir layout and personal mods (port of the herdr TUI config)"
-# TODO(dots-windows): the app home is %APPDATA%\herdr-app there; link the same files once the PC runs Herdr 2.
-when = 'os = "macos"'
+# macOS, Windows and desktop Linux (gui: not the docker or remote profiles). The app home is
+# ~/.config/herdr-app on every OS, Windows included (mods.rs: $HERDR_APP_HOME, else $XDG_CONFIG_HOME, else ~/.config).
+when = 'gui'
 requires = ["git", "rustup", "herdr-zig", "herdr-core"]
 
 # Built from our fork's working clone. dots pulls master only when the clone is clean and on master, otherwise
-# builds it as it is; `make install` (fork-only) inits vendor/ghostty and runs scripts/install-macos, which
-# builds with $ZIG (herdr-zig) and installs ~/Applications/Herdr.app plus ~/.local/bin/herdr-app.
+# builds it as it is; `make install` (fork-only) inits vendor/ghostty and runs scripts/install-macos (macOS) or
+# scripts/install-linux, which build with $ZIG (herdr-zig). macOS installs ~/Applications/Herdr.app plus
+# ~/.local/bin/herdr-app; Linux links ~/.local/bin/herdr-app to the checkout's release build (keep the clone there).
 [providers.git]
 url    = "git@github.com:ofirgall/herdr-app.git"
 dst    = "~/workspace/personal/herdr-app"
@@ -17,11 +19,39 @@ pin_on_commit = true
 build  = "make install"
 check  = "test -x $HOME/Applications/Herdr.app/Contents/MacOS/Herdr"
 
+# Linux: the build needs X11/Wayland/Vulkan dev packages (the fork's CI list) and a Vulkan driver at runtime.
+[platform.linux]
+requires = ["git", "rustup", "herdr-zig", "herdr-core", "herdr-app-linux-deps"]
+
+[platform.linux.providers.git]
+check = "test -x $HOME/.local/bin/herdr-app"
+
+# Windows: `make install` picks install-linux there, so run the fork's install-windows.ps1 directly. It builds
+# with $ZIG and $LIBCLANG_PATH (llvm), copies herdr-app.exe to %LOCALAPPDATA%\Programs\herdr-app (renaming the
+# old folder, so a running app survives), adds that folder to the user PATH and a Start menu shortcut.
+[platform.windows]
+requires = ["git", "rustup", "herdr-zig", "herdr-core", "llvm"]
+
+[platform.windows.providers.git]
+shell = "pwsh"
+build = '''
+git submodule update --init --recursive; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+& ./scripts/install-windows.ps1
+'''
+check = "if (Test-Path \"$env:LOCALAPPDATA\\Programs\\herdr-app\\herdr-app.exe\") { exit 0 } else { exit 1 }"
+
+[platform.windows.env]
+path = ["~/AppData/Local/Programs/herdr-app"]
+
 # shared.json is the app's own state (shown layout, sidebar width, space colours, history), so it is not a link. On a
 # new machine it does not exist yet and the app would start on its built-in `main` layout: seed it with ours, once.
 # An existing shared.json is never touched (the layout is switched in the app: Layout menu or ctrl-shift-l).
 [hooks]
 post_files = '''f="$HOME/.config/herdr-app/shared.json"; [ -e "$f" ] || printf '{"layout":"ofir"}\n' > "$f"'''
+
+# Windows hooks run in PowerShell.
+[platform.windows.hooks]
+post_files = '''$f = Join-Path $HOME '.config\herdr-app\shared.json'; if (-not (Test-Path $f)) { New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null; [IO.File]::WriteAllText($f, "{`"layout`":`"ofir`"}`n") }'''
 
 # ~/.config/herdr-app is a REAL directory owned by the app (socket, data/, frame/, *.d.ts, telemetry,
 # window.json, shipped mods and layouts). Only the entries below are managed by dots. The app writes
@@ -163,9 +193,11 @@ poke = true
 [[files]]
 src = "bin/ofir-link"
 dst = "~/.local/bin/ofir-link"
+when = 'not(os = "windows")'    # a bash script; Windows has no ofir-link yet
 
 # Claude SessionStart and SubagentStart hook (registered in packages/claude/settings.json): publishes the transcript path as an
 # hc label so tree-sidebar can show subagents and background shells.
 [[files]]
 src = "hooks/herdr-transcript.sh"
 dst = "~/.claude/hooks/herdr-transcript.sh"
+when = 'not(os = "windows")'    # claude/settings.json registers it with a macOS path

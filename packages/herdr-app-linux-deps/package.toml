@@ -1,0 +1,17 @@
+schema = 1
+name = "herdr-app-linux-deps"
+description = "Build packages for herdr-app on Linux (the fork's CI list: clang, X11/Wayland, Vulkan, fontconfig)"
+when = 'os = "linux"'
+
+# TODO(dots-migration): one apt package each once these are worth their own packages; one apt-get keeps it short.
+[providers.script]
+versionless = true
+needs_root = true
+check   = '''
+dpkg -s pkg-config clang libclang-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+  libvulkan-dev mesa-vulkan-drivers libfontconfig-dev libfreetype-dev >/dev/null 2>&1
+'''
+install = '''
+apt-get install -y --no-install-recommends pkg-config clang libclang-dev libxcb1-dev libxkbcommon-dev \
+  libxkbcommon-x11-dev libwayland-dev libvulkan-dev mesa-vulkan-drivers libfontconfig-dev libfreetype-dev
+'''
