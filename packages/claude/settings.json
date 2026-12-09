@@ -88,7 +88,7 @@
   "modelSettings": {
     "claude-opus-5-5": {
       "effortLevel": "medium",
-      "autoCompactWindow": 300000
+      "autoCompactWindow": 400000
     }
   },
   "pluginConfigs": {
