@@ -31,8 +31,6 @@ src = "statusline-command.sh"
 dst = "~/.claude/statusline-command.sh"
 
 # settings.json `extraKnownMarketplaces.ofir-mods.source.path` points here (was an absolute repo path).
-# `claude-markdown-viewer` is a directory marketplace on the mdp clone, so the plugin is the commit `mdp`'s
-# min_rev holds (Windows has no mdp: settings.windows.json keeps the GitHub source there).
 # TODO(dots-migration): verify Claude expands `~` in that path, else render settings.json with a
 # `[[files.set]]` for it (task 5.4 / gap G18)
 [[files]]
