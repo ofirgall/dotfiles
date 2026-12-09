@@ -20,5 +20,14 @@ fetch   = { url = "https://bun.sh/install" }
 [env]
 path = ["~/.bun/bin"]
 
-[providers.winget]
-id = "Oven-sh.Bun"
+# Windows: bun's own installer (install.ps1) into ~/.bun/bin, like Linux. winget 1.30 cannot install Oven-sh.Bun
+# (the portable zip nests bun.exe: "Hash not found for hardlink target", 0x8a150052), seen on the PC 2026-12-09.
+# -NoPathUpdate/-NoCompletions: dots owns PATH ([env] above) and the PowerShell profile.
+[platform.windows.providers.script]
+when    = 'os = "windows"'    # the base script provider is Linux-only
+shell   = "pwsh"
+check   = "if (Test-Path \"$HOME\\.bun\\bin\\bun.exe\") { exit 0 } else { exit 1 }"
+version = "& \"$HOME\\.bun\\bin\\bun.exe\" --version"
+install = "& ([scriptblock]::Create((Get-Content -Raw {fetched}))) -NoPathUpdate -NoCompletions"
+upgrade = "& \"$HOME\\.bun\\bin\\bun.exe\" upgrade; exit $LASTEXITCODE"
+fetch   = { url = "https://bun.sh/install.ps1" }

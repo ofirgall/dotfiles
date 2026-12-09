@@ -32,7 +32,7 @@ All keybindings are Linux/Hyprland-native — macOS achieves parity via a Karabi
 
 ## Repo Structure
 
-The repo is a [dots](https://github.com/ofirgall/dots-manager) repo: packages, bundles and machine profiles. See
+The repo is a [dots](https://github.com/ofirgall/dotrobot) repo: packages, bundles and machine profiles. See
 [MIGRATION.md](MIGRATION.md) for how it was migrated from the old dotbot layout and what is still open.
 
 ```
@@ -82,7 +82,7 @@ Submodules live inside their package: `packages/zsh/zsh-conf`, `packages/koala-c
 
 ## Install
 
-Install [dots](https://github.com/ofirgall/dots-manager), then bootstrap and pick a profile:
+Install [dots](https://github.com/ofirgall/dotrobot), then bootstrap and pick a profile:
 
 ```bash
 dots init --from ofirgall/dotfiles     # clone the repo (with submodules) and write machine.toml: choose a profile
@@ -137,5 +137,5 @@ make foreach CMD='<cmd>'    # Run a command in each submodule
 make plan / make apply      # dots plan / dots apply
 ```
 
-Configs are deployed by [dots](https://github.com/ofirgall/dots-manager) (`dots.toml`, `bundles/`, `packages/`) on
+Configs are deployed by [dots](https://github.com/ofirgall/dotrobot) (`dots.toml`, `bundles/`, `packages/`) on
 macOS, Linux and Windows. Until the tag `before-dotrobot` they were deployed by [Dotbot](https://github.com/anishathalye/dotbot).

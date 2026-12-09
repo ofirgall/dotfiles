@@ -15,5 +15,5 @@ fetch   = { url = "https://claude.ai/install.sh" }
 shell   = "pwsh"
 check   = "if (Test-Path \"$HOME\\.local\\bin\\claude.exe\") { exit 0 } else { exit 1 }"
 version = "((& \"$HOME\\.local\\bin\\claude.exe\" --version) -split ' ')[0]"
-install = "Get-Content -Raw '{fetched}' | Invoke-Expression"
+install = "Get-Content -Raw {fetched} | Invoke-Expression"
 fetch   = { url = "https://claude.ai/install.ps1" }

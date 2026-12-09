@@ -17,5 +17,5 @@ when    = 'os = "windows"'
 shell   = "pwsh"
 check   = "if (Test-Path \"$HOME\\.local\\bin\\uv.exe\") { exit 0 } else { exit 1 }"
 version = "((& \"$HOME\\.local\\bin\\uv.exe\" --version) -split ' ')[1]"
-install = "$env:UV_NO_MODIFY_PATH = '1'; Get-Content -Raw '{fetched}' | Invoke-Expression"
+install = "$env:UV_NO_MODIFY_PATH = '1'; Get-Content -Raw {fetched} | Invoke-Expression"
 fetch   = { url = "https://astral.sh/uv/install.ps1" }

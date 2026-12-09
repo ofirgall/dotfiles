@@ -1,7 +1,7 @@
 # Dotfiles - Agent Guide
 
 Cross-platform dotfiles for a vim-centric, tiling WM, terminal-first workflow. See `README.md` for user-facing docs.
-The repo is a [dots](https://github.com/ofirgall/dots-manager) repo (`dots.toml`): `MIGRATION.md` records how it was
+The repo is a [dots](https://github.com/ofirgall/dotrobot) repo (`dots.toml`): `MIGRATION.md` records how it was
 migrated from dotbot and what is still open.
 
 ## Repo Layout
