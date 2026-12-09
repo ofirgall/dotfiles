@@ -1,0 +1,10 @@
+schema = 1
+name = "question-frame"
+description = "Claude Code mod: rounded Catppuccin mauve frame around Claude's question dialog"
+# The ofir-mods marketplace is ~/.claude/mods, which the claude package links.
+requires = ["claude"]
+
+[providers.claude-plugin]
+plugin      = "question-frame"
+marketplace = "ofir-mods"
+source      = { directory = "~/.claude/mods" }

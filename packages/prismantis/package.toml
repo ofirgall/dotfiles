@@ -1,0 +1,11 @@
+schema = 1
+name = "prismantis"
+description = "Claude Code plugin: prismantis (terminal rendering of markdown, diagrams and figures)"
+requires = ["claude"]
+
+[providers.claude-plugin]
+plugin        = "prismantis"
+marketplace   = "prismantis"
+source        = { github = "ofirgall/prismantis" }
+min_rev       = "032b767"
+pin_on_commit = true

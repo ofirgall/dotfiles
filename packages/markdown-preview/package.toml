@@ -1,0 +1,13 @@
+schema = 1
+name = "markdown-preview"
+description = "Claude Code plugin: live Markdown view of the conversation (claude-markdown-viewer)"
+requires = ["claude"]
+
+# Developed in ~/workspace/personal/claude-markdown-viewer and installed from GitHub; the pre-commit
+# hook raises min_rev to the commit this machine's ~/.claude installed.
+[providers.claude-plugin]
+plugin        = "markdown-preview"
+marketplace   = "claude-markdown-viewer"
+source        = { github = "ofirgall/claude-markdown-viewer" }
+min_rev       = "206f930"
+pin_on_commit = true

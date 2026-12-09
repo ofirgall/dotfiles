@@ -4,6 +4,8 @@ description = "AI coding agents (claude, codex, cursor, pi) and the herdr worksp
 packages = [
   # claude
   "claude-code", "claude", "claude-swap", "graphifyy",
+  # Claude Code plugins (claude-plugin provider: every config dir, cswap profiles included)
+  "markdown-preview", "prismantis", "question-frame",
   # codex, cursor
   "codex", "cursor", "cursor-agent",
   # pi
