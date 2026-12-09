@@ -1,0 +1,12 @@
+schema = 1
+name = "strawberry-perl"
+description = "Strawberry Perl: a full perl for builds that compile OpenSSL from source (openssl-src) on Windows"
+when = 'os = "windows"'
+
+[providers.winget]
+id = "StrawberryPerl.StrawberryPerl"
+
+# Git for Windows' MSYS perl, first on PATH, lacks Locale::Maketext::Simple, so OpenSSL's Configure fails.
+# openssl-src reads OPENSSL_SRC_PERL first; PATH keeps Git's perl for everything else.
+[env]
+vars = { OPENSSL_SRC_PERL = "C:/Strawberry/perl/bin/perl.exe" }

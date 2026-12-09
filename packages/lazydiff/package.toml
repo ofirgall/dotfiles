@@ -3,7 +3,7 @@ name = "lazydiff"
 description = "Ataraxy-Labs/lazydiff"
 bin = "lazydiff"
 providers_only = true
-requires = [{ name = "libdbus-1-dev", when = 'os = "linux"' }]
+requires = [{ name = "libdbus-1-dev", when = 'os = "linux"' }, { name = "strawberry-perl", when = 'os = "windows"' }]
 
 [providers.cargo]
 git = "https://github.com/Ataraxy-Labs/lazydiff"

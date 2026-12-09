@@ -3,11 +3,14 @@ description = "Windows dev tooling: KoalaVim, node/bun, TUIs, gh and extensions 
 
 packages = [
   # editor
-  "koala-config", "kv", "kv-env", "lemmy-help",
+  "koala-config", "kv", "kv-env", "lemmy-help", "koala-cli",
   # toolchains
-  "node", "bun",
+  "node", "bun", "cargo-config",
   # CLIs
   "bottom", "du-dust", "igrep", "tuitab", "lumen", "ftdv", "hunk", "yazi", "ez-workspaces",
+  "lazydiff", "mermaid-rs-renderer", "mermaid-cli", "openspec", "shell-gpt",
   # github
-  "gh", "gh-dash", "gh-enhance",
+  "gh", "gh-dash", "gh-enhance", "gh-stack",
+  # ~/playgrounds scratch dirs
+  "playgrounds",
 ]
