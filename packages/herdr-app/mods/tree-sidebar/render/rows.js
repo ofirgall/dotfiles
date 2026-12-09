@@ -4,6 +4,7 @@
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { segment } from "./segment.js";
+import { nestZone } from "./cards.js";
 
 export const LINE_H = 22;
 export const GAP_H = 8;
@@ -34,7 +35,7 @@ function leading(segs) {
 
 /**
  * Draws one space or agent row.
- * ctx = { theme, cfg, lines: Segment[][], idPrefix, focused, drop: "above"|"below"|null, faded,
+ * ctx = { theme, cfg, lines: Segment[][], idPrefix, focused, drop: "above"|"below"|"nest"|null, faded,
  *         toggle: { expanded: boolean }|null, trailing: Element[] (end of line 1), extra: [{before, body}] (more lines), link: (seg) ctx extras, on: { down, up, click, menu, toggle } }
  */
 export function treeRow(row, ctx) {
@@ -76,7 +77,8 @@ export function treeRow(row, ctx) {
 
   const el = h_flex().id(ctx.idPrefix).relative().flex_none().w_full().min_w(0)
     .when(ctx.faded, (e) => e.opacity(0.5))
-    .when(ctx.drop, (e) => e.child(div().absolute().left(0).right(0).h(2).bg(theme.accent).when(ctx.drop === "below", (l) => l.bottom(0)).when(ctx.drop === "above", (l) => l.top(0))))
+    .when(ctx.drop === "above" || ctx.drop === "below", (e) => e.child(div().absolute().left(0).right(0).h(2).bg(theme.accent).when(ctx.drop === "below", (l) => l.bottom(0)).when(ctx.drop === "above", (l) => l.top(0))))
+    .when(ctx.drop === "nest", (e) => e.child(nestZone(theme).rounded_r(6)))
     .child(before).child(hl);
   if (on.down) el.on_mouse_down("left", on.down);
   if (on.up) el.on_mouse_up("left", on.up);

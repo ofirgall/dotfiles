@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace, moveKey } from "../worktree-spaces.js";
+import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting, moveKey } from "../worktree-spaces.js";
 import { agent, space } from "./tree-fixtures.js";
 
 const REPO = "/w/drift/.git";
@@ -65,5 +65,45 @@ describe("meta", () => {
     expect(foldersOf(v)).toEqual({ n: "/w/x" });
     expect(withWorktreeSpace(null, "n", "p", "/f")).toEqual({ v: 1, spaces: { n: { parent: "p", folder: "/f" } } });
     expect(parentsOf(null)).toEqual({});
+  });
+});
+
+describe("dragging spaces into and out of nestings", () => {
+  // main > [a > [a2], b]; other > [c]; lone
+  const nodes = [
+    { id: "main", depth: 0, parent: null }, { id: "a", depth: 1, parent: "main" }, { id: "a2", depth: 2, parent: "a" },
+    { id: "b", depth: 1, parent: "main" }, { id: "other", depth: 0, parent: null }, { id: "c", depth: 1, parent: "other" },
+    { id: "lone", depth: 0, parent: null },
+  ];
+  test("a nested space dropped on a top-level row of another group leaves its nesting", () => {
+    expect(dropNesting(nodes, "a2", "lone")).toEqual({ parent: false });
+    expect(dropNesting(nodes, "b", "other")).toEqual({ parent: false });
+  });
+  test("a space dropped on a nested row joins that row's parent", () => {
+    expect(dropNesting(nodes, "lone", "c")).toEqual({ parent: "other" });
+    expect(dropNesting(nodes, "a2", "b")).toEqual({ parent: "main" });
+    expect(dropNesting(nodes, "b", "c")).toEqual({ parent: "other" });
+  });
+  test("reorders stay reorders", () => {
+    expect(dropNesting(nodes, "a", "b")).toBeNull(); // siblings
+    expect(dropNesting(nodes, "b", "main")).toBeNull(); // its own group's head
+    expect(dropNesting(nodes, "lone", "other")).toBeNull(); // two top-level rows
+    expect(dropNesting(nodes, "a", "a2")).toBeNull(); // under itself
+    expect(dropNesting(nodes, "x", "a")).toBeNull();
+  });
+  test("dropped on the right side, a space hangs under that row", () => {
+    expect(dropNesting(nodes, "lone", "other", true)).toEqual({ parent: "other" });
+    expect(dropNesting(nodes, "lone", "c", true)).toEqual({ parent: "c" });
+    expect(dropNesting(nodes, "c", "a2", true)).toEqual({ parent: "a2" });
+    expect(dropNesting(nodes, "b", "main", true)).toBeNull(); // already under it
+    expect(dropNesting(nodes, "main", "a2", true)).toBeNull(); // inside itself
+    expect(dropNesting(nodes, "a", "a", true)).toBeNull();
+  });
+  test("the meta remembers a parent or the top, and drops the other", () => {
+    const v = { v: 1, spaces: { a: { parent: "p", folder: "/f" }, b: { root: true } } };
+    expect(withNesting(v, "a", false).spaces.a).toEqual({ folder: "/f", root: true });
+    expect(withNesting(v, "b", "main").spaces.b).toEqual({ parent: "main" });
+    expect(parentsOf(withNesting(v, "a", false))).toEqual({ a: false, b: false });
+    expect(withWorktreeSpace(v, "b", "q", "/g").spaces.b).toEqual({ parent: "q", folder: "/g" });
   });
 });

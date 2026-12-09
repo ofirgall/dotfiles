@@ -214,4 +214,10 @@ describe("nested worktree spaces", () => {
     const loop = buildTree({ spaces, git, parents: { a: "b", b: "a" } });
     expect(loop.map((n) => n.id).sort()).toEqual(["a", "b", "main"]);
   });
+
+  test("a linked worktree dragged out of its repo's group stays at the top", () => {
+    const spaces = [space("main"), space("a"), space("b")];
+    const git = { main: gitInfo(R, false), a: gitInfo(R, true), b: gitInfo(R, true) };
+    expect(buildTree({ spaces, git, parents: { a: false } }).map((n) => [n.id, n.depth])).toEqual([["main", 0], ["b", 1], ["a", 0]]);
+  });
 });

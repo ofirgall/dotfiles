@@ -140,7 +140,8 @@ export function buildTree({
 /**
  * nestSpaces(items, { idOf, gitOf, parentOf }) -> [{ item, depth, last, parent }] in display order.
  *
- * A space hangs under the space `parentOf(item)` names (a worktree an agent moved into, made a
+ * A space whose `parentOf(item)` is false stays a root (dragged out of its nesting). Otherwise
+ * a space hangs under the space `parentOf(item)` names (a worktree an agent moved into, made a
  * space of its own under the space it started in), when that space is listed and no loop
  * forms; otherwise a linked worktree hangs under the first main checkout of its repo; the
  * rest are roots. Children keep the items' order. `last`: the last among its siblings
@@ -157,6 +158,7 @@ export function nestSpaces(items, { idOf, gitOf, parentOf = () => null }) {
   for (const it of items) {
     const id = idOf(it);
     const p = parentOf(it);
+    if (p === false) continue; // dragged out of its nesting: a root
     if (p && p !== id && byId.has(p)) { up.set(id, p); continue; }
     const g = gitOf(it);
     if (g && g.linked && mainOf.has(g.repo)) up.set(id, mainOf.get(g.repo));

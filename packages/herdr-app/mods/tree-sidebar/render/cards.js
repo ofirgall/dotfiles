@@ -329,6 +329,13 @@ function summaryDots(t, cfg, agents) {
       .when(count > 1, (el) => el.child(div().text_size(cfg.text_sizes.summary).font_family(MONO).text_color(t.dim).child(String(count))))));
 }
 
+/** The nest mark: the right third of a space's card or row, lit, saying the drop nests under it. */
+export function nestZone(t) {
+  return div().absolute().top(0).right(0).h_full().w_1_3().flex().items_center().justify_center()
+    .bg(alpha(t.accent, 0.16)).border_l_2().border_color(t.accent)
+    .text_size(11).font_family(MONO).font_weight(700).text_color(t.accent).child("↳ nest");
+}
+
 /** One space's card. `sub`: a worktree card under its main space's. */
 function spaceCard(t, cfg, n, ctx, sub) {
   const accent = cfg.colors.index_focused || t.accent;
@@ -384,7 +391,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .child(div().id(`cards-focus-${n.id}`).absolute().top(0).left(0).size_full().rounded(radius)
       .border_1().border_color(cfg.colors.active_border || accent).opacity(n.active ? 1 : 0).transition("opacity", FADE))
     .when(h.faded, (el) => el.opacity(0.45))
-    .when(Boolean(h.drop), (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
+    .when(h.drop === "above" || h.drop === "below", (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))
     .on_mouse_down("left", h.down)
     .on_mouse_up("left", h.up)
@@ -400,6 +407,9 @@ function spaceCard(t, cfg, n, ctx, sub) {
     const last = n.agents.length - 1;
     card.child(v_flex().children(n.agents.map((a, i) => slide(ctx, agentRow(t, cfg, a, ctx, n, i === last ? radius - 1 : 0).when(i === last, (el) => el.pb(3)), key, a.address))));
   }
+  // Dropping under this space: its right third (where the drag is) lit as the nest zone, over
+  // everything the card draws.
+  if (h.drop === "nest") card.child(nestZone(t));
   return card;
 }
 
@@ -411,6 +421,8 @@ function spaceCard(t, cfg, n, ctx, sub) {
  */
 /** Space between a space's card and its worktree cards (px). */
 export const CARD_GAP = 10;
+/** How far each level of worktree cards is indented (px): its elbow's width. */
+export const CARD_INDENT = 18;
 
 export function cardGroup({ main, worktrees }, ctx) {
   return cardBranch(main, nestCards(worktrees), ctx, false);
@@ -438,18 +450,19 @@ function creatingCard(t, cfg, c) {
  *  A main space also gets the "creating" cards of ez jobs making worktrees of its repo, last. */
 function cardBranch(node, children, ctx, sub) {
   const { t, cfg } = ctx;
-  const group = v_flex().gap(CARD_GAP).min_w(0).child(spaceCard(t, cfg, node, ctx, sub));
+  // Every card slides from where it was drawn, also into or out of a nesting (main.js's Flip, one
+  // list of all the cards: each card is followed by CARD_GAP, in a group or after it).
+  const card = spaceCard(t, cfg, node, ctx, sub);
+  const group = v_flex().gap(CARD_GAP).min_w(0).child(ctx.cardsKey ? slide(ctx, card, ctx.cardsKey, node.id) : card);
   const pending = sub ? [] : (ctx.creatingUnder?.(node) ?? []);
   children = [...children, ...pending.map((c) => ({ creating: c }))];
-  // Worktree cards slide when their spaces move (main.js's Flip).
-  const key = `branch:${node.id}`, idOf = (c) => c.creating ? `creating:${c.creating.id}` : c.node.id;
-  ctx.flip?.list(key, children.map(idOf), CARD_GAP);
+  const idOf = (c) => c.creating ? `creating:${c.creating.id}` : c.node.id;
   children.forEach((c, i) => {
     const last = i === children.length - 1;
     const line = cfg.colors.connector || alpha(t.foreground, 0.14);
     // The elbow and rail reach up and down through the gap to meet the cards around them.
-    group.child(slide(ctx, h_flex().id(`cards-branch-${idOf(c)}`).items_start().min_w(0), key, idOf(c))
-      .child(div().relative().flex_none().w(18).self_stretch()
+    group.child(h_flex().id(`cards-branch-${idOf(c)}`).items_start().min_w(0)
+      .child(div().relative().flex_none().w(CARD_INDENT).self_stretch()
         .child(div().absolute().left(11).top(-CARD_GAP).w(7).h(13 + CARD_GAP).border_l(1).border_b(1).rounded_bl(6).border_color(line))
         .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-CARD_GAP).w(1).bg(line))))
       .child(div().flex_1().min_w(0).child(c.creating ? creatingCard(t, cfg, c.creating) : cardBranch(c.node, c.children, ctx, true))));

@@ -12,7 +12,7 @@ import { platform } from "os";
 import { resolveProps } from "./props.js";
 import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows, nestSpaces } from "./tree.js";
-import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace } from "./worktree-spaces.js";
+import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting } from "./worktree-spaces.js";
 import { jumpNumbers, agentLabels } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
@@ -23,13 +23,15 @@ import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
-import { cardGroup, cardActivity } from "./render/cards.js";
+import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
 import { cardGroups, reviewsBySpace } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
 const ACTIVITY_ENABLED = true;
 const META_DOC = "ofir.space-meta";
+// A drag past this share of a row's width drops the space under that row (nests it).
+const NEST_ZONE = 2 / 3;
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -118,6 +120,7 @@ export default class TreeSidebar extends View {
     this.born = {};
     this.pressed = null;
     this.over = null;
+    this.under = false; // dragging over the right side of a row: drop under it
     this.scroll = ScrollHandle.new(); // the list's position: the active space is brought into view through it
     this.rowIndex = new Map(); // row key -> its place among the list's children (headers and rows)
     this.tree = []; // the tree as last drawn: key commands plan over it
@@ -653,6 +656,46 @@ export default class TreeSidebar extends View {
     });
   }
 
+  // A space dropped on another. On the row's right side (`under`) it hangs under that space, as
+  // its first child; else it takes the row's place, joining the row's nesting when the row is
+  // nested, or leaving its own when dropped on a top-level row of another group. The meta changes
+  // here first, so ordering doesn't pull the space back while the doc write is on its way.
+  dropSpace(from, onto, under, cx) {
+    const nest = dropNesting(this.tree ?? [], from, onto, under);
+    if (under && !nest) return;
+    if (nest) {
+      this.setMeta(withNesting(this.meta, from, nest.parent));
+      cx.spawn(async (cx) => {
+        try { this.setMeta(await this.doc.update(META_DOC, (v) => withNesting(v, from, nest.parent))); }
+        catch (e) { this.warn(`nesting ${from} under ${nest.parent || "the top"} failed: ${e.message ?? e}`); }
+        cx.notify();
+      });
+    }
+    const ids = spaces().map((x) => x.id);
+    const at = ids.indexOf(onto), was = ids.indexOf(from);
+    if (at === -1 || was === -1) return;
+    // Under: right after the space (indexes count with `from` taken out); else in its place.
+    const index = under ? (was < at ? at : at + 1) : at;
+    if (index !== was) run("space.move", { id: from, index: index + 1 });
+  }
+
+  // Dragging over space `s`: which space it would land on, and whether on its right side (under).
+  hoverSpace(s, e, cx) {
+    if (this.pressed === null) return;
+    const source = spaces().find((x) => x.id === this.pressed);
+    const over = source && (source.machine ?? null) === (s.machine ?? null) ? s.id : null;
+    const under = over !== null && over !== this.pressed && Boolean(e?.local_position && e?.bounds?.width)
+      && e.local_position.x > e.bounds.width * NEST_ZONE;
+    if (this.over !== over || this.under !== under) { this.over = over; this.under = under; cx.notify(); }
+  }
+
+  // The drop mark on space `s`: "nest" (under it), "above"/"below" (its place) or null.
+  dropMark(s, fromIndex) {
+    if (this.pressed === null || this.over !== s.id || this.pressed === s.id) return null;
+    if (this.under) return dropNesting(this.tree ?? [], this.pressed, s.id, true) ? "nest" : null;
+    return fromIndex < spaces().findIndex((x) => x.id === s.id) ? "below" : "above";
+  }
+
   toggleExpanded(node, cx) {
     this.expanded = { ...this.expanded, [node.id]: !node.expanded };
     writeJson("tree.expanded", this.expanded);
@@ -734,33 +777,25 @@ export default class TreeSidebar extends View {
           glyphs: cfg.status_glyphs, colors: cfg.colors, theme: t,
         });
         if (!lines.length) lines = [[{ kind: "text", token: "name", text: s.name, frames: null, color: null, bold: false, dim: false, link: null }]];
-        const idx = s.position - 1;
-        const dropping = this.pressed !== null && this.over === s.id && this.pressed !== s.id;
         out.push([treeRow(row, {
           theme: t, cfg, lines, idPrefix: `space-${s.id}`,
           faded: this.pressed === s.id && this.over !== s.id,
-          drop: dropping ? (fromIndex < idx ? "below" : "above") : null,
+          drop: this.dropMark(s, fromIndex),
           toggle: cfg.agent_children !== "off" && s.agents.length > 0 ? { expanded: s.expanded } : null,
           on: {
-            down: () => { this.pressed = s.id; this.over = s.id; },
+            down: () => { this.pressed = s.id; this.over = s.id; this.under = false; },
             move: null,
             up: (_e, cx) => {
-              const from = this.pressed, over = this.over;
-              this.pressed = null; this.over = null;
-              if (from !== null && over === s.id && from !== s.id) {
-                const index = spaceIndex(s.id);
-                if (index !== -1) run("space.move", { id: from, index: index + 1 });
-              } else if (from === s.id) run("space.select", { id: s.id });
+              const from = this.pressed, over = this.over, under = this.under;
+              this.pressed = null; this.over = null; this.under = false;
+              if (from !== null && over === s.id && from !== s.id) this.dropSpace(from, s.id, under, cx);
+              else if (from === s.id) run("space.select", { id: s.id });
               cx.notify();
             },
             menu: () => this.menu(s),
             toggle: (_e, cx) => this.toggleExpanded(s, cx),
           },
-        }).on_mouse_move((_e, cx) => {
-          const source = spaces().find((x) => x.id === this.pressed);
-          const over = source && (source.machine ?? null) === (s.machine ?? null) ? s.id : null;
-          if (this.pressed !== null && this.over !== over) { this.over = over; cx.notify(); }
-        }), row.key]);
+        }).on_mouse_move((e, cx) => this.hoverSpace(s, e, cx)), row.key]);
         continue;
       }
       const a = row.node;
@@ -829,24 +864,16 @@ export default class TreeSidebar extends View {
         return r;
       },
       handlers: (s) => {
-        const idx = spaceIndex(s.id);
-        const dropping = this.pressed !== null && this.over === s.id && this.pressed !== s.id;
         return {
           faded: this.pressed === s.id && this.over !== s.id,
-          drop: dropping ? (fromIndex < idx ? "below" : "above") : null,
-          down: () => { this.pressed = s.id; this.over = s.id; },
-          move: (_e, cx) => {
-            const source = spaces().find((x) => x.id === this.pressed);
-            const over = source && (source.machine ?? null) === (s.machine ?? null) ? s.id : null;
-            if (this.pressed !== null && this.over !== over) { this.over = over; cx.notify(); }
-          },
+          drop: this.dropMark(s, fromIndex),
+          down: () => { this.pressed = s.id; this.over = s.id; this.under = false; },
+          move: (e, cx) => this.hoverSpace(s, e, cx),
           up: (_e, cx) => {
-            const from = this.pressed, over = this.over;
-            this.pressed = null; this.over = null;
-            if (from !== null && over === s.id && from !== s.id) {
-              const index = spaceIndex(s.id);
-              if (index !== -1) run("space.move", { id: from, index: index + 1 });
-            } else if (from === s.id) run("space.select", { id: s.id });
+            const from = this.pressed, over = this.over, under = this.under;
+            this.pressed = null; this.over = null; this.under = false;
+            if (from !== null && over === s.id && from !== s.id) this.dropSpace(from, s.id, under, cx);
+            else if (from === s.id) run("space.select", { id: s.id });
             cx.notify();
           },
           menu: () => this.menu(s),
@@ -854,12 +881,14 @@ export default class TreeSidebar extends View {
         };
       },
     };
-    const groups = cardGroups(nodes), list = `groups:${nodes[0]?.machine ?? ""}`;
-    this.flip.list(list, groups.map((g) => g.main.id));
+    // All the cards in one slide list, in drawn order, indented by depth: a card moved into or out
+    // of a nesting slides there too, not only one moved within its list.
+    const groups = cardGroups(nodes);
+    ctx.cardsKey = `cards:${nodes[0]?.machine ?? ""}`;
+    this.flip.list(ctx.cardsKey, nodes.map((n) => n.id), CARD_GAP, new Map(nodes.map((n) => [n.id, n.depth * CARD_INDENT])));
     return groups.map((g) => {
       const keys = [g.main, ...g.worktrees].flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
-      // Opaque, so groups sliding past each other don't mix their (translucent) cards.
-      return [this.flip.item(div().id(`cards-group-${g.main.id}`).pb(10).min_w(0).bg(t.chrome), list, g.main.id).child(cardGroup(g, ctx)), keys];
+      return [div().id(`cards-group-${g.main.id}`).pb(CARD_GAP).min_w(0).bg(t.chrome).child(cardGroup(g, ctx)), keys];
     });
   }
 
@@ -1027,7 +1056,7 @@ export default class TreeSidebar extends View {
       .child(v_flex().flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
-        .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
+        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; cx.notify(); })
         .children(list));
   }
 }

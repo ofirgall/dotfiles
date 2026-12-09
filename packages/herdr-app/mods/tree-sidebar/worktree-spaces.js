@@ -11,10 +11,16 @@ export function metaSpaces(meta) {
   return s && typeof s === "object" && !Array.isArray(s) ? s : {};
 }
 
-/** Space id -> the space it hangs under, from the meta doc. */
+/**
+ * Space id -> the space it hangs under, from the meta doc; false for a space dragged out of its
+ * nesting (`root: true`), which stays at the top even when it is a linked worktree of a repo.
+ */
 export function parentsOf(meta) {
   const out = {};
-  for (const [id, v] of Object.entries(metaSpaces(meta))) if (v && typeof v.parent === "string" && v.parent) out[id] = v.parent;
+  for (const [id, v] of Object.entries(metaSpaces(meta))) {
+    if (v && v.root === true) out[id] = false;
+    else if (v && typeof v.parent === "string" && v.parent) out[id] = v.parent;
+  }
   return out;
 }
 
@@ -30,10 +36,57 @@ export function withWorktreeSpace(value, id, parent, folder) {
   const meta = value && typeof value === "object" && !Array.isArray(value) ? { ...value } : { v: 1 };
   meta.v ??= 1;
   meta.spaces = { ...metaSpaces(meta) };
-  meta.spaces[id] = { ...(meta.spaces[id] ?? {}), parent, folder };
+  const entry = { ...(meta.spaces[id] ?? {}), parent, folder };
+  delete entry.root;
+  meta.spaces[id] = entry;
   return meta;
 }
 
+/**
+ * What `doc.update` writes when space `id` is dragged into or out of a nesting: `parent` a space
+ * id (it hangs under that space), or false (it stays at the top, even as a linked worktree).
+ */
+export function withNesting(value, id, parent) {
+  const meta = value && typeof value === "object" && !Array.isArray(value) ? { ...value } : { v: 1 };
+  meta.v ??= 1;
+  meta.spaces = { ...metaSpaces(meta) };
+  const entry = { ...(meta.spaces[id] ?? {}) };
+  delete entry.root;
+  delete entry.parent;
+  if (parent === false) entry.root = true;
+  else if (typeof parent === "string" && parent) entry.parent = parent;
+  if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
+  return meta;
+}
+
+/**
+ * dropNesting(nodes, from, onto, under) -> { parent: string | false } | null
+ *
+ * nodes: the tree's space nodes ({ id, depth, parent }), as drawn.
+ * under (dropped on the right side of the row): `from` hangs under `onto` itself ({ parent: onto }),
+ * unless it is there already or `onto` is inside it (null: nothing happens).
+ * Otherwise `from` dropped on a nested row joins that row's parent ({ parent: id }), unless it is
+ * already there or that would hang it under itself; a nested space dropped on a top-level row of
+ * another group leaves its nesting ({ parent: false }). Anything else is a plain reorder (null).
+ */
+export function dropNesting(nodes, from, onto, under = false) {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const a = byId.get(from), b = byId.get(onto);
+  if (!a || !b || from === onto) return null;
+  const chain = (n) => {
+    const out = [n.id];
+    while (n.parent && byId.has(n.parent) && !out.includes(n.parent)) { n = byId.get(n.parent); out.push(n.id); }
+    return out;
+  };
+  if (under) return a.parent === onto || chain(b).includes(from) ? null : { parent: onto };
+  if (b.depth > 0) {
+    if (a.depth > 0 && a.parent === b.parent) return null;
+    if (chain(b).includes(from)) return null;
+    return { parent: b.parent };
+  }
+  if (a.depth > 0 && chain(a).at(-1) !== b.id) return { parent: false };
+  return null;
+}
 /** The key a move is remembered by, so it is tried once: the agent and the worktree it went to. */
 export const moveKey = (address, top) => `${address}|${top}`;
 
