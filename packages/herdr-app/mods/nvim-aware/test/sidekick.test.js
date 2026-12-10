@@ -84,3 +84,23 @@ test("ctrl-alt-n shows the focused tab's hidden panes", () => {
   ]);
   expect(sidekickPlan("show_hidden", { terminal: "t2" }, terms, mpanes(), new Map())).toEqual([]);
 });
+
+test("on another machine the host label names that machine's terminal", () => {
+  const rterms = [
+    { address: "vps/t1", program: { key: "nvim" } },
+    { address: "vps/t2", labels: { "sidekick.host": "t1" } },
+  ];
+  const rpanes = [
+    { pane: "vps/p1", terminal: "vps/t1", tab: "vps/a", zoomed: false },
+    { pane: "vps/p2", terminal: "vps/t2", tab: "vps/a", zoomed: true },
+  ];
+  expect(sidekickPlan("sidekick_edit", { terminal: "vps/t2" }, rterms, rpanes, new Map())).toEqual([
+    ["terminal.send_key", { keys: "ctrl-g", terminal: "vps/t2" }],
+  ]);
+  expect(sidekickPlan("sidekick_restart", { terminal: "vps/t2" }, rterms, rpanes, new Map())).toEqual([
+    ["terminal.send_key", { keys: "f8", terminal: "vps/t1" }],
+  ]);
+  expect(sidekickPlan("sidekick_minimize", { terminal: "vps/t2" }, rterms, rpanes, new Map())).toEqual([
+    ["pane.focus", { pane: "vps/p1" }],
+  ]);
+});

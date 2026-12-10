@@ -6,13 +6,21 @@ const KEYS = { sidekick_minimize: "alt-a", sidekick_edit: "ctrl-e", sidekick_res
 
 const paneOf = (paneList, terminal) => paneList.find((p) => p.terminal === terminal);
 
+/** The label's terminal as this window names it. Sidekick labels the agent with its host
+ *  as that machine's core knows it (`t4`); a window viewing the machine calls it `vps/t4`. */
+export const hostOf = (agent, label) => {
+  const slash = agent.lastIndexOf("/");
+  return slash < 0 || label.includes("/") ? label : `${agent.slice(0, slash)}/${label}`;
+};
+
 /** Steps ([command, args] pairs) for a sidekick command, or null when `cmd` isn't one.
  *  `restore` (host terminal -> agent terminal) remembers an agent zoom taken off for an edit. */
 export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) {
   if (cmd in KEYS) {
     const id = focusedInfo?.shown ?? focusedInfo?.terminal;
     const term = id ? terminalList.find((t) => t.address === id) : null;
-    const host = term?.labels?.[HOST_LABEL];
+    const label = term?.labels?.[HOST_LABEL];
+    const host = label ? hostOf(id, label) : null;
     const hostPane = host ? paneOf(paneList, host) : null;
     // Any other terminal (or an agent whose Neovim isn't shown) gets its key.
     if (!hostPane) return id ? [["terminal.send_key", { keys: KEYS[cmd], terminal: id }]] : [];
