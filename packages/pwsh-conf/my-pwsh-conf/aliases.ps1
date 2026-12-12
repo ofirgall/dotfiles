@@ -119,6 +119,18 @@ function pg { Set-Location "$HOME\playgrounds"; kv }
 function cls { Clear-Host }
 
 function ssh { $env:TERM = 'xterm-256color'; ssh.exe @args }
+
+# Windows OpenSSH ships no ssh-copy-id: append the public key to the remote authorized_keys
+function ssh-copy-id {
+    param(
+        [Parameter(Mandatory)][string]$Target,
+        [Alias('i')][string]$Identity = "$HOME\.ssh\id_ed25519.pub",
+        [Alias('p')][int]$Port = 22
+    )
+    if (-not $Identity.EndsWith('.pub')) { $Identity = "$Identity.pub" }
+    if (-not (Test-Path $Identity)) { Write-Error "No public key at $Identity (run ssh-keygen -t ed25519)"; return }
+    Get-Content $Identity -Raw | ssh.exe -p $Port $Target 'umask 077; mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys'
+}
 function catv { bash -c "cat -v" }
 
 # cd-to-git: fzf over git repos in a directory
