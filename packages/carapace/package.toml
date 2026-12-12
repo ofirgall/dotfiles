@@ -1,0 +1,8 @@
+schema = 1
+name = "carapace"
+description = "carapace (Windows): command completions (git, gh, cargo, ...) for pwsh and nushell"
+when = 'os = "windows"'
+bin = "carapace"
+
+[providers.winget]
+id = "rsteube.Carapace"

@@ -1,0 +1,8 @@
+schema = 1
+name = "zoxide"
+description = "zoxide (Windows): z/zi directory jumping, wired up by pwsh-conf and nushell"
+when = 'os = "windows"'
+bin = "zoxide"
+
+[providers.winget]
+id = "ajeetdsouza.zoxide"

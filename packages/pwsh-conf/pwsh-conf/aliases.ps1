@@ -111,8 +111,29 @@ function logs {
     Set-Location $dir
 }
 
+# uutils coreutils: Unix cp/mv/rm/... from native Rust exes (NO_UUTILS=1 keeps the cmdlets). The winget package
+# links only numfmt.exe, and its folder is versioned, so find coreutils.exe on each start (survives upgrades).
+# Built-in aliases outrank functions, so each conflicting alias is removed first.
+$_uutils = if ($env:NO_UUTILS -ne "1") {
+    Get-Item "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\uutils.coreutils_*\coreutils-*\coreutils.exe" -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime | Select-Object -Last 1
+}
+if ($_uutils) {
+    foreach ($u in 'cp', 'mv', 'rm', 'rmdir', 'ln', 'touch', 'head', 'tail', 'wc', 'sort', 'uniq', 'tee', 'cut', 'tr',
+                   'basename', 'dirname', 'realpath', 'mktemp', 'seq', 'nproc', 'du', 'df') {
+        Remove-Item "Alias:\$u" -Force -ErrorAction SilentlyContinue
+        # filters forward pipeline input: a function does not pass it on to the exe by itself
+        $body = if ($u -in 'head', 'tail', 'wc', 'sort', 'uniq', 'tee', 'cut', 'tr') { "`$input | & '$($_uutils.FullName)' $u @args" }
+                else { "& '$($_uutils.FullName)' $u @args" }
+        $null = New-Item -Path "Function:\global:$u" -Value ([scriptblock]::Create($body)) -Force
+    }
+}
+Remove-Variable _uutils, body -ErrorAction SilentlyContinue
+
 # eza / ls aliases
 if ($env:NO_EZA -ne "1" -and (Get-Command eza -ErrorAction SilentlyContinue)) {
+    # the built-in ls alias (Get-ChildItem) outranks the function below
+    Remove-Item Alias:\ls -Force -ErrorAction SilentlyContinue
     function ls { eza @global:EZA_PARAMS @args }
     function l { eza @global:EZA_PARAMS -lbF @args }
     function ll { eza @global:EZA_PARAMS -la @args }

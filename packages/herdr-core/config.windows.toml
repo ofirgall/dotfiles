@@ -1,0 +1,2 @@
+# herdr-core settings (Windows): new terminals and keep recovery start Nushell instead of PowerShell 7
+shell = ["nu"]

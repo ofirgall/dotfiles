@@ -1,0 +1,18 @@
+schema = 1
+name = "nushell"
+description = "Nushell (Windows): a native interactive shell next to pwsh; config.nu wires starship, zoxide, carapace and fzf"
+when = 'os = "windows"'
+bin = "nu"
+
+[providers.winget]
+id = "Nushell.Nushell"
+
+# $nu.default-config-dir on Windows
+[[files]]
+src = "config.nu"
+dst = "~/AppData/Roaming/nushell/config.nu"
+
+# Preview script for config.nu's fzf Tab completion
+[[files]]
+src = "fzf-tab-preview.nu"
+dst = "~/AppData/Roaming/nushell/fzf-tab-preview.nu"

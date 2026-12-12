@@ -15,6 +15,10 @@ install = "sh {fetched}"
 upgrade = "$HOME/.local/bin/herdr-core update"
 fetch   = { url = "https://releases.herdr.dev/core/install.sh" }
 
+# Windows: new terminals run nu (config.windows.toml), so it has to be there first.
+[platform.windows]
+requires = ["nushell"]
+
 # Windows: the core's install.ps1 puts herdr-core.exe (with ConPTY beside it) in %LOCALAPPDATA%\Programs\herdr-core,
 # adds it to the user PATH, and links hc.exe unless one exists. Re-running it updates an installed core.
 [platform.windows.providers.script]
@@ -28,3 +32,9 @@ fetch   = { url = "https://releases.herdr.dev/core/install.ps1" }
 
 [platform.windows.env]
 path = ["~/AppData/Local/Programs/herdr-core"]
+
+# %APPDATA%\herdr-core\config.toml on Windows (the core reads ~/.config/herdr-core elsewhere).
+[[files]]
+src  = "config.windows.toml"
+dst  = "~/AppData/Roaming/herdr-core/config.toml"
+when = 'os = "windows"'

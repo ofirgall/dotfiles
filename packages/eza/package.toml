@@ -8,3 +8,6 @@ providers_only = true
 
 [providers.cargo]
 
+
+[providers.winget]
+id = "eza-community.eza"

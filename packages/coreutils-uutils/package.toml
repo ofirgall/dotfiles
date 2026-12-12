@@ -1,0 +1,9 @@
+schema = 1
+name = "coreutils-uutils"
+description = "uutils coreutils (Windows): native Rust coreutils; pwsh-conf maps cp/mv/rm/head/... onto them"
+when = 'os = "windows"'
+# The winget manifest links only numfmt.exe; the rest stay in its versioned package folder (pwsh-conf finds it)
+bin = "numfmt"
+
+[providers.winget]
+id = "uutils.coreutils"

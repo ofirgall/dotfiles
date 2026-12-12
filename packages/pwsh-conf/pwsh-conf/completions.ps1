@@ -43,3 +43,12 @@ function Update-AllCompletions {
     }
     Write-Host "Done. Restart your shell to pick up changes."
 }
+
+# zoxide (z, zi) and carapace (completions for git, gh, cargo, ...), cached like the completions above
+if (Get-Command zoxide -ErrorAction SilentlyContinue) {
+    Register-CachedCompletion -Name "zoxide" -Command "(zoxide init powershell) -join [Environment]::NewLine"
+}
+if (Get-Command carapace -ErrorAction SilentlyContinue) {
+    $env:CARAPACE_BRIDGES = 'powershell'
+    Register-CachedCompletion -Name "carapace" -Command "(carapace _carapace powershell) -join [Environment]::NewLine"
+}

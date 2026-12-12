@@ -10,4 +10,6 @@ packages = [
   "git", "delta", "difftastic",
   # shell and core CLI
   "profile", "scripts", "starship", "ripgrep", "fd", "bat", "fzf", "jq", "yq", "yj", "vim",
+  # native Unix feel without WSL (Faceit blocks Hyper-V)
+  "nushell", "coreutils-uutils", "zoxide", "carapace", "eza",
 ]
