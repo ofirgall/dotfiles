@@ -12,6 +12,7 @@ import { tokens, modelName, tilde, plain } from "../peek.js";
 
 const WIDTH = 380;
 const MONO = "Nerdwand Mono";
+const PROMPT = "#a78bfa"; // the prompt bubble's purple
 const BRANCH = "\u{E725}"; // nf-dev-git_branch
 const FOLDER = "\u{F07B}"; // nf-fa-folder
 const RECAP = "\u{F0450}"; // nf-md-restore
@@ -36,9 +37,11 @@ function body(t, cfg, a, info, now) {
       .child(clamp(div().flex_1().min_w(0).text_size(14).font_weight(650).text_color(t.foreground), 14, 2).child(title)));
 
   if (p?.prompt) {
-    card.child(h_flex().gap(9).items_start().min_w(0)
-      .child(div().w(2).flex_none().self_stretch().rounded(1).bg(alpha(t.accent, 0.7)))
-      .child(clamp(div().flex_1().min_w(0).text_size(12).text_color(alpha(t.foreground, 0.92)), 12, 3).child(plain(p.prompt))));
+    // Your prompt as a chat bubble: a purple fill with a `❯` in front, as Claude Code marks it.
+    card.child(h_flex().gap(8).items_start().min_w(0).px(10).py(7).rounded(8)
+      .bg(alpha(PROMPT, 0.22)).border_1().border_color(alpha(PROMPT, 0.32))
+      .child(div().flex_none().font_family(MONO).text_size(12).line_height(`${12 * 1.4}px`).text_color(PROMPT).child("❯"))
+      .child(clamp(div().flex_1().min_w(0).text_size(12).text_color(t.foreground), 12, 3).child(plain(p.prompt))));
   }
   const reply = (lines) => clamp(div().text_size(12).text_color(alpha(t.foreground, 0.78)), 12, lines).child(plain(p.reply));
   if (p?.recap) {
