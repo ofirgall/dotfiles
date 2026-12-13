@@ -164,6 +164,7 @@ export default class TreeSidebar extends View {
     this.peeks = new Map(); // agent address -> { key, peek, loading }: its hover card's transcript facts
     this.peekOpen = new Set(); // agent addresses whose hover card shows the last turn under the recap
     this.peekShown = null; // the agent address whose hover card is open
+    this.peekArmed = false; // its entrance has started (a frame after it opened)
     this.peekOver = { row: null, card: null }; // the agent address the pointer is on, per part
     this.peekTimer = 0; // bumped to cancel a pending open or close
     this.doc = makeDoc({ exec });
@@ -350,12 +351,24 @@ export default class TreeSidebar extends View {
     if (part === "row" && hovered) this.wantPeek(a, cx);
     const over = this.peekOver.card ?? this.peekOver.row;
     const timer = ++this.peekTimer;
-    const later = (ms, fn) => cx.spawn(async (cx) => { await this.sleep(ms, cx); if (timer === this.peekTimer) { fn(); cx.notify(); } });
+    // `fn` gets the timer's own cx: the hover's is no longer valid by then.
+    const later = (ms, fn) => cx.spawn(async (cx) => { await this.sleep(ms, cx); if (timer === this.peekTimer) { fn(cx); cx.notify(); } });
     if (over && over !== this.peekShown && !this.dragTab) {
-      later(this.peekShown ? PEEK_SWITCH_MS : PEEK_OPEN_MS, () => { if (!this.dragTab) this.peekShown = over; });
+      later(this.peekShown ? PEEK_SWITCH_MS : PEEK_OPEN_MS, (cx) => {
+        if (this.dragTab) return;
+        this.peekShown = over;
+        this.armPeek(over, cx);
+      });
     } else if (!over && this.peekShown) {
       later(PEEK_CLOSE_MS, () => { this.peekShown = null; });
     }
+  }
+
+  // The open card's entrance: drawn unarmed, then armed a frame later, so its transitions run (the
+  // card unrolls from the row's edge).
+  armPeek(address, cx) {
+    this.peekArmed = false;
+    cx.spawn(async (cx) => { await this.sleep(16, cx); if (this.peekShown === address) { this.peekArmed = true; cx.notify(); } });
   }
 
   // ---- dragging an agent's tab to another space ----------------------------------------
@@ -1054,7 +1067,7 @@ export default class TreeSidebar extends View {
         of: (a) => {
           const k = agentWhere(a, ps, spaceById, this.fg);
           const e = this.peeks.get(a.address);
-          return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
+          return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: this.peekArmed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
         },
         isOpen: (a) => this.peekShown === a.address,
         hover: (a, part, hovered, cx) => this.hoverPeek(a, part, hovered, cx),

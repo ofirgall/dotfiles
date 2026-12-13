@@ -11,6 +11,9 @@ import { alpha, age } from "../cards-model.js";
 import { tokens, modelName, tilde, plain } from "../peek.js";
 
 const WIDTH = 380;
+const PAD = 14;
+const UNROLL = { duration: 260, easing: "ease-out" };
+const FADE = { duration: 140, easing: "ease-out" };
 const MONO = "Nerdwand Mono";
 const PROMPT = "#a78bfa"; // the prompt bubble's purple
 const BRANCH = "\u{E725}"; // nf-dev-git_branch
@@ -30,7 +33,7 @@ function body(t, cfg, a, info, now) {
   const since = age(a.since, now);
   const title = p?.title || info.name;
 
-  const card = v_flex().id(`cards-peek-body-${a.address}`).w(WIDTH).gap(10).p(14).rounded(10)
+  const card = v_flex().id(`cards-peek-body-${a.address}`).w(WIDTH).gap(10).p(PAD).rounded(10)
     .bg(t.raised ?? t.chrome).border_1().border_color(alpha(t.foreground, 0.1)).shadow_lg()
     .child(h_flex().gap(8).items_center().min_w(0)
       .child(div().size(8).flex_none().rounded(4).bg(color))
@@ -87,13 +90,20 @@ function body(t, cfg, a, info, now) {
 /**
  * `row` with its hover card beside it. The open state is main.js's (`hover` below), not a
  * HoverCard's: base's card lost its own state on a press inside it, so a click on "Last turn"
- * closed it. `info()`: { name, peek, loading, branch, cwd, home, expanded, toggle(cx) }, asked for
+ * closed it. `info()`: { name, peek, loading, branch, cwd, home, expanded, armed, toggle(cx) }, asked for
  * only while the card is open. `hover(part, hovered, cx)`: the row ("row") or the card ("card")
  * gained or lost the pointer; `open`: whether to draw the card.
  */
 export function peekCard(t, cfg, a, row, { info, open, hover, now }) {
   const trigger = row.on_hover((hovered, cx) => hover("row", hovered, cx));
-  return Popup.new(`cards-peek-${a.address}`, trigger).anchor("left_center")
-    .when(open, (el) => el.content(body(t, cfg, a, info(), now)
-      .on_hover((hovered, cx) => hover("card", hovered, cx))));
+  if (!open) return Popup.new(`cards-peek-${a.address}`, trigger).anchor("left_center");
+  const i = info();
+  // The card unrolls from the row's edge, left to right: a clip from 0 to its full width (`armed`
+  // comes a frame after it opens, so the width change is a transition).
+  const card = div().id(`cards-peek-clip-${a.address}`).flex_none().overflow_hidden().rounded(10)
+    .w(i.armed ? WIDTH : 0).opacity(i.armed ? 1 : 0)
+    .transition("width", UNROLL).transition("opacity", FADE)
+    .on_hover((hovered, cx) => hover("card", hovered, cx))
+    .child(body(t, cfg, a, i, now).flex_none());
+  return Popup.new(`cards-peek-${a.address}`, trigger).anchor("left_center").content(card);
 }
