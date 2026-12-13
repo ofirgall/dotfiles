@@ -256,7 +256,8 @@ export default class TreeSidebar extends View {
     const sp = spaces();
     const out = {};
     for (const m of this.planMoves(new Set(), true)) {
-      out[m.tab] = { into: m.into, label: m.into ? (sp.find((s) => s.id === m.into)?.name ?? m.name) : `new space ${m.name}` };
+      const name = m.into ? (sp.find((s) => s.id === m.into)?.name ?? m.name) : m.name;
+      out[m.tab] = { into: m.into, name, label: m.into ? name : `new space ${name}` };
     }
     const key = JSON.stringify(out);
     if (key !== this.detectedKey) { this.detectedKey = key; setShared(DETECTED_KEY, out); }

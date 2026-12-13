@@ -25,6 +25,15 @@ async function checkout(folder, on) {
   return common.stdout.trim() === `${top.stdout.trim()}/.git` ? "main" : "linked";
 }
 
+// An item's label; `it[3].tail`, when the label ends with it, drawn in blue (a space or worktree name).
+function label(it, t) {
+  const tail = it[3]?.tail;
+  if (!tail || !it[0].endsWith(tail)) return div().flex_1().min_w(0).truncate().child(it[0]);
+  return h_flex().flex_1().min_w(0).overflow_hidden()
+    .child(div().flex_none().whitespace_nowrap().child(it[0].slice(0, -tail.length)))
+    .child(div().flex_initial().min_w(0).truncate().text_color(t.ansi12 || t.accent).child(tail));
+}
+
 function items(p, git) {
   p = p ?? {};
   const tg = p.target ?? {};
@@ -58,7 +67,8 @@ function items(p, git) {
                 : ["Send right-clicks to pane", "terminal.right_click", { terminal: term.address, to: "program" }],
             ]
           : []),
-        ...(detected?.label ? [[`Move to ${detected.label}`, `tree-sidebar.move-detected:${tabId}`, {}]] : []),
+        // The 4th entry colors part of the label: the target's name, in the sidebar's worktree blue.
+        ...(detected?.label ? [[`Move to ${detected.label}`, `tree-sidebar.move-detected:${tabId}`, {}, { tail: detected.name ?? null }]] : []),
         ...(term ? [["Copy terminal id", "copy", { text: term.address }]] : []),
         ...(parent ? [[`Send back to ${parent.name || parent.address}`, "terminal.park", { terminal: term.address }]] : []),
         ...(inTab ? [["Close pane", "pane.close", { pane: tg.pane }]] : []),
@@ -166,7 +176,7 @@ export default class Menu extends View {
             .hover((s) => s.bg(t.hover))
             .on_click((_e, cx) => this.choose(i, cx))
             .child(svg(menuIcon(it[1], it[2])).size(14).flex_none().text_color(t.muted))
-            .child(div().flex_1().min_w(0).truncate().child(it[0]))
+            .child(label(it, t))
             .child(div().text_size(11).text_color(t.dim).child(shortcut(it[1], it[2])))),
         ),
       );
