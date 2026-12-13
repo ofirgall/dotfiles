@@ -11,6 +11,7 @@ import { prTokens, prSectionColor } from "../pr-tokens.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
+import { peekCard } from "./peek-card.js";
 
 const MONO = "Nerdwand Mono";
 const ICONS = "mods/workspace-chrome";
@@ -312,7 +313,8 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
   const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
-    .tooltip(tip)
+    // The hover card (ctx.peek, render/peek-card.js) replaces the plain tooltip.
+    .when(!ctx.peek, (el) => el.tooltip(tip))
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
@@ -324,6 +326,19 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .child(head);
   if (act?.block) row.child(act.block);
   return row;
+}
+
+/** An agent row with its hover card (ctx.peek: main.js), not for a review row or a ghost. Outside
+ *  the slide, so Flip's styles land on the row itself. */
+function withPeek(t, cfg, a, ctx, row) {
+  if (!ctx.peek || a.review || a.ghost) return row;
+  const program = ctx.programOf(a.address);
+  return peekCard(t, cfg, a, row, {
+    now: ctx.now,
+    open: ctx.peek.isOpen(a),
+    hover: (part, hovered, cx) => ctx.peek.hover(a, part, hovered, cx),
+    info: () => ({ name: agentText(a, program).name, ...ctx.peek.of(a), toggle: (cx) => ctx.peek.toggle(a, cx) }),
+  });
 }
 
 // ---- spaces
@@ -427,7 +442,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     // Rows run edge to edge (their own padding keeps the content in place), so the focus fill
     // reaches the card's sides; the last row's bottom padding lets it reach the bottom too.
     const last = n.agents.length - 1;
-    card.child(v_flex().children(n.agents.map((a, i) => slide(ctx, ghostRow(t, ctx, a, agentRow(t, cfg, a, ctx, n, i === last ? radius - 1 : 0).when(i === last, (el) => el.pb(3))), key, a.address))));
+    card.child(v_flex().children(n.agents.map((a, i) => withPeek(t, cfg, a, ctx, slide(ctx, ghostRow(t, ctx, a, agentRow(t, cfg, a, ctx, n, i === last ? radius - 1 : 0).when(i === last, (el) => el.pb(3))), key, a.address)))));
   }
   // Dropping under this space: its right third (where the drag is) lit as the nest zone, over
   // everything the card draws.

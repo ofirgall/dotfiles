@@ -21,6 +21,7 @@ import { makeDoc } from "./doc.js";
 import { PR_DOC, prsByBranch, agentPrBranch } from "./pr-tokens.js";
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
+import { parsePeek, tailCommand } from "./peek.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
@@ -35,6 +36,11 @@ const META_DOC = "ofir.space-meta";
 const DETECTED_KEY = "tree-sidebar.detected";
 // A drag past this share of a row's width drops the space under that row (nests it).
 const NEST_ZONE = 2 / 3;
+// The agent hover card: rest on a row this long to open it, this long from another open card,
+// and it closes this long after the pointer leaves both the row and the card.
+const PEEK_OPEN_MS = 300;
+const PEEK_SWITCH_MS = 120;
+const PEEK_CLOSE_MS = 80;
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -155,6 +161,11 @@ export default class TreeSidebar extends View {
     this.fgStatus = {}; // agent address -> its status at the last look (a turn's end asks again)
     this.fgPending = new Set();
     this.hidden = { subagents: new Set(), history: new Set() }; // per agent address, for the activity rows
+    this.peeks = new Map(); // agent address -> { key, peek, loading }: its hover card's transcript facts
+    this.peekOpen = new Set(); // agent addresses whose hover card shows the last turn under the recap
+    this.peekShown = null; // the agent address whose hover card is open
+    this.peekOver = { row: null, card: null }; // the agent address the pointer is on, per part
+    this.peekTimer = 0; // bumped to cancel a pending open or close
     this.doc = makeDoc({ exec });
     this.machines = [];
     try {
@@ -181,9 +192,9 @@ export default class TreeSidebar extends View {
         const sleep = (ms) => this.sleep(ms, cx);
         this.activity = makeActivity({ watchFolder, exec, readdir, readFile, now: Date.now, sleep, platform: platform(), cfg: this.config(theme()) });
         this.activityActions = {
-          toggleExpanded: (address) => { this.flip(this.hidden.subagents, address); cx.notify(); },
-          toggleHistory: (address) => { this.flip(this.hidden.history, address); cx.notify(); },
-          toggleShowAll: (kind, address) => { this.flip(this.fold[kind], address); cx.notify(); },
+          toggleExpanded: (address) => { this.toggleIn(this.hidden.subagents, address); cx.notify(); },
+          toggleHistory: (address) => { this.toggleIn(this.hidden.history, address); cx.notify(); },
+          toggleShowAll: (kind, address) => { this.toggleIn(this.fold[kind], address); cx.notify(); },
         };
         this.syncActivity(); // later syncs run from render(), which reads the terminals: they follow a change at once
         cx.spawn(async (cx) => { for (;;) { await this.activity.waitForChange(); cx.notify(); } });
@@ -306,6 +317,47 @@ export default class TreeSidebar extends View {
     run("tab.move", { id: tab, space });
   }
 
+  // The hover card of agent `a` wants its transcript's facts: read its tail again unless nothing
+  // changed (same transcript, status and status time) since the last read. Local agents only.
+  wantPeek(a, cx) {
+    const path = a.labels?.["claude.transcript"];
+    if (typeof path !== "string" || !path || a.address.includes("/")) return;
+    const key = `${path}|${a.status}|${a.since ?? ""}`;
+    const e = this.peeks.get(a.address) ?? { key: null, peek: null, loading: false };
+    if (e.loading || e.key === key) return;
+    e.loading = true;
+    this.peeks.set(a.address, e);
+    cx.spawn(async (cx) => {
+      try {
+        const [cmd, args] = tailCommand(path);
+        const res = await exec(cmd, args, { timeout: 5000 });
+        e.peek = parsePeek(res?.stdout ?? "");
+        e.key = key;
+      } catch (err) { this.warn(`hover card for ${a.address}: ${err?.message ?? err}`); }
+      e.loading = false;
+      for (const address of this.peeks.keys()) if (!agents().some((x) => x.address === address)) this.peeks.delete(address);
+      cx.notify();
+    });
+  }
+
+  // The pointer entered or left an agent's row or its open card. Resting on a row opens its card
+  // after PEEK_OPEN_MS (and reads its transcript); leaving both row and card closes it after
+  // PEEK_CLOSE_MS, which lets the pointer cross from the row onto the card. Not while dragging.
+  hoverPeek(a, part, hovered, cx) {
+    const address = a.address;
+    if (hovered) this.peekOver[part] = address;
+    else if (this.peekOver[part] === address) this.peekOver[part] = null;
+    if (part === "row" && hovered) this.wantPeek(a, cx);
+    const over = this.peekOver.card ?? this.peekOver.row;
+    const timer = ++this.peekTimer;
+    const later = (ms, fn) => cx.spawn(async (cx) => { await this.sleep(ms, cx); if (timer === this.peekTimer) { fn(); cx.notify(); } });
+    if (over && over !== this.peekShown && !this.dragTab) {
+      later(this.peekShown ? PEEK_SWITCH_MS : PEEK_OPEN_MS, () => { if (!this.dragTab) this.peekShown = over; });
+    } else if (!over && this.peekShown) {
+      later(PEEK_CLOSE_MS, () => { this.peekShown = null; });
+    }
+  }
+
   // ---- dragging an agent's tab to another space ----------------------------------------
 
   // An agent row pressed: its tab may be dragged onto another space. Clears a space drag the
@@ -313,6 +365,8 @@ export default class TreeSidebar extends View {
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
     this.tabOver = null;
+    this.peekShown = null; // a press closes the hover card (a drag would carry it along)
+    this.peekTimer++;
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
   }
 
@@ -851,13 +905,13 @@ export default class TreeSidebar extends View {
       else if (action.reveal) this.reveal = action.reveal;
       else if (action.toggleSkip) this.toggleSkip(action.toggleSkip, cx);
       // ACTIVITY HOOK: per-agent flags the activity rows read (expanded by default; history is a mode, not persisted).
-      else if (action.toggleSubagents) this.flip(this.hidden.subagents, action.toggleSubagents);
-      else if (action.toggleHistory) this.flip(this.hidden.history, action.toggleHistory);
+      else if (action.toggleSubagents) this.toggleIn(this.hidden.subagents, action.toggleSubagents);
+      else if (action.toggleHistory) this.toggleIn(this.hidden.history, action.toggleHistory);
     }
     cx.notify();
   }
 
-  flip(set, key) {
+  toggleIn(set, key) {
     set.has(key) ? set.delete(key) : set.add(key);
   }
 
@@ -995,6 +1049,17 @@ export default class TreeSidebar extends View {
       focusAgent: (address) => run("agent.focus", { terminal: address }),
       agentMenu: (a, cx) => this.agentMenu(a, cx),
       pressAgent: (a) => this.pressAgent(a),
+      // The agent hover card (render/peek-card.js): its transcript's facts, read when the row is hovered.
+      peek: {
+        of: (a) => {
+          const k = agentWhere(a, ps, spaceById, this.fg);
+          const e = this.peeks.get(a.address);
+          return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
+        },
+        isOpen: (a) => this.peekShown === a.address,
+        hover: (a, part, hovered, cx) => this.hoverPeek(a, part, hovered, cx),
+        toggle: (a, cx) => { this.toggleIn(this.peekOpen, a.address); cx.notify(); },
+      },
       draggedTab: this.tabOver !== null ? this.dragTab?.tab ?? null : null,
       activityOf: (a) => {
         if (!this.activity) return null;

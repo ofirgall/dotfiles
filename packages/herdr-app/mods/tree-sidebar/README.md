@@ -110,6 +110,17 @@ worktree, sits on the `header` band. A card with a blocked agent glows pink. A r
 after its description; a running shell keeps the spinner. A PR whose checks are running shows a
 pulsing task list (nf-oct-tasklist).
 
+### Hover card (cards style)
+
+Rest the pointer on an agent row for 300 ms to open a card beside it. The card shows the session's title
+(Claude's `/rename` title, else its AI title, else the row's name), the last prompt you sent, the agent's last
+reply ("Last turn"), and its recap when the recap is newer than that reply. With a recap, the recap
+comes first and the last turn folds under it: click "Last turn" to open it (it stays open for that agent). Under a divider it shows the
+status and for how long, the model and context size, and the branch and folder. Facts come from the last
+512 KB of the `claude.transcript` label's file, read when the row is hovered and again only after the agent's
+status changes (`peek.js`, `render/peek-card.js`). An agent without a transcript, or on another machine, gets
+the title and the footer only. The card replaces the row's plain tooltip.
+
 ### Subagents and transcripts
 
 | Prop | Default | Meaning |
@@ -145,7 +156,7 @@ which now focus agents.
 
 `main.js` (view, commands, activity wiring), `props.js` (defaults, validation), `tokens.js`, `tree.js`,
 `numbering.js`, `commands.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
-`reader.js`, `doc.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
+`reader.js`, `doc.js`, `peek.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
 
 ## Review progress
 
