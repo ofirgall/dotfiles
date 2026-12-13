@@ -277,15 +277,21 @@ export default class TreeSidebar extends View {
     this.worktreeDone.add(m.key);
     writeJson("worktree.moved", [...this.worktreeDone].slice(-200));
     this.movingWorktree = true;
-    const shown = focused()?.tab === m.tab;
     cx.spawn(async (cx) => {
       try {
-        const id = m.into ?? `sp${hex()}`;
-        if (!m.into) this.setMeta(await this.doc.update(META_DOC, (v) => withWorktreeSpace(v, id, m.parent, m.top)));
-        await this.moveTerminals(cx, {
-          terminals: m.terminals, space: id, tabName: m.tabName, shown, what: "worktree space",
-          arrived: () => { if (!m.into) run("space.rename", { id, name: m.name }); },
-        });
+        let id = m.into;
+        if (!id) {
+          // A new space for the worktree: space.new opens it with a shell tab of its own, which
+          // goes once the moved tab is in.
+          const before = new Set(spaces().map((s) => s.id));
+          run("space.new", { name: m.name, folder: m.top, focus: false });
+          if (!await this.until(cx, () => spaces().some((s) => !before.has(s.id)), 3000)) throw new Error("its new space did not show up");
+          const made = spaces().find((s) => !before.has(s.id));
+          id = made.id;
+          this.setMeta(await this.doc.update(META_DOC, (v) => withWorktreeSpace(v, id, m.parent, m.top)));
+          this.moveTab(m.tab, id);
+          for (const t of made.tabs ?? []) run("tab.close", { id: t.id });
+        } else this.moveTab(m.tab, id);
       } catch (e) {
         this.warn(`worktree space for ${m.address}: ${e.message ?? e}`);
       }
@@ -294,27 +300,10 @@ export default class TreeSidebar extends View {
     });
   }
 
-  // Moves `terminals` (one tab's, in pane order) into a new tab of space `space` (on this computer).
-  // A terminal Herdr shows keeps its place whatever its labels say: take its pane away first, then
-  // the new labels adopt it into the other space. Resolves whether the tab showed up there.
-  async moveTerminals(cx, { terminals, space, tabName = null, shown = false, what, arrived = null }) {
-    const tab = `tb${hex()}`;
-    for (const t of terminals) run("terminal.park", { terminal: t });
-    await this.until(cx, () => !panes().some((p) => terminals.includes(p.terminal)), 3000);
-    // `herdr.placed` marks a terminal Herdr already put somewhere: it is never adopted again
-    // unless that mark goes too.
-    for (const t of terminals) {
-      const r = await hc(["label", t, `herdr.space=${space}`, `herdr.tab=${tab}`, "herdr.placed="]);
-      if (r.code !== 0) this.warn(`${what}: labelling ${t} failed: ${r.stderr.trim()}`);
-    }
-    if (!await this.until(cx, () => spaces().some((s) => s.id === space && (s.tabs ?? []).some((x) => x.id === tab)), 5000)) {
-      this.warn(`${what}: ${terminals.join(", ")} did not show up in ${space}`);
-      return false;
-    }
-    arrived?.();
-    if (tabName) run("tab.rename", { id: tab, name: tabName });
-    if (shown) { run("space.select", { id: space }); run("tab.select", { id: tab }); }
-    return true;
+  // Moves a tab into another space of its machine, whole (herdr-app's tab.move {space}): its
+  // splits, zoom and zoom group, names and running terminals go with it; shown, it stays shown.
+  moveTab(tab, space) {
+    run("tab.move", { id: tab, space });
   }
 
   // ---- dragging an agent's tab to another space ----------------------------------------
@@ -348,28 +337,15 @@ export default class TreeSidebar extends View {
 
   dropTab(d, to, cx) {
     if (this.movingTab) return;
-    const from = spaces().find((x) => x.id === d.space);
-    const tabPanes = panes().filter((p) => p.tab === d.tab);
-    const terminals = tabPanes.filter((p) => p.terminal).map((p) => p.terminal);
-    if (!from || !terminals.length) return;
-    // A pane without a terminal (a panel) can't move by labels: it stays behind in the old tab.
-    const left = tabPanes.filter((p) => !p.terminal);
-    if (left.length) this.warn(`moving tab ${d.tab}: ${left.map((p) => p.pane ?? p.id).join(", ")} (no terminal) stays behind`);
-    const tab = (from.tabs ?? []).find((x) => x.id === d.tab);
-    const shown = focused()?.tab === d.tab;
+    if (!spaces().some((x) => x.id === d.space)) return;
     this.movingTab = true;
-    // The rows stay where they were dropped while the terminals move (a second or so).
+    // The rows stay where they were dropped until the moved agents are listed there.
     const agentsOf = (this.tree ?? []).find((n) => n.id === d.space)?.agents.filter((a) => a.tab === d.tab) ?? [];
     this.moving = agentsOf.length ? { tab: d.tab, from: d.space, to, agents: agentsOf, dropped: true } : null;
+    this.moveTab(d.tab, to);
     cx.spawn(async (cx) => {
-      try {
-        await this.moveTerminals(cx, { terminals, space: to, tabName: tab?.named ? tab.name : null, shown, what: "moving a tab" });
-        // The moved agents show up under their new tab a moment after the tab itself.
-        const moved = new Set(terminals);
-        await this.until(cx, () => agents().some((a) => moved.has(a.address) && a.space === to), 2000);
-      } catch (e) {
-        this.warn(`moving tab ${d.tab}: ${e.message ?? e}`);
-      }
+      const moved = new Set(agentsOf.map((a) => a.address));
+      await this.until(cx, () => !moved.size || agents().some((a) => moved.has(a.address) && a.space === to), 2000);
       this.movingTab = false;
       this.moving = null;
       cx.notify();

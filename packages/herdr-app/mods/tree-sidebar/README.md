@@ -5,7 +5,7 @@ spaces hang under their main checkout, and each space's agents hang under it wit
 connectors. Agents get one number down the whole tree, spaces get jump numbers, and
 Claude subagents and background shells show beside their agent. Drag an agent row onto another space's
 card (or row) to move its tab there: the card lights up, and the tab keeps its name and follows focus
-if it was shown (spaces on this computer only; a tab holding a panel stays). Set props in the layout
+if it was shown (spaces on this computer only; the whole tab moves: splits, zoom, names). Set props in the layout
 file (`content.props` of the `tree-sidebar` block); a layout reload applies them
 (`dev-app do layout.switch --name ofir`; layout files do not hot-reload through symlinks).
 
