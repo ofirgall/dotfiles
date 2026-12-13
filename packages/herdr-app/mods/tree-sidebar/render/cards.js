@@ -251,6 +251,9 @@ function reviewRow(t, cfg, a, ctx, corner = 0) {
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
+    // A press may start dragging its tab onto another space's card (main.js pressAgent).
+    .on_mouse_down("left", () => ctx.pressAgent?.(a))
+    .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     .child(head);
 }
@@ -265,6 +268,22 @@ const focusFill = (a, color, fade = false, opts = {}, corner = 0) => div().id(`c
   .when(!fade, (el) => el.bg(color).rounded_bl(corner).rounded_br(corner)).when(fade, (el) => el.children(fadeRight(color, { ...opts, corner })))
   .when(fade && opts.edge > 0, (el) => el.child(div().absolute().top(0).bottom(0).left(0).w(opts.edge).rounded_bl(corner).bg(alpha(color, 1))))
   .opacity(a.focused ? 1 : 0).transition("opacity", FADE);
+
+/** A dragged tab's agent row on its way (main.js ghost()): arriving in the card it is dragged
+ *  over (opening, faint with an accent bar until dropped), or leaving its own (closing). Both
+ *  start at the other end and transition there once armed, a frame later. */
+const GHOST = { duration: 200, easing: "ease-out" };
+function ghostRow(t, ctx, a, row) {
+  if (!a.ghost || !ctx.ghost) return row;
+  const g = ctx.ghost;
+  const open = a.ghost === "in" ? g.armed : !g.armed;
+  const faint = a.ghost === "in" && !g.dropped;
+  return div().id(`cards-ghost-${a.ghost}-${a.address}`).relative().flex_none().overflow_hidden()
+    .h(open ? g.height(a.address) : 0).opacity(open ? (faint ? 0.7 : 1) : 0)
+    .transition("height", GHOST).transition("opacity", GHOST)
+    .child(row)
+    .when(faint, (el) => el.child(div().absolute().left(1).top(4).bottom(4).w(2).rounded(1).bg(t.accent)));
+}
 
 /** corner: the card's inner bottom radius on its last row (the focus fill rounds to it), else 0. */
 function agentRow(t, cfg, a, ctx, space, corner = 0) {
@@ -298,6 +317,9 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
+    // A press may start dragging its tab onto another space's card (main.js pressAgent).
+    .on_mouse_down("left", () => ctx.pressAgent?.(a))
+    .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     .child(head);
   if (act?.block) row.child(act.block);
@@ -405,11 +427,13 @@ function spaceCard(t, cfg, n, ctx, sub) {
     // Rows run edge to edge (their own padding keeps the content in place), so the focus fill
     // reaches the card's sides; the last row's bottom padding lets it reach the bottom too.
     const last = n.agents.length - 1;
-    card.child(v_flex().children(n.agents.map((a, i) => slide(ctx, agentRow(t, cfg, a, ctx, n, i === last ? radius - 1 : 0).when(i === last, (el) => el.pb(3)), key, a.address))));
+    card.child(v_flex().children(n.agents.map((a, i) => slide(ctx, ghostRow(t, ctx, a, agentRow(t, cfg, a, ctx, n, i === last ? radius - 1 : 0).when(i === last, (el) => el.pb(3))), key, a.address))));
   }
   // Dropping under this space: its right third (where the drag is) lit as the nest zone, over
   // everything the card draws.
   if (h.drop === "nest") card.child(nestZone(t));
+  // An agent's tab dragged over this card: its border lit, and its rows already in it (ghostRow).
+  if (h.tabDrop) card.child(div().absolute().top(0).left(0).size_full().rounded(radius).border_1().border_color(t.accent).bg(alpha(t.accent, 0.05)));
   return card;
 }
 
