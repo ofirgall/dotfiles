@@ -30,6 +30,9 @@ import { activityRows } from "./render/activity-rows.js";
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
 const ACTIVITY_ENABLED = true;
 const META_DOC = "ofir.space-meta";
+// Per tab id, the space its worktree detection would move it to ({ into, label }): the right-click
+// menu (term-menu) reads it for "Move to <space>", which runs tree-sidebar.move-detected:<tab>.
+const DETECTED_KEY = "tree-sidebar.detected";
 // A drag past this share of a row's width drops the space under that row (nests it).
 const NEST_ZONE = 2 / 3;
 
@@ -229,15 +232,47 @@ export default class TreeSidebar extends View {
   // its tab moves into a space for that worktree, under the space it came from, or into the
   // space already open there. Each agent and worktree is tried once (worktree-spaces.js).
   autoWorktrees(cx) {
-    if (this.movingWorktree || !this.metaLoaded || !this.cfg?.worktree_spaces) return;
+    if (this.movingWorktree || !this.metaLoaded) return;
+    this.publishDetected();
+    if (!this.cfg?.worktree_spaces) return;
+    const [m] = this.planMoves(this.worktreeDone);
+    if (m) this.applyWorktreeMove(m, cx);
+  }
+
+  // Worktree moves for tabs whose agents work in another worktree of their space's repo; `done`
+  // leaves out the ones already made once (worktree-spaces.js).
+  planMoves(done = new Set(), anyRepo = false) {
     const ps = panes(), sp = spaces();
     const spaceById = new Map(sp.map((s) => [s.id, s]));
-    const [m] = planWorktreeMoves({
-      spaces: sp, panes: ps, agents: agents(), done: this.worktreeDone,
+    return planWorktreeMoves({
+      spaces: sp, panes: ps, agents: agents(), done, anyRepo,
       agentGit: (a) => { const k = agentWhere(a, ps, spaceById, this.fg); return k ? this.git[k] ?? null : null; },
       spaceGit: (s) => this.git[where(s, ps, this.folders)] ?? null,
     });
-    if (!m) return;
+  }
+
+  // Every tab's detected move, made or not, for the right-click menu's "Move to <space>".
+  publishDetected() {
+    const sp = spaces();
+    const out = {};
+    for (const m of this.planMoves(new Set(), true)) {
+      out[m.tab] = { into: m.into, label: m.into ? (sp.find((s) => s.id === m.into)?.name ?? m.name) : `new space ${m.name}` };
+    }
+    const key = JSON.stringify(out);
+    if (key !== this.detectedKey) { this.detectedKey = key; setShared(DETECTED_KEY, out); }
+  }
+
+  // The menu's "Move to <space>": that tab's detected move, made now (auto mode or not).
+  moveDetected(tab, cx) {
+    if (this.movingWorktree || !this.metaLoaded) { this.warn("move to detected space: a move is already running, try again"); return; }
+    const m = this.planMoves(new Set(), true).find((x) => x.tab === tab);
+    if (!m) { this.warn(`move to detected space: nothing detected for tab ${tab}`); return; }
+    this.applyWorktreeMove(m, cx);
+  }
+
+  // Moves the tab of plan `m` into its worktree's space, making that space (under the one it came
+  // from) when none is open there. Recorded as made, so auto mode doesn't make it again.
+  applyWorktreeMove(m, cx) {
     this.worktreeDone.add(m.key);
     writeJson("worktree.moved", [...this.worktreeDone].slice(-200));
     this.movingWorktree = true;
@@ -245,7 +280,7 @@ export default class TreeSidebar extends View {
     cx.spawn(async (cx) => {
       try {
         const id = m.into ?? `sp${hex()}`;
-        if (!m.into) this.setMeta(await this.doc.update(META_DOC, (v) => withWorktreeSpace(v, id, m.from, m.top)));
+        if (!m.into) this.setMeta(await this.doc.update(META_DOC, (v) => withWorktreeSpace(v, id, m.parent, m.top)));
         await this.moveTerminals(cx, {
           terminals: m.terminals, space: id, tabName: m.tabName, shown, what: "worktree space",
           arrived: () => { if (!m.into) run("space.rename", { id, name: m.name }); },
@@ -831,6 +866,7 @@ export default class TreeSidebar extends View {
 
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
+    if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
     for (const action of planCommand(cmd, { tree: this.tree, skip: this.skip })) {

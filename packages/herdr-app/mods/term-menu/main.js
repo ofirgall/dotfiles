@@ -3,12 +3,13 @@
 // tree-sidebar opens it too, on an agent row's or a space's right-click. Keep the rest in step with
 // ~/.config/herdr-app/mods/menu/main.js when Herdr updates it.
 // Opened as a popup with props { tab: "pane" | "tab" | "space" | "global", target }.
+// A pane whose tab tree-sidebar would move to its worktree's space also gets "Move to <space>".
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
 // a command "worktree" opens the worktree dialog (mods/ez-worktree, ez sessions as worktrees) instead, "copy" puts args.text on the clipboard.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec, notify } from "herdr";
+import { run, props, closeOverlay, openOverlay, theme, keys, terminals, spaces, panes, exec, notify, shared } from "herdr";
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 function place(s) {
@@ -38,6 +39,9 @@ function items(p, git) {
       // A terminal shown outside a tab (a layout terminal block, a window) has
       // no pane to split, zoom or close: its pane is the block's id.
       const inTab = panes().some((pane) => pane.pane === tg.pane);
+      // tree-sidebar's worktree detection: the space this tab's agents work in, when it isn't this one.
+      const tabId = panes().find((pane) => pane.pane === tg.pane)?.tab ?? panes().find((pane) => pane.terminal === tg.terminal)?.tab;
+      const detected = tabId ? shared("tree-sidebar.detected")?.[tabId] : null;
       return [
         ...(inTab
           ? [
@@ -54,6 +58,7 @@ function items(p, git) {
                 : ["Send right-clicks to pane", "terminal.right_click", { terminal: term.address, to: "program" }],
             ]
           : []),
+        ...(detected?.label ? [[`Move to ${detected.label}`, `tree-sidebar.move-detected:${tabId}`, {}]] : []),
         ...(term ? [["Copy terminal id", "copy", { text: term.address }]] : []),
         ...(parent ? [[`Send back to ${parent.name || parent.address}`, "terminal.park", { terminal: term.address }]] : []),
         ...(inTab ? [["Close pane", "pane.close", { pane: tg.pane }]] : []),

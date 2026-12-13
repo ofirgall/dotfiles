@@ -26,7 +26,7 @@ describe("planWorktreeMoves", () => {
   test("an agent in another worktree of the repo moves its whole tab to a new space under its own", () => {
     expect(planWorktreeMoves(world())).toEqual([{
       key: moveKey("t12t", "/w/.ez/shared-idp-chrome"), address: "t12t", from: "scale", tab: "t-scale-1",
-      tabName: "Shared chrome IdP", terminals: ["t112", "t12t"], top: "/w/.ez/shared-idp-chrome", name: "shared-idp-chrome", into: null,
+      tabName: "Shared chrome IdP", terminals: ["t112", "t12t"], top: "/w/.ez/shared-idp-chrome", name: "shared-idp-chrome", into: null, parent: "scale",
     }]);
   });
 
@@ -46,6 +46,8 @@ describe("planWorktreeMoves", () => {
     const other = world();
     other.agentGit = (a) => (a.address === "t12t" ? { repo: JSON.stringify([null, "/w/other/.git"]), top: "/w/other" } : null);
     expect(planWorktreeMoves(other)).toEqual([]);
+    // The menu's detection (anyRepo) takes it: to a new top-level space for that checkout.
+    expect(planWorktreeMoves({ ...other, anyRepo: true })).toMatchObject([{ tab: "t-scale-1", top: "/w/other", name: "other", into: null, parent: null }]);
     const remote = world();
     remote.spaces = remote.spaces.map((s) => ({ ...s, machine: "vps" }));
     expect(planWorktreeMoves(remote)).toEqual([]);
