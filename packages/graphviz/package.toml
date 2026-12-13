@@ -1,8 +1,0 @@
-schema = 1
-name = "graphviz"
-description = "dot (plantuml dependency)"
-bin = "dot"
-providers_only = true
-
-[providers.brew]
-[providers.apt]

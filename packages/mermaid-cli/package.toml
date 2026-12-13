@@ -1,9 +1,0 @@
-schema = 1
-name = "mermaid-cli"
-description = "mermaid CLI"
-bin = "mmdc"
-providers_only = true
-requires = ["node", "npm-prefix"]
-
-[providers.npm]
-name = "@mermaid-js/mermaid-cli"

@@ -1,0 +1,17 @@
+schema = 1
+description = "Windows: claude, pi, agents-status and the Herdr 2 app (herdr-app)"
+
+packages = [
+  # claude, cursor statusline
+  "claude-code", "claude", "cursor", "claude-swap", "graphifyy",
+  # Claude Code plugins
+  "markdown-preview", "prismantis", "question-frame",
+  # pi
+  "pi", "pi-subagents", "pi-powerline-footer", "pi-skills", "pi-community-themes",
+  # agents-status
+  "agents-status",
+  # herdr (not herdr-collie: macOS only)
+  "herdr-zig",
+  # Herdr 2 desktop app (built from source)
+  "herdr-app",
+]

@@ -1,0 +1,14 @@
+schema = 1
+description = "Windows dev tooling: KoalaVim, node/bun, TUIs, gh and extensions (not hop, tmux, jless, which have no Windows build here)"
+
+packages = [
+  # editor
+  "koala-config", "kv", "kv-env", "lemmy-help", "koala-cli",
+  # toolchains
+  "node", "bun", "cargo-config",
+  # CLIs
+  "bottom", "du-dust", "igrep", "tuitab", "yazi", "ez-workspaces",
+  "openspec",
+  # github
+  "gh", "gh-dash", "gh-enhance", "gh-stack",
+]

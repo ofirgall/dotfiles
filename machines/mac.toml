@@ -1,4 +1,4 @@
 schema = 1
 # This MacBook.
-bundles = ["base", "dev", "agents", "gui-apps", "fonts", "mac-desktop", "mac-extra", "work"]
+bundles = ["base", "dev", "agents", "gui-apps", "fonts", "mac-desktop", "mac-extra"]
 tags = ["work"]

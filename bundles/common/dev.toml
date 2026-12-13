@@ -1,0 +1,22 @@
+schema = 1
+description = "Dev tooling: neovim/KoalaVim, toolchains, TUIs, gh and extensions"
+
+packages = [
+  # editor
+  "libatomic1", "libdbus-1-dev", "koala-config", "kv", "kv-env", "neovim", "neovim-build-deps", "tree-sitter-cli", "lemmy-help",
+  "nvim-dict", "dict-wn", "dict-moby-thesaurus", "deno", "koala-cli", "codelldb",
+  # tmux
+  "ruby",
+  # toolchains
+  "go", "node", "npm-prefix", "bun",
+  # CLIs
+  "fx", "bottom", "du-dust", "diskonaut", "sccache", "cargo-config", "jless", "jless-build-deps", "igrep", "broot", "tuitab",
+  "yazi", "yq", "yj", "ez-workspaces",
+  "cargo-audit", "cargo-nextest", "eza", "just", "tree",
+  "fzy",
+  # uv / npm tools
+  "mkdocs", "openspec",
+  # github
+  "gh", "gh-dash", "gh-enhance", "gh-stack",
+  "mdp",
+]

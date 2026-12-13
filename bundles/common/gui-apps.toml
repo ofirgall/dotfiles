@@ -1,0 +1,9 @@
+schema = 1
+description = "GUI applications: browser extensions and helpers; Linux desktop: music"
+
+packages = [
+  # every GUI OS
+  "vimium", "shortkeys", "tab-numbers", "tampermonkey", "brotab",
+  # Linux desktop (each is also gated on os = linux, gui)
+  "spotify",
+]
