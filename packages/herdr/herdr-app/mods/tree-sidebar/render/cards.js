@@ -533,25 +533,24 @@ function moreRow(ctx, node) {
   });
 }
 
-/** The hidden spaces as the sidebar's own cards, for the "+N more" hover card: no drag, peeks,
- *  activity or slides; a click opens the space, its + restores it, an agent row focuses it. */
+/** The hidden spaces as the sidebar draws them, for the "+N more" hover card: the same cards,
+ *  activity and expand chevron, without drag, hover peeks or slides; a click opens the space,
+ *  its + restores it, an agent row focuses it. */
 function hiddenCards(ctx, spaces, m) {
   const noop = () => {};
   const inner = {
     ...ctx, popover: true, cardsKey: null, flip: null, peek: null, prPeek: null, ghost: null, draggedTab: null,
-    activityOf: () => null, shownOpacity: null, creatingUnder: null, fresh: null,
+    shownOpacity: null, creatingUnder: null, fresh: null,
     pressAgent: noop, agentMenu: noop,
     focusAgent: (address) => { m.hover.close(); ctx.focusAgent(address); },
     handlers: (s) => ({
-      faded: false, drop: null, tabDrop: false, down: noop, move: noop, menu: noop, toggle: (_e, cx) => cx.stop_propagation(),
+      faded: false, drop: null, tabDrop: false, down: noop, move: noop, menu: noop, toggle: ctx.handlers(s).toggle,
       up: (_e, cx) => { m.hover.close(); m.select(s.id); cx.notify(); },
       minimize: (_e, cx) => { m.hover.close(); m.restore(s.id, cx); },
     }),
   };
   const groups = [];
-  // Expanded, so the card shows what runs there.
-  for (const s of spaces) {
-    const n = { ...s, expanded: s.agents.length > 0 };
+  for (const n of spaces) {
     if (n.depth === 0 || !groups.length) groups.push({ main: { ...n, depth: 0 }, worktrees: [] });
     else groups[groups.length - 1].worktrees.push(n);
   }
