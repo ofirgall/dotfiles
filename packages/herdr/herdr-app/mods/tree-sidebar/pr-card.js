@@ -7,7 +7,7 @@
 
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
-import { excerpt, ago, diffLine, titleWords, prState, threadGroups, TICKET_BASE } from "./pr-peek.js";
+import { excerpt, ago, diffLine, titleWords, prState, threadGroups, reviewerList, TICKET_BASE } from "./pr-peek.js";
 
 const WIDTH = 380;
 const SIDE = 340; // the side popup's width
@@ -152,7 +152,10 @@ function body(t, c, pr, o) {
       parts.push(spot(checksUrl ? linkTo(row, checksUrl, t, alpha) : row, "checks", o));
     }
     const rv = { approved: ["Approved", G.approved, "approved"], changes: ["Changes", G.changes, "changes"], required: ["Review", G.required, "review"] }[pr.review];
-    if (rv) parts.push(line(glyph(rv[1], col(rv[2]), 11), div().text_size(11).text_color(col(rv[2])).child(rv[0])).flex_none());
+    // Changes requested: by whom (their latest review), else the word.
+    const blockers = pr.review === "changes" ? reviewerList(pr).filter((r) => r.state === "changes").map((r) => r.login) : [];
+    if (rv && blockers.length) parts.push(line(glyph(rv[1], col(rv[2]), 11), div().min_w(0).max_w(150).truncate().text_size(11).text_color(col(rv[2])).child(blockers.join(", "))).flex_shrink(1));
+    else if (rv) parts.push(line(glyph(rv[1], col(rv[2]), 11), div().text_size(11).text_color(col(rv[2])).child(rv[0])).flex_none());
     if (pr.conflict) parts.push(line(glyph(G.conflict, col("conflict"), 11), div().text_size(11).text_color(col("conflict")).child("Conflicts")));
     const groups = threadGroups(pr);
     if (groups) {
