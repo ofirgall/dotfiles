@@ -107,3 +107,20 @@ export function agentPrBranch(agentGit, spaceGit) {
   if (spaceGit && spaceGit.repo === agentGit.repo && spaceGit.branch === branch) return null;
   return branch;
 }
+
+/**
+ * Who works on each branch: { [branch]: { agents: [address], spaces: [spaceId] } }. An agent counts
+ * by its own checkout's branch, a space by its checkout's. Default branches and "(detached)" are
+ * left out. agentGit / spaceGit: main.js check() infos, or null (not a repo). Published as the
+ * shared value `tree-sidebar.branch-agents`, which the pull-requests panel's PR card reads.
+ */
+export function branchAgents({ agents = [], spaces = [], agentGit, spaceGit }) {
+  const out = {};
+  const slot = (branch) => {
+    if (!branch || branch === "(detached)" || ["main", "master"].includes(branch)) return null;
+    return (out[branch] ??= { agents: [], spaces: [] });
+  };
+  for (const a of agents) slot(agentGit(a)?.branch)?.agents.push(a.address);
+  for (const s of spaces) slot(spaceGit(s)?.branch)?.spaces.push(s.id);
+  return out;
+}

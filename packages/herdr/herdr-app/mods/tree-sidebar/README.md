@@ -121,6 +121,24 @@ status and for how long, the model and context size, and the branch and folder. 
 status changes (`peek.js`, `render/peek-card.js`). An agent without a transcript, or on another machine, gets
 the title and the footer only. The card replaces the row's plain tooltip.
 
+### PR hover card (cards style)
+
+Rest the pointer on a PR's `#N` token (on a space header or an agent row) for 300 ms to open the pull
+request's card beside it. Only that token carries the card (and loses its tooltip); the other PR glyphs keep
+their tooltips, and a click on `#N` still opens the PR. Sections: title, `#N`, state, author and age; checks
+with the failing or running names; review and threads; the description's excerpt; diff size; reviewers; the
+latest unresolved review comment; and the agents on the PR's branch. Click an agent to focus it; with no agent
+but a space on that branch, the space is listed and a click selects it. Sections the data lacks are left out.
+The card and the agent card share one hover controller, so at most one is open; a press closes it.
+
+Data: the `ofir.pull-requests` doc the pull-requests mod writes (body, diff size, reviewers and comment come from
+its details poll, so a PR may lack them until its next details fetch). Colors follow the layout's pull-requests
+block `colors`. Who works on a branch is built from the git checks and also published as the shared value
+`tree-sidebar.branch-agents` (`{ branch: { agents, spaces } }`) for the pull-requests panel's card.
+
+`pr-card.js`, `pr-peek.js` and `hover.js` are byte-identical copies of the files in `../pull-requests/`
+(`pull-requests/test/pr-card-sync.test.js` enforces it): change both together.
+
 ### Subagents and transcripts
 
 | Prop | Default | Meaning |

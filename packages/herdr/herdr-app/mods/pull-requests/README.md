@@ -28,6 +28,37 @@ Which PRs are expanded is not saved. Merged PRs show for `merged_hours` hours.
 
 Glyphs are Nerd Font icons: set `glyph_font` to a Nerd Font installed on the system.
 
+## Per-PR doc fields
+
+Open PRs in the shared doc carry, besides the glyph data (`review`, `ci`, `checks`,
+`threads`, ...), these fields from the details request. They are absent until the
+PR's details arrive (and on merged PRs, or when cached before they existed):
+
+| Field | |
+|---|---|
+| `created_at` | ISO time the PR was opened (also set on merged PRs by the listing). |
+| `body` | Description, trimmed, cut at 800 chars (`""` when empty). |
+| `additions`, `deletions`, `files` | Line and changed-file counts (numbers). |
+| `reviewers` | `[{ login, state }]`, each reviewer's latest review; `state` is `approved`, `changes`, `commented`, `dismissed` or `pending`. |
+| `requested` | `[name]`: pending review requests (user login or team name). |
+| `comment` | `{ author, at (ISO time), body (cut at 400) }`: last comment of the newest unresolved thread started by a human other than you; `null` when none. |
+
+## Hover card
+
+Resting the pointer anywhere on a PR row (open or merged) opens a card beside it, drawn by `pr-card.js`
+from the doc: title, author, age, description excerpt, diff size, reviewers, last comment and CI
+checks. Merged rows have only the listing facts, since their details are not fetched. The row's
+title tooltip is gone (the card carries it). Clicking the row still opens the PR; pressing on it
+closes the card.
+
+Agents (else spaces) on the PR's branch are listed at the bottom and clicking one focuses it
+(`agent.focus`, or `space.select` when only a space matches). They come from the shared value
+`tree-sidebar.branch-agents`, so `tree-sidebar` must be in the layout; without it the card has
+no linked section. Matching is by branch name.
+
+`hover.js`, `pr-card.js` and `pr-peek.js` are byte-identical copies of `tree-sidebar`'s
+(`test/pr-card-sync.test.js` keeps them equal): change them there and copy.
+
 ## Props
 
 | Prop | Default | |

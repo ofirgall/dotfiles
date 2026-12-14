@@ -4,10 +4,12 @@
 // src/client/shell/pull_request_sidebar.rs.
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings } from "herdr";
+import { spaces, agents, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings } from "herdr";
 import { makeDoc } from "./doc.js";
 import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
 import { fitHeight } from "./fit.js";
+import { makeHover } from "./hover.js";
+import { prCard } from "./pr-card.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
 
 // Theme key each color defaults to (fork palette: red, green, blue, yellow, peach, mauve, overlay1).
@@ -59,6 +61,13 @@ function find(node, id) {
   return null;
 }
 
+// "#rrggbb" with alpha a (0..1) as "#rrggbbaa"; other colors unchanged.
+function alpha(color, a) {
+  const m = typeof color === "string" ? /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(color.trim()) : null;
+  if (!m) return color;
+  return "#" + m[1] + Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, "0");
+}
+
 const repoUrl = (slug) => "https://github.com/" + slug + "/pulls";
 
 export default class PullRequests extends View {
@@ -66,6 +75,7 @@ export default class PullRequests extends View {
     this.value = null; // the doc, as last read
     this.open = new Set(); // PR urls whose checks are listed (not persisted)
     this.scroll = ScrollHandle.new();
+    this.hover = makeHover({ sleep: (ms, cx) => cx.sleep(ms) });
     this.me = "pr-" + Math.random().toString(36).slice(2, 10);
     if (checking()) return;
     this.doc = makeDoc({ exec });
@@ -173,6 +183,31 @@ export default class PullRequests extends View {
       .child(count);
   }
 
+  // The agents (else spaces) working on a PR's branch, from tree-sidebar's shared map, resolved live.
+  linkedFor(t, pr) {
+    const entry = pr.branch ? (shared("tree-sidebar.branch-agents") ?? {})[pr.branch] : null;
+    if (!entry) return [];
+    const live = agents();
+    const out = [];
+    for (const address of entry.agents ?? []) {
+      const a = live.find((x) => x.address === address);
+      if (!a) continue;
+      const tab = typeof a.tab_name === "string" && a.tab_name.trim() && !/^\d+$/.test(a.tab_name.trim()) ? a.tab_name.trim() : null;
+      out.push({
+        label: a.pane_name || tab || a.program?.name || a.app || "agent",
+        sub: a.space_name || "",
+        status: t[a.status] || t.unknown,
+        onClick: () => run("agent.focus", { terminal: address }),
+      });
+    }
+    if (out.length) return out;
+    for (const id of entry.spaces ?? []) {
+      const s = spaces().find((x) => x.id === id);
+      if (s) out.push({ label: s.name, sub: "", status: t.idle, onClick: () => run("space.select", { id }) });
+    }
+    return out;
+  }
+
   prRow(t, c, slug, pr, merged) {
     const glyphs = statusGlyphs(pr);
     const checks = hasChecks(pr);
@@ -185,9 +220,9 @@ export default class PullRequests extends View {
       else this.open.add(pr.url);
       cx.notify();
     };
-    return h_flex().id("pr-" + slug + "#" + pr.number).h(22).flex_none().pl(18).pr(8).gap(6).items_center().text_size(12)
+    const row = h_flex().id("pr-" + slug + "#" + pr.number).h(22).flex_none().pl(18).pr(8).gap(6).items_center().text_size(12)
       .cursor_pointer().hover((s) => s.bg(t.hover)).rounded(5)
-      .tooltip(pr.title)
+      .on_mouse_down("left", () => this.hover.close())
       .on_click((_e, cx) => cx.open_url(pr.url))
       .child(div().flex_none().text_color(dim ? t.dim : c.id).child((pr.draft ? GLYPHS.draft : "") + "#" + pr.number))
       .child(div().flex_1().min_w(0).truncate().text_color(dim ? t.dim : t.muted).child(pr.branch || pr.title))
@@ -197,6 +232,18 @@ export default class PullRequests extends View {
         .when(Boolean(tail), (e2) => e2.child(this.glyph(tail.text, c[tail.color], tail.bold)))
         .child(div().text_color(t.muted).child(open ? GLYPHS.collapse : GLYPHS.expand))))
       .when(!checks && tail, (el) => el.child(this.glyph(tail.text, c[tail.color], tail.bold)));
+    return this.withCard(t, c, pr, row);
+  }
+
+  // The whole row is the hover target: resting on it opens the PR's card beside it.
+  withCard(t, c, pr, row) {
+    const key = "pr:" + pr.url;
+    const open = this.hover.shown === key;
+    return prCard(t, c, pr, {
+      key, trigger: row, open, armed: this.hover.armed, now: Date.now(), font: this.font, alpha,
+      linked: open ? this.linkedFor(t, pr) : [],
+      hover: (part, hovered, cx) => this.hover.over(key, part, hovered, cx),
+    });
   }
 
   checkRows(t, c, pr) {

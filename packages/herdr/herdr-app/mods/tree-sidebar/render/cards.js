@@ -12,6 +12,7 @@ import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
 import { peekCard } from "./peek-card.js";
+import { prCard } from "../pr-card.js";
 
 const MONO = "Nerdwand Mono";
 const ICONS = "mods/workspace-chrome";
@@ -309,7 +310,7 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
     .when(Boolean(review), (el) => el.child(reviewCount(t, cfg, review)))
-    .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${a.address}-`))))
+    .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${a.address}-`, ctx))))
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
   const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
@@ -343,20 +344,59 @@ function withPeek(t, cfg, a, ctx, row) {
 
 // ---- spaces
 
-/** `idPrefix`: one PR can show on several rows (a space and its agents), each with its own ids. */
-function prBits(t, cfg, pr, idPrefix = "") {
+/** The PR card's palette (pull-requests COLOR_KEYS): the PR section's colors, else the tones. */
+function prPalette(t, cfg, tone) {
+  const fallback = { id: t.dim, ci_pass: tone.pass, ci_fail: t.blocked, ci_run: t.ansi11 || t.working, human_threads: t.ansi3 || t.working, bot_threads: t.ansi3 || t.working, conflict: t.blocked, merged: tone.merged, queued: tone.accent };
+  const c = {};
+  for (const [key, color] of Object.entries(fallback)) c[key] = (cfg.prColors && prSectionColor(cfg.prColors, key, t)) || color;
+  return c;
+}
+
+/** The agents (else the space) working on `pr`'s branch, as the PR card's linked rows. */
+function prLinked(t, cfg, pr, p) {
+  const entry = p.branches?.[pr.branch];
+  if (!entry) return [];
+  const spaceName = (id) => p.spaces.find((s) => s.id === id)?.name ?? null;
+  const terms = new Map((p.terminals ?? []).map((x) => [x.address, x]));
+  const rows = entry.agents.map((address) => p.agents.find((a) => a.address === address)).filter(Boolean).map((a) => ({
+    label: agentText(a, terms.get(a.address)?.program ?? null).name,
+    sub: spaceName(a.space),
+    status: statusColor(t, cfg.colors, a.status),
+    onClick: () => p.focusAgent(a.address),
+  }));
+  if (rows.length) return rows;
+  return entry.spaces.map((id) => p.spaces.find((s) => s.id === id)).filter(Boolean).map((s) => ({
+    label: s.name, sub: null, status: null, onClick: () => p.focusSpace(s.id),
+  }));
+}
+
+/** `idPrefix`: one PR can show on several rows (a space and its agents), each with its own ids.
+ *  With ctx.prPeek, the `#N` token carries the PR's hover card and loses its tooltip. */
+function prBits(t, cfg, pr, idPrefix = "", ctx = null) {
   const tone = { blocked: t.blocked, pass: t.idle, working: t.working, foreground: t.foreground, bot: t.ansi11 || t.working, accent: t.accent, merged: cfg.colors.pr_merged || t.ansi13 || t.accent, index: cfg.colors.index || t.accent };
+  const p = ctx?.prPeek ?? null;
   return prTokens(pr).map((k) => {
+    const card = p && k.kind === "id";
     const el = h_flex().id(`${idPrefix}pr-${pr.number}-${k.kind}`).flex_none().gap(3).items_center().text_size(cfg.text_sizes.pr)
       // The PR section's color for this token when the layout has that section, else the tone.
-      .text_color((cfg.prColors && prSectionColor(cfg.prColors, k.color, t)) || tone[k.tone] || t.muted).tooltip(k.tip)
+      .text_color((cfg.prColors && prSectionColor(cfg.prColors, k.color, t)) || tone[k.tone] || t.muted)
+      .when(!card, (x) => x.tooltip(k.tip))
       .when(Boolean(k.pulse), (x) => x.loop("opacity", { from: 0.35, to: 1, period: 1200 }))
       .child(div().font_family(cfg.glyph_font).child(k.text))
       .when(Boolean(k.count), (x) => x.child(div().font_weight(600).child(String(k.count))));
-    if (!k.url) return el;
-    return el.cursor_pointer().rounded(4).px(3).font_family(MONO).hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
-      .on_mouse_down("left", stop).on_mouse_up("left", stop)
-      .on_click((_e, cx) => { cx.stop_propagation(); cx.open_url(k.url); });
+    let out = el;
+    if (k.url) {
+      out = el.cursor_pointer().rounded(4).px(3).font_family(MONO).hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
+        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); p?.hover.close(); }).on_mouse_up("left", stop)
+        .on_click((_e, cx) => { cx.stop_propagation(); cx.open_url(k.url); });
+    }
+    if (!card) return out;
+    const key = `pr:${idPrefix}${k.url ?? pr.number}`;
+    return prCard(t, prPalette(t, cfg, tone), pr, {
+      key, trigger: out, open: p.hover.shown === key, armed: p.hover.armed, now: ctx.now, font: cfg.glyph_font, alpha,
+      linked: prLinked(t, cfg, pr, p),
+      hover: (part, hovered, cx) => p.hover.over(key, part, hovered, cx),
+    });
   });
 }
 
@@ -406,7 +446,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
       .text_color(NOTIFY_COLOR).tooltip("Watching a command: you'll be notified when it finishes").child(NOTIFY_GLYPH)))
     .child(div().flex_1())
     .when(!showAgents && n.agents.length > 0, (el) => el.child(summaryDots(t, cfg, n.agents)))
-    .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr))))
+    .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr, "", ctx))))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
   // A blocked agent makes its card glow pink; a space an ez background create just made glows

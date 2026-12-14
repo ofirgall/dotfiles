@@ -52,6 +52,11 @@ test("the details document groups PRs by repository", () => {
   expect(doc).toContain('d1: repository(owner: "o", name: "api") { p1: pullRequest(number: 1) { ...Detail } }');
   expect(doc).toContain("reviewThreads(first: 30)");
   expect(doc).toContain("fragment Detail on PullRequest");
+  expect(doc).toContain("body additions deletions changedFiles");
+  expect(doc).toContain("latestReviews(first: 20) { nodes { author { login } state } }");
+  expect(doc).toContain("reviewRequests(first: 10) { totalCount nodes { requestedReviewer {");
+  expect(doc).toContain("... on Team { name }");
+  expect(doc).toContain("comments(last: 1) { nodes { body createdAt author");
 });
 
 test("listings parse into ordered PRs per repo in the doc shape", () => {
@@ -155,6 +160,69 @@ test("applyDetail: the decision wins over the derived review", () => {
   expect(decided.checks).toHaveLength(4);
   expect(applyDetail({ review: null }, detail).review).toBe("changes");
   expect(applyDetail({ review: null }, null).review).toBeNull();
+});
+
+const detailOf = (node, viewer = "me") =>
+  parseDetails({ data: { d0: { p1: node } } }, [{ slug: "o/r", number: 1, fingerprint: "f" }], viewer)[0].detail;
+const thread = (login, createdAt, body, type = "User") =>
+  ({ isResolved: false, comments: { nodes: [{ body, createdAt, author: { __typename: type, login } }] } });
+
+test("details: stats, body, reviewers and requested reviewers", () => {
+  const n = detailNode();
+  n.body = "  hello  ";
+  n.additions = 10; n.deletions = 3; n.changedFiles = 2;
+  n.latestReviews = { nodes: [
+    { author: { login: "a" }, state: "APPROVED" }, { author: { login: "b" }, state: "CHANGES_REQUESTED" },
+    { author: { login: "c" }, state: "COMMENTED" }, { author: { login: "d" }, state: "DISMISSED" },
+    { author: null, state: "APPROVED" },
+  ] };
+  n.reviewRequests = { totalCount: 3, nodes: [
+    { requestedReviewer: { login: "u" } }, { requestedReviewer: { name: "team" } }, { requestedReviewer: {} }, { requestedReviewer: null },
+  ] };
+  const d = detailOf(n);
+  expect(d.body).toBe("hello");
+  expect([d.additions, d.deletions, d.files]).toEqual([10, 3, 2]);
+  expect(d.reviewers).toEqual([
+    { login: "a", state: "approved" }, { login: "b", state: "changes" },
+    { login: "c", state: "commented" }, { login: "d", state: "dismissed" },
+  ]);
+  expect(d.requested).toEqual(["u", "team"]);
+});
+
+test("details: long body and comment are cut", () => {
+  const n = detailNode();
+  n.body = "x".repeat(900);
+  n.reviewThreads = { nodes: [thread("rev", "2024-01-01T00:00:00Z", "y".repeat(500))] };
+  const d = detailOf(n);
+  expect(d.body).toHaveLength(800);
+  expect(d.comment.body).toHaveLength(400);
+});
+
+test("details: comment is the newest human thread, skipping bots and the viewer", () => {
+  const n = detailNode();
+  n.reviewThreads = { nodes: [
+    thread("old", "2024-01-01T00:00:00Z", "first"),
+    thread("new", "2024-03-01T00:00:00Z", "second"),
+    thread("me", "2024-05-01T00:00:00Z", "mine"),
+    thread("bot", "2024-06-01T00:00:00Z", "beep", "Bot"),
+    { isResolved: true, comments: { nodes: [{ body: "done", createdAt: "2024-07-01T00:00:00Z", author: { __typename: "User", login: "r" } }] } },
+  ] };
+  expect(detailOf(n).comment).toEqual({ author: "new", at: "2024-03-01T00:00:00Z", body: "second" });
+  n.reviewThreads = { nodes: [thread("bot", "2024-06-01T00:00:00Z", "beep", "Bot"), thread("me", "2024-05-01T00:00:00Z", "mine")] };
+  expect(detailOf(n).comment).toBeNull();
+});
+
+test("applyDetail copies the card fields; an old-shape detail leaves them absent", () => {
+  const n = detailNode();
+  n.body = "b"; n.additions = 1; n.deletions = 2; n.changedFiles = 3;
+  n.reviewThreads = { nodes: [thread("rev", "2024-01-01T00:00:00Z", "hi")] };
+  const pr = applyDetail({ review: null }, detailOf(n));
+  expect(pr).toMatchObject({ body: "b", additions: 1, deletions: 2, files: 3, reviewers: [], requested: [], comment: { author: "rev", at: "2024-01-01T00:00:00Z", body: "hi" } });
+  const old = { fingerprint: "f", review: "approved", threads: { human: 0, bot: 0 }, checks: [] };
+  const bare = applyDetail({ review: null }, old);
+  expect(bare.review).toBe("approved");
+  expect("body" in bare).toBe(false);
+  expect(bare.comment).toBeUndefined();
 });
 
 test("only changed PRs need details unless full", () => {

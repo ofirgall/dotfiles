@@ -18,10 +18,11 @@ import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks, spaceLinks } from "./links.js";
 import { makeDoc } from "./doc.js";
-import { PR_DOC, prsByBranch, agentPrBranch } from "./pr-tokens.js";
+import { PR_DOC, prsByBranch, agentPrBranch, branchAgents } from "./pr-tokens.js";
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { parsePeek, tailCommand } from "./peek.js";
+import { makeHover } from "./hover.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
@@ -163,10 +164,9 @@ export default class TreeSidebar extends View {
     this.hidden = { subagents: new Set(), history: new Set() }; // per agent address, for the activity rows
     this.peeks = new Map(); // agent address -> { key, peek, loading }: its hover card's transcript facts
     this.peekOpen = new Set(); // agent addresses whose hover card shows the last turn under the recap
-    this.peekShown = null; // the agent address whose hover card is open
-    this.peekArmed = false; // its entrance has started (a frame after it opened)
-    this.peekOver = { row: null, card: null }; // the agent address the pointer is on, per part
-    this.peekTimer = 0; // bumped to cancel a pending open or close
+    // The open hover card, agent (`agent:<address>`) or pull request (`pr:<id>`): one at a time.
+    this.hover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS, blocked: () => Boolean(this.dragTab) });
+    this.branchKey = null; // the last published tree-sidebar.branch-agents, as JSON
     this.doc = makeDoc({ exec });
     this.machines = [];
     try {
@@ -341,34 +341,29 @@ export default class TreeSidebar extends View {
     });
   }
 
-  // The pointer entered or left an agent's row or its open card. Resting on a row opens its card
-  // after PEEK_OPEN_MS (and reads its transcript); leaving both row and card closes it after
-  // PEEK_CLOSE_MS, which lets the pointer cross from the row onto the card. Not while dragging.
+  // The pointer entered or left an agent's row or its open card (hover.js: open after PEEK_OPEN_MS,
+  // close after PEEK_CLOSE_MS, not while dragging). A row hover also reads the transcript's facts.
   hoverPeek(a, part, hovered, cx) {
-    const address = a.address;
-    if (hovered) this.peekOver[part] = address;
-    else if (this.peekOver[part] === address) this.peekOver[part] = null;
     if (part === "row" && hovered) this.wantPeek(a, cx);
-    const over = this.peekOver.card ?? this.peekOver.row;
-    const timer = ++this.peekTimer;
-    // `fn` gets the timer's own cx: the hover's is no longer valid by then.
-    const later = (ms, fn) => cx.spawn(async (cx) => { await this.sleep(ms, cx); if (timer === this.peekTimer) { fn(cx); cx.notify(); } });
-    if (over && over !== this.peekShown && !this.dragTab) {
-      later(this.peekShown ? PEEK_SWITCH_MS : PEEK_OPEN_MS, (cx) => {
-        if (this.dragTab) return;
-        this.peekShown = over;
-        this.armPeek(over, cx);
-      });
-    } else if (!over && this.peekShown) {
-      later(PEEK_CLOSE_MS, () => { this.peekShown = null; });
-    }
+    this.hover.over(`agent:${a.address}`, part, hovered, cx);
   }
 
-  // The open card's entrance: drawn unarmed, then armed a frame later, so its transitions run (the
-  // card unrolls from the row's edge).
-  armPeek(address, cx) {
-    this.peekArmed = false;
-    cx.spawn(async (cx) => { await this.sleep(16, cx); if (this.peekShown === address) { this.peekArmed = true; cx.notify(); } });
+  // Who works on each branch, for the PR hover cards; published for the pull-requests panel
+  // when it changed.
+  branchMap() {
+    const ps = panes(), sp = spaces();
+    const spaceById = new Map(sp.map((s) => [s.id, s]));
+    return branchAgents({
+      agents: agents(), spaces: sp,
+      agentGit: (a) => { const k = agentWhere(a, ps, spaceById, this.fg); return k ? this.git[k] ?? null : null; },
+      spaceGit: (s) => this.git[where(s, ps, this.folders)] ?? null,
+    });
+  }
+
+  publishBranches() {
+    const map = this.branchMap();
+    const key = JSON.stringify(map);
+    if (key !== this.branchKey) { this.branchKey = key; setShared("tree-sidebar.branch-agents", map); }
   }
 
   // ---- dragging an agent's tab to another space ----------------------------------------
@@ -378,8 +373,7 @@ export default class TreeSidebar extends View {
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
     this.tabOver = null;
-    this.peekShown = null; // a press closes the hover card (a drag would carry it along)
-    this.peekTimer++;
+    this.hover.close(); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
   }
 
@@ -608,6 +602,7 @@ export default class TreeSidebar extends View {
         }));
       }
       this.refreshing = false;
+      this.publishBranches();
       cx.notify();
     });
   }
@@ -1062,14 +1057,23 @@ export default class TreeSidebar extends View {
       focusAgent: (address) => run("agent.focus", { terminal: address }),
       agentMenu: (a, cx) => this.agentMenu(a, cx),
       pressAgent: (a) => this.pressAgent(a),
+      // The PR hover card (render/cards.js prBits, pr-card.js): the one hover controller, who works
+      // on each branch, and the actions of a linked agent or space.
+      prPeek: {
+        hover: this.hover,
+        branches: this.branchMap(),
+        agents: agents(), spaces: spaces(), terminals: terminals(),
+        focusAgent: (address) => run("agent.focus", { terminal: address }),
+        focusSpace: (id) => run("space.select", { id }),
+      },
       // The agent hover card (render/peek-card.js): its transcript's facts, read when the row is hovered.
       peek: {
         of: (a) => {
           const k = agentWhere(a, ps, spaceById, this.fg);
           const e = this.peeks.get(a.address);
-          return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: this.peekArmed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
+          return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: this.hover.armed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
         },
-        isOpen: (a) => this.peekShown === a.address,
+        isOpen: (a) => this.hover.shown === `agent:${a.address}`,
         hover: (a, part, hovered, cx) => this.hoverPeek(a, part, hovered, cx),
         toggle: (a, cx) => { this.toggleIn(this.peekOpen, a.address); cx.notify(); },
       },

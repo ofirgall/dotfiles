@@ -111,10 +111,14 @@ export function detailDocument(requests) {
   }
   doc += "}\n";
   doc += `fragment Detail on PullRequest {
-  reviewRequests(first: 1) { totalCount }
+  body additions deletions changedFiles
+  reviewRequests(first: 10) { totalCount nodes { requestedReviewer {
+    ... on User { login } ... on Team { name } ... on Mannequin { login }
+  } } }
   latestOpinionatedReviews(first: 20) { nodes { state } }
+  latestReviews(first: 20) { nodes { author { login } state } }
   reviewThreads(first: ${MAX_REVIEW_THREADS}) {
-    nodes { isResolved comments(last: 1) { nodes { author { __typename login } } } }
+    nodes { isResolved comments(last: 1) { nodes { body createdAt author { __typename login } } } }
   }
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
     __typename
@@ -239,6 +243,7 @@ function summaryFrom(node) {
     fingerprint,
     pr: {
       ...base,
+      created_at: str("createdAt") || null,
       draft: node.isDraft === true,
       // UNKNOWN is computed lazily by GitHub; only CONFLICTING is news.
       conflict: node.mergeable === "CONFLICTING",
@@ -343,9 +348,42 @@ function checksOf(contexts) {
   return runs;
 }
 
+export const MAX_BODY_CHARS = 800;
+export const MAX_COMMENT_CHARS = 400;
+
+const cut = (text, max) => {
+  const t = typeof text === "string" ? text.trim() : "";
+  return t.length > max ? t.slice(0, max) : t;
+};
+
+const REVIEW_STATES = { APPROVED: "approved", CHANGES_REQUESTED: "changes", COMMENTED: "commented", DISMISSED: "dismissed", PENDING: "pending" };
+
+// Latest review of each reviewer: [{ login, state }], state one of
+// "approved" | "changes" | "commented" | "dismissed" | "pending".
+function reviewersOf(node) {
+  const out = [];
+  for (const r of (node.latestReviews && node.latestReviews.nodes) || []) {
+    const login = r && r.author && r.author.login;
+    if (login) out.push({ login, state: REVIEW_STATES[r.state] || "commented" });
+  }
+  return out;
+}
+
+// Names of the pending review requests (user login or team name).
+function requestedOf(node) {
+  const out = [];
+  for (const r of (node.reviewRequests && node.reviewRequests.nodes) || []) {
+    const who = r && r.requestedReviewer;
+    const name = who && (who.login || who.name);
+    if (name) out.push(name);
+  }
+  return out;
+}
+
 function detailFrom(node, viewer, fingerprint) {
   let human = 0;
   let bot = 0;
+  let comment = null;
   const threads = (node.reviewThreads && node.reviewThreads.nodes) || [];
   for (const t of threads) {
     if (t.isResolved !== false) continue;
@@ -353,12 +391,31 @@ function detailFrom(node, viewer, fingerprint) {
     const author = c && c.author;
     if (viewer && author && author.login === viewer) continue;
     if (author && author.__typename === "Bot") bot++;
-    else human++;
+    else {
+      human++;
+      // The card quotes the newest human thread (by its last comment's time).
+      if (author && author.login && (!comment || String(c.createdAt || "") > comment.at)) {
+        comment = { author: author.login, at: String(c.createdAt || ""), body: cut(c.body, MAX_COMMENT_CHARS) };
+      }
+    }
   }
   const commits = node.commits && node.commits.nodes;
   const roll = commits && commits[0] && commits[0].commit && commits[0].commit.statusCheckRollup;
   const contexts = (roll && roll.contexts && roll.contexts.nodes) || [];
-  return { fingerprint, review: derivedReview(node), threads: { human, bot }, checks: checksOf(contexts) };
+  const num = (k) => (typeof node[k] === "number" ? node[k] : 0);
+  return {
+    fingerprint,
+    review: derivedReview(node),
+    threads: { human, bot },
+    checks: checksOf(contexts),
+    body: cut(node.body, MAX_BODY_CHARS),
+    additions: num("additions"),
+    deletions: num("deletions"),
+    files: num("changedFiles"),
+    reviewers: reviewersOf(node),
+    requested: requestedOf(node),
+    comment,
+  };
 }
 
 // Details of each request, in order: { detail } or { error }.
@@ -379,5 +436,15 @@ export function applyDetail(pr, detail) {
   pr.threads = { human: detail.threads.human, bot: detail.threads.bot };
   pr.checks = detail.checks.map((c) => ({ ...c }));
   if (pr.review === null) pr.review = detail.review;
+  // Card fields; a detail cached before they existed leaves them untouched.
+  if (typeof detail.body === "string") {
+    pr.body = detail.body;
+    pr.additions = detail.additions;
+    pr.deletions = detail.deletions;
+    pr.files = detail.files;
+    pr.reviewers = (detail.reviewers || []).map((r) => ({ ...r }));
+    pr.requested = (detail.requested || []).slice();
+    pr.comment = detail.comment ? { ...detail.comment } : null;
+  }
   return pr;
 }

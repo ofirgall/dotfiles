@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { prsByBranch, prTokens } from "../pr-tokens.js";
+import { prsByBranch, prTokens, branchAgents } from "../pr-tokens.js";
 
 test("open prs index by branch, newest number wins, default branches skipped", () => {
   const m = prsByBranch({ repos: {
@@ -54,4 +54,15 @@ test("an agent row looks up its own branch only when the space shows another", a
   expect(agentPrBranch({ repo: "r", branch: "feat" }, null)).toBe("feat");
   expect(agentPrBranch({ repo: "r", branch: "(detached)" }, space)).toBe(null);
   expect(agentPrBranch(null, space)).toBe(null);
+});
+
+test("branchAgents groups agents and spaces by branch, leaving out default and detached ones", () => {
+  const git = { a1: { branch: "feat" }, a2: { branch: "feat" }, a3: { branch: "main" }, a4: { branch: "(detached)" }, a5: null, s1: { branch: "feat" }, s2: { branch: "other" }, s3: { branch: "master" } };
+  const out = branchAgents({
+    agents: ["a1", "a2", "a3", "a4", "a5"].map((address) => ({ address })),
+    spaces: ["s1", "s2", "s3"].map((id) => ({ id })),
+    agentGit: (a) => git[a.address], spaceGit: (s) => git[s.id],
+  });
+  expect(out).toEqual({ feat: { agents: ["a1", "a2"], spaces: ["s1"] }, other: { agents: [], spaces: ["s2"] } });
+  expect(branchAgents({ agentGit: () => null, spaceGit: () => null })).toEqual({});
 });
