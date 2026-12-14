@@ -256,14 +256,17 @@ export function prCard(t, c, pr, opts) {
     .transition("width", UNROLL).transition("opacity", FADE)
     .on_hover((hovered, cx) => hover("card", hovered, cx))
     .child(body(t, c, pr, opts).flex_none());
-  // The side popup hangs beside the card the way the card hangs beside its trigger.
-  // It unrolls and fades in the same way, from the edge it hangs on.
+  // The side popup sits beside the card, top-aligned, and unrolls from the card's edge the way the
+  // card does from its trigger. Not a popup of its own: a nested popup counted in the card's
+  // measured size, so the card moved (flickered) while the side unrolled. Placed absolutely, it
+  // adds nothing to the size the card's popup measures and clamps to the window.
   const panel = armed && opts.detail ? side(t, c, pr, opts, opts.detail) : null;
   const detailArmed = Boolean(opts.detailArmed);
-  const detail = panel && div().id(`${id}-side-clip`).flex_none().overflow_hidden().rounded(10)
-    .w(detailArmed ? SIDE : 0).opacity(detailArmed ? 1 : 0)
-    .transition("width", UNROLL).transition("opacity", FADE)
-    .child(panel.flex_none());
-  const content = detail ? Popup.new(`${id}-side`, card).anchor("left_center").content(detail) : card;
+  const content = div().id(`${id}-frame`).relative().flex_none().child(card)
+    .when(Boolean(panel), (el) => el.child(div().id(`${id}-side-clip`).absolute().top(0).left(WIDTH + 6)
+      .overflow_hidden().rounded(10)
+      .w(detailArmed ? SIDE : 0).opacity(detailArmed ? 1 : 0)
+      .transition("width", UNROLL).transition("opacity", FADE)
+      .child(panel.flex_none())));
   return Popup.new(id, trigger).anchor("left_center").content(content);
 }

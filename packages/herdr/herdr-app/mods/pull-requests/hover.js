@@ -6,10 +6,11 @@
 // `sleep(ms, cx)` waits; `blocked()` (optional) suppresses opening, for a drag in progress.
 //
 // An open card can show one side popup (`detail`, a name of the card's choosing): rest on a spot
-// of the card ("spot") to open it, cross onto the popup ("panel") to keep it. The popup lies
+// of the card ("spot") to open it (or switch to it), cross onto the popup ("panel") to keep it;
+// it closes `detailCloseMs` after the pointer left both, time enough to cross the card. The popup lies
 // outside the card, so being on it counts as being on the card ("side").
 
-export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, detailMs = 150, blocked = () => false }) {
+export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, detailMs = 150, detailCloseMs = 350, blocked = () => false }) {
   const over = { row: null, card: null, side: null };
   const on = { spot: null, panel: null };
   let timer = 0;
@@ -53,14 +54,18 @@ export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, d
       if (want === h.detail) { dtimer++; return; }
       const mine = ++dtimer;
       cx.spawn(async (cx) => {
-        await sleep(want ? (h.detail ? switchMs : detailMs) : closeMs, cx);
+        // Generous on the way out and on a switch: the pointer crosses the card (and other spots)
+        // to reach the popup, and must not close or swap it on the way.
+        await sleep(want ? detailMs : detailCloseMs, cx);
         if (mine !== dtimer || h.shown !== key) return;
         h.detail = want;
         h.detailArmed = false;
         cx.notify();
         if (!want) return;
+        // Armed by which popup is open, not by the timer: a hover that settles nothing (the
+        // pointer entering the popup that just opened) must not cancel its entrance.
         await sleep(16, cx);
-        if (mine === dtimer && h.detail === want) { h.detailArmed = true; cx.notify(); }
+        if (h.shown === key && h.detail === want) { h.detailArmed = true; cx.notify(); }
       });
     },
 

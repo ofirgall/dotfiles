@@ -102,4 +102,61 @@ describe("makeHover", () => {
     await advance(300);
     expect(hover.shown).toBe("a");
   });
+
+  describe("side popup", () => {
+    const opened = async () => {
+      const r = rig();
+      r.hover.over("a", "row", true, r.cx);
+      await r.advance(316);
+      r.hover.over("a", "card", true, r.cx);
+      r.hover.over("a", "row", false, r.cx);
+      return r;
+    };
+
+    test("rest on a spot opens it, armed a frame later even when the pointer enters it then", async () => {
+      const { hover, cx, advance } = await opened();
+      hover.overDetail("a", "checks", "spot", true, cx);
+      await advance(150);
+      expect(hover.detail).toBe("checks");
+      expect(hover.detailArmed).toBe(false);
+      hover.overDetail("a", "checks", "spot", false, cx);
+      hover.overDetail("a", "checks", "panel", true, cx);
+      await advance(16);
+      expect(hover.detailArmed).toBe(true);
+    });
+
+    test("crossing another spot on the way to the popup neither closes nor swaps it", async () => {
+      const { hover, cx, advance } = await opened();
+      hover.overDetail("a", "threads:bob", "spot", true, cx);
+      await advance(170);
+      hover.overDetail("a", "threads:bob", "spot", false, cx);
+      await advance(20);
+      hover.overDetail("a", "threads:bot", "spot", true, cx);
+      await advance(70);
+      hover.overDetail("a", "threads:bot", "spot", false, cx);
+      await advance(90);
+      expect(hover.detail).toBe("threads:bob");
+      hover.overDetail("a", "threads:bob", "panel", true, cx);
+      await advance(1000);
+      expect(hover.detail).toBe("threads:bob");
+      expect(hover.detailArmed).toBe(true);
+    });
+
+    test("crossing from the card onto the popup keeps both", async () => {
+      const { hover, cx, advance } = await opened();
+      hover.overDetail("a", "checks", "spot", true, cx);
+      await advance(170);
+      hover.overDetail("a", "checks", "spot", false, cx);
+      hover.over("a", "card", false, cx);
+      await advance(40);
+      hover.overDetail("a", "checks", "panel", true, cx);
+      await advance(500);
+      expect(hover.shown).toBe("a");
+      expect(hover.detail).toBe("checks");
+      hover.overDetail("a", "checks", "panel", false, cx);
+      await advance(500);
+      expect(hover.shown).toBeNull();
+      expect(hover.detail).toBeNull();
+    });
+  });
 });
