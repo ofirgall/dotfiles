@@ -90,7 +90,10 @@ test("foldMinimized hides minimized spaces behind a +N more entry per sibling li
   const out = foldMinimized(nodes, new Set(["a1", "b"]));
   expect(ids(out)).toEqual(["a", "a2", "more:a", "c", "more:top:"]);
   expect(out[2].depth).toBe(1);
-  expect(out[2].more).toEqual({ key: "a", count: 1, agents: [{ status: "blocked" }], open: false });
+  expect(out[2].more).toMatchObject({ key: "a", count: 1, agents: [{ status: "blocked" }], open: false });
+  expect(out[2].more.spaces.map((s) => [s.id, s.depth])).toEqual([["a1", 0]]);
+  // A folded top-level space carries its nesting into the card, one level in.
+  expect(out[4].more.spaces.map((s) => [s.id, s.depth])).toEqual([["b", 0], ["b1", 1]]);
   expect(out[4].more.count).toBe(1);
   // An open fold keeps them, marked.
   const opened = foldMinimized(nodes, new Set(["a1", "b"]), new Set(["a"]));

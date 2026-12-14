@@ -1196,6 +1196,8 @@ export default class TreeSidebar extends View {
         };
       },
       toggleMore: (key, cx) => { this.toggleIn(this.moreOpen, key); cx.notify(); },
+      // The "+N more" hover card (render/more-card.js): open a hidden space, or restore it.
+      moreCard: { hover: this.hover, select: (id) => run("space.select", { id }), restore: (id, cx) => this.toggleMinimized(id, cx) },
       // Fading: out while minimizing, in for one drawn for the first time (render() arms it a frame later).
       shownOpacity: (id) => (this.leaving.has(id) || this.entering.has(id) ? 0 : 1),
     };

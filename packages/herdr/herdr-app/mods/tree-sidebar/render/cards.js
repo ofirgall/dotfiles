@@ -12,6 +12,7 @@ import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
 import { peekCard } from "./peek-card.js";
+import { moreCard } from "./more-card.js";
 import { prCard } from "../pr-card.js";
 import { statusMark as sharedStatusMark } from "../status-mark.js";
 
@@ -520,11 +521,29 @@ function slideMore(ctx, node) {
 function moreRow(ctx, node) {
   const { t, cfg } = ctx;
   const { key, count, agents, open } = node.more;
+  const row = moreLine(ctx, node);
+  // Folded, the row's hover card lists what it hides; unfolded, they are in the list already.
+  const m = ctx.moreCard;
+  if (open || !m) return row;
+  const hk = `more:${key}`;
+  return moreCard(t, cfg, node.more, row, {
+    id: `cards-more-card-${key}`, open: m.hover.shown === hk, armed: m.hover.armed,
+    hover: (part, hovered, cx) => m.hover.over(hk, part, hovered, cx),
+    select: (id, cx) => { m.hover.close(); m.select(id); cx.notify(); },
+    restore: (id, cx) => { m.hover.close(); m.restore(id, cx); },
+    statusMark: (status, size, k) => statusMark(t, cfg, status, size, k, size + 1),
+    titleColor: cfg.colors.space_title || t.foreground,
+  });
+}
+
+function moreLine(ctx, node) {
+  const { t, cfg } = ctx;
+  const { key, count, agents, open } = node.more;
   return h_flex().id(`cards-more-${key}`).opacity(ctx.shownOpacity?.(node.id) ?? 1).transition("opacity", FADE).h(22).px(6).gap(6).items_center().min_w(0).rounded(6)
     .text_size(cfg.text_sizes.fold).text_color(t.dim).cursor_pointer()
     .hover((s) => s.bg(alpha(t.foreground, 0.05)).text_color(t.foreground))
-    .tooltip(open ? "Hide minimized spaces" : `${count} minimized space${count === 1 ? "" : "s"}`)
-    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .when(open, (el) => el.tooltip("Hide minimized spaces"))
+    .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); ctx.moreCard?.hover.close(); }).on_mouse_up("left", stop)
     .on_click((e, cx) => { cx.stop_propagation(); ctx.toggleMore?.(key, cx); })
     .child(div().flex_none().text_color(alpha(cfg.colors.space_title || t.foreground, 0.6)).child(open ? "show fewer" : `+${count} more`))
     .child(div().flex_1())
