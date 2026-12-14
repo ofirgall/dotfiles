@@ -511,7 +511,7 @@ function minimizeButton(t, n, onClick) {
 }
 
 /** The "+N more" row ending a sibling list with minimized spaces (cards-model.js foldMinimized):
- *  their agents' status dots, lit pink when one is blocked; a click opens or closes the fold. */
+ *  their agents' status dots; a click opens or closes the fold. */
 function slideMore(ctx, node) {
   const row = moreRow(ctx, node);
   return ctx.cardsKey ? slide(ctx, row, ctx.cardsKey, node.id) : row;
@@ -520,11 +520,8 @@ function slideMore(ctx, node) {
 function moreRow(ctx, node) {
   const { t, cfg } = ctx;
   const { key, count, agents, open } = node.more;
-  const blocked = !open && agents.some((a) => a.status === "blocked");
-  const pink = blocked ? statusColor(t, cfg.colors, "blocked") || t.blocked : null;
   return h_flex().id(`cards-more-${key}`).opacity(ctx.shownOpacity?.(node.id) ?? 1).transition("opacity", FADE).h(22).px(6).gap(6).items_center().min_w(0).rounded(6)
     .text_size(cfg.text_sizes.fold).text_color(t.dim).cursor_pointer()
-    .when(Boolean(pink), (el) => el.border_1().border_color(alpha(pink, 0.45)).bg(alpha(pink, 0.06)))
     .hover((s) => s.bg(alpha(t.foreground, 0.05)).text_color(t.foreground))
     .tooltip(open ? "Hide minimized spaces" : `${count} minimized space${count === 1 ? "" : "s"}`)
     .on_mouse_down("left", stop).on_mouse_up("left", stop)
