@@ -81,7 +81,7 @@ export function nestCards(worktrees) {
 /**
  * The tree with its minimized spaces folded away. nodes: the flat tree (each node's nesting right
  * after it, by depth); minimized: space ids; open: keys of folds shown open. A minimized space
- * goes with everything under it, unless it is or holds the active space. Each sibling list that
+ * goes with everything under it, the active one too. Each sibling list that
  * lost spaces ends with `{ id: "more:<key>", depth, more: { key, count, agents, open } }`, key the
  * parent's id (top level: `top:<machine>`); in an open fold the spaces stay, with `minimized: true`.
  */
@@ -101,7 +101,7 @@ export function foldMinimized(nodes, minimized, open = new Set()) {
     const hidden = [];
     const out = [];
     for (const e of list) {
-      const mini = minimized.has(e.node.id) && !flat(e).some((n) => n.active);
+      const mini = minimized.has(e.node.id);
       if (mini) hidden.push(e);
       if (mini && !shown) continue;
       out.push(mini ? { ...e.node, minimized: true } : e.node, ...emit(e.kids, e.node.id));
@@ -115,6 +115,19 @@ export function foldMinimized(nodes, minimized, open = new Set()) {
     return out;
   };
   return emit(roots, `top:${nodes[0]?.machine ?? ""}`);
+}
+
+/** Ids of the spaces a minimize hides: the minimized ones and everything nested under them. */
+export function minimizedIds(nodes, minimized) {
+  const out = new Set();
+  if (!minimized?.size) return out;
+  let under = null; // depth of the minimized space whose nesting we are in
+  for (const n of nodes) {
+    if (under !== null && n.depth <= under) under = null;
+    if (under === null && minimized.has(n.id)) under = n.depth;
+    if (under !== null) out.add(n.id);
+  }
+  return out;
 }
 
 /** Status counts of a space's agents, most urgent first: [{status, count}]. */

@@ -28,7 +28,7 @@ import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
-import { cardGroups, reviewsBySpace, foldMinimized } from "./cards-model.js";
+import { cardGroups, reviewsBySpace, foldMinimized, minimizedIds } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
@@ -42,6 +42,7 @@ const NEST_ZONE = 2 / 3;
 // The agent hover card: rest on a row this long to open it, this long from another open card,
 // and it closes this long after the pointer leaves both the row and the card.
 const PEEK_OPEN_MS = 300;
+const MINIMIZE_FADE_MS = 180; // render/cards.js FADE: a minimized space fades out, then folds
 const PEEK_SWITCH_MS = 120;
 const PEEK_CLOSE_MS = 80;
 
@@ -154,7 +155,11 @@ export default class TreeSidebar extends View {
     this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
     this.minimized = new Set(); // space ids folded into their list's "+N more" (doc ofir.space-meta)
     this.moreOpen = new Set(); // "+N more" folds shown open (cards-model.js foldMinimized keys)
-    this.hoverCard = null; // the space card under the pointer: its header shows minimize
+    this.numberSkip = new Set(); // skip plus what minimize hides: left out of space and agent numbers
+    this.leaving = new Set(); // spaces fading out before their minimize is written
+    this.drawnCards = null; // card and "+N more" ids drawn last frame: a new one fades in
+    this.nowDrawn = new Set();
+    this.entering = new Set();
     this.meta = null;
     this.metaLoaded = false; // the meta doc was read once: worktree spaces wait for it
     this.parents = {}; // space id -> the space it hangs under (doc ofir.space-meta)
@@ -838,27 +843,44 @@ export default class TreeSidebar extends View {
 
   toggleSkip(id, cx) { this.toggleFlag(id, "skip", cx); }
 
-  toggleMinimized(id, cx) { this.toggleFlag(id, "minimized", cx); }
+  // Minimizing fades the space out first (render/cards.js), then writes the flag; the cards
+  // below slide up into its place (Flip). Restoring writes at once and the space fades in.
+  toggleMinimized(id, cx) {
+    if (this.leaving.has(id)) return;
+    if (this.minimized.has(id)) { this.toggleFlag(id, "minimized", cx); return; }
+    this.leaving.add(id);
+    cx.notify();
+    cx.spawn(async (cx) => {
+      await this.sleep(MINIMIZE_FADE_MS, cx);
+      await this.updateFlag(id, "minimized");
+      this.leaving.delete(id);
+      cx.notify();
+    });
+  }
 
   // A per-space flag in the meta doc (skip, minimized), on or off.
   toggleFlag(id, flag, cx) {
     cx.spawn(async (cx) => {
-      try {
-        const next = await this.doc.update(META_DOC, (v) => {
-          const meta = v && typeof v === "object" && !Array.isArray(v) ? v : { v: 1, spaces: {} };
-          meta.v ??= 1;
-          meta.spaces = meta.spaces && typeof meta.spaces === "object" ? meta.spaces : {};
-          const entry = { ...(meta.spaces[id] ?? {}) };
-          if (entry[flag]) delete entry[flag]; else entry[flag] = true;
-          if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
-          return meta;
-        });
-        this.setMeta(next);
-      } catch (e) {
-        this.warn(`toggle-${flag} failed: ${e.message ?? e}`);
-      }
+      await this.updateFlag(id, flag);
       cx.notify();
     });
+  }
+
+  async updateFlag(id, flag) {
+    try {
+      const next = await this.doc.update(META_DOC, (v) => {
+        const meta = v && typeof v === "object" && !Array.isArray(v) ? v : { v: 1, spaces: {} };
+        meta.v ??= 1;
+        meta.spaces = meta.spaces && typeof meta.spaces === "object" ? meta.spaces : {};
+        const entry = { ...(meta.spaces[id] ?? {}) };
+        if (entry[flag]) delete entry[flag]; else entry[flag] = true;
+        if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
+        return meta;
+      });
+      this.setMeta(next);
+    } catch (e) {
+      this.warn(`toggle-${flag} failed: ${e.message ?? e}`);
+    }
   }
 
   // A space dropped on another. On the row's right side (`under`) it hangs under that space, as
@@ -960,7 +982,7 @@ export default class TreeSidebar extends View {
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
-    for (const action of planCommand(cmd, { tree: this.tree, skip: this.skip })) {
+    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip })) {
       if (action.run) run(action.run[0], action.run[1]);
       else if (action.reveal) this.reveal = action.reveal;
       else if (action.toggleSkip) this.toggleSkip(action.toggleSkip, cx);
@@ -1160,23 +1182,23 @@ export default class TreeSidebar extends View {
           menu: () => this.menu(s),
           toggle: (_e, cx) => this.toggleExpanded(s, cx),
           minimize: (_e, cx) => this.toggleMinimized(s.id, cx),
-          hovered: this.hoverCard === s.id,
-          hover: (hovered, cx) => {
-            const next = hovered ? s.id : this.hoverCard === s.id ? null : this.hoverCard;
-            if (next !== this.hoverCard) { this.hoverCard = next; cx.notify(); }
-          },
         };
       },
       toggleMore: (key, cx) => { this.toggleIn(this.moreOpen, key); cx.notify(); },
+      // Fading: out while minimizing, in for one drawn for the first time (render() arms it a frame later).
+      shownOpacity: (id) => (this.leaving.has(id) || this.entering.has(id) ? 0 : 1),
     };
     // All the cards in one slide list, in drawn order, indented by depth: a card moved into or out
     // of a nesting slides there too, not only one moved within its list.
     // Minimized spaces fold into a "+N more" row ending their sibling list.
     nodes = foldMinimized(nodes, this.minimized, this.moreOpen);
+    for (const n of nodes) {
+      this.nowDrawn.add(n.id);
+      if (this.drawnCards && !this.drawnCards.has(n.id)) this.entering.add(n.id);
+    }
     const groups = cardGroups(nodes);
     ctx.cardsKey = `cards:${nodes[0]?.machine ?? ""}`;
-    const cards = nodes.filter((n) => !n.more);
-    this.flip.list(ctx.cardsKey, cards.map((n) => n.id), CARD_GAP, new Map(cards.map((n) => [n.id, n.depth * CARD_INDENT])));
+    this.flip.list(ctx.cardsKey, nodes.map((n) => n.id), CARD_GAP, new Map(nodes.map((n) => [n.id, n.depth * CARD_INDENT])));
     return groups.map((g) => {
       const keys = [g.main, ...g.worktrees].filter((n) => !n.more).flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
       return [div().id(`cards-group-${g.main.id}`).pb(CARD_GAP).min_w(0).bg(t.chrome).child(cardGroup(g, ctx)), keys];
@@ -1189,8 +1211,10 @@ export default class TreeSidebar extends View {
     const shownSpaces = rows.map((r) => r.w);
     const tree = this.buildTree(cfg, shownSpaces);
     this.tree = tree;
-    const jumps = jumpNumbers(tree, this.skip);
-    const numbers = agentLabels(tree, this.skip);
+    // A minimized space, and what it hides, gives up its number and its agents' numbers.
+    this.numberSkip = new Set([...this.skip, ...minimizedIds(tree, this.minimized)]);
+    const jumps = jumpNumbers(tree, this.numberSkip);
+    const numbers = agentLabels(tree, this.numberSkip);
     const drawNodes = (nodes) => (collapsed
       ? nodes.map((n) => [this.compact(n, jumps, t), `space:${n.id}`])
       : cfg.style === "cards"
@@ -1312,7 +1336,12 @@ export default class TreeSidebar extends View {
     }
     if (this.activity) { this.runningDrawn = false; this.syncActivity(); }
     this.armGhost(cfg.style === "cards" && !collapsed ? this.ghost() : null, cx);
+    this.nowDrawn = new Set();
+    this.entering = new Set();
     const pairs = this.grouped(t, collapsed, cfg);
+    // Cards drawn for the first time were drawn see-through: a frame later they fade in.
+    this.drawnCards = this.nowDrawn.size ? this.nowDrawn : null;
+    if (this.entering.size) cx.spawn(async (cx) => { await this.sleep(30, cx); this.entering = new Set(); cx.notify(); });
     if (this.activity && this.runningDrawn && !this.clockWanted) { this.clockWanted = true; this.clockWake?.(); }
     const list = pairs.map((p) => p[0]);
     this.rowIndex = new Map();
@@ -1320,7 +1349,7 @@ export default class TreeSidebar extends View {
 
     // The built-in agent.next / agent.select follow the numbers drawn here (a skipped space's
     // agents have none).
-    const order = this.tree.flatMap((s) => (s.expanded && !this.skip.has(s.id) ? s.agents.map((a) => a.address) : []));
+    const order = this.tree.flatMap((s) => (s.expanded && !this.numberSkip.has(s.id) ? s.agents.map((a) => a.address) : []));
     const orderKey = order.join("\n");
     if (orderKey !== this.orderKey) {
       this.orderKey = orderKey;

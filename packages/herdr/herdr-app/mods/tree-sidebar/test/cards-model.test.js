@@ -97,8 +97,14 @@ test("foldMinimized hides minimized spaces behind a +N more entry per sibling li
   expect(ids(opened)).toEqual(["a", "a1", "a2", "more:a", "c", "more:top:"]);
   expect(opened[1].minimized).toBe(true);
   expect(opened[3].more.open).toBe(true);
-  // The active space, or one holding it, stays.
-  expect(ids(foldMinimized(nodes, new Set(["c"])))).toEqual(ids(nodes));
-  const act = [n("a", 0), n("a1", 1, { active: true })];
-  expect(ids(foldMinimized(act, new Set(["a"])))).toEqual(["a", "a1"]);
+  // The active space folds too.
+  expect(ids(foldMinimized(nodes, new Set(["c"])))).toEqual(["a", "a1", "a2", "b", "b1", "more:top:"]);
+});
+
+test("minimizedIds holds the minimized spaces and their nesting", async () => {
+  const { minimizedIds } = await import("../cards-model.js");
+  const n = (id, depth) => ({ id, depth });
+  const nodes = [n("a", 0), n("a1", 1), n("a11", 2), n("a2", 1), n("b", 0), n("b1", 1)];
+  expect([...minimizedIds(nodes, new Set(["a1", "b"]))]).toEqual(["a1", "a11", "b", "b1"]);
+  expect(minimizedIds(nodes, new Set()).size).toBe(0);
 });
