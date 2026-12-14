@@ -526,7 +526,7 @@ function moreRow(ctx, node) {
     .tooltip(open ? "Hide minimized spaces" : `${count} minimized space${count === 1 ? "" : "s"}`)
     .on_mouse_down("left", stop).on_mouse_up("left", stop)
     .on_click((e, cx) => { cx.stop_propagation(); ctx.toggleMore?.(key, cx); })
-    .child(div().flex_none().child(open ? "show fewer" : `+${count} more`))
+    .child(div().flex_none().text_color(cfg.colors.space_title || t.foreground).child(open ? "show fewer" : `+${count} more`))
     .child(div().flex_1())
     .when(!open && agents.length > 0, (el) => el.child(summaryDots(t, cfg, agents)));
 }
