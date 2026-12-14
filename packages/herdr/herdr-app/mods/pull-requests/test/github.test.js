@@ -56,7 +56,7 @@ test("the details document groups PRs by repository", () => {
   expect(doc).toContain("latestReviews(first: 20) { nodes { author { login } state } }");
   expect(doc).toContain("reviewRequests(first: 10) { totalCount nodes { requestedReviewer {");
   expect(doc).toContain("... on Team { name }");
-  expect(doc).toContain("comments(last: 1) { nodes { body createdAt author");
+  expect(doc).toContain("nodes { isResolved path comments(first: 1) { totalCount nodes { body createdAt url author");
 });
 
 test("listings parse into ordered PRs per repo in the doc shape", () => {
@@ -165,7 +165,7 @@ test("applyDetail: the decision wins over the derived review", () => {
 const detailOf = (node, viewer = "me") =>
   parseDetails({ data: { d0: { p1: node } } }, [{ slug: "o/r", number: 1, fingerprint: "f" }], viewer)[0].detail;
 const thread = (login, createdAt, body, type = "User") =>
-  ({ isResolved: false, comments: { nodes: [{ body, createdAt, author: { __typename: type, login } }] } });
+  ({ isResolved: false, path: "src/a.js", comments: { totalCount: 2, nodes: [{ body, createdAt, url: "u/" + body, author: { __typename: type, login } }] } });
 
 test("details: stats, body, reviewers and requested reviewers", () => {
   const n = detailNode();
@@ -189,27 +189,42 @@ test("details: stats, body, reviewers and requested reviewers", () => {
   expect(d.requested).toEqual(["u", "team"]);
 });
 
-test("details: long body and comment are cut", () => {
+test("details: long body and thread comments are cut", () => {
   const n = detailNode();
   n.body = "x".repeat(900);
   n.reviewThreads = { nodes: [thread("rev", "2024-01-01T00:00:00Z", "y".repeat(500))] };
   const d = detailOf(n);
   expect(d.body).toHaveLength(800);
-  expect(d.comment.body).toHaveLength(400);
+  expect(d.unresolved[0].body).toHaveLength(400);
 });
 
-test("details: comment is the newest human thread, skipping bots and the viewer", () => {
+test("details: unresolved threads by their opener, skipping the viewer and resolved ones", () => {
   const n = detailNode();
   n.reviewThreads = { nodes: [
-    thread("old", "2024-01-01T00:00:00Z", "first"),
-    thread("new", "2024-03-01T00:00:00Z", "second"),
+    thread("bob", "2024-01-01T00:00:00Z", "first"),
     thread("me", "2024-05-01T00:00:00Z", "mine"),
-    thread("bot", "2024-06-01T00:00:00Z", "beep", "Bot"),
+    thread("cursor", "2024-06-01T00:00:00Z", "beep", "Bot"),
     { isResolved: true, comments: { nodes: [{ body: "done", createdAt: "2024-07-01T00:00:00Z", author: { __typename: "User", login: "r" } }] } },
   ] };
-  expect(detailOf(n).comment).toEqual({ author: "new", at: "2024-03-01T00:00:00Z", body: "second" });
-  n.reviewThreads = { nodes: [thread("bot", "2024-06-01T00:00:00Z", "beep", "Bot"), thread("me", "2024-05-01T00:00:00Z", "mine")] };
-  expect(detailOf(n).comment).toBeNull();
+  const d = detailOf(n);
+  expect(d.threads).toEqual({ human: 1, bot: 1 });
+  expect(d.unresolved).toEqual([
+    { author: "bob", bot: false, at: "2024-01-01T00:00:00Z", body: "first", path: "src/a.js", url: "u/first", replies: 1 },
+    { author: "cursor", bot: true, at: "2024-06-01T00:00:00Z", body: "beep", path: "src/a.js", url: "u/beep", replies: 1 },
+  ]);
+});
+
+test("details: a thread the PR's author answered last counts as resolved", () => {
+  const n = detailNode();
+  n.author = { login: "owner" };
+  const answered = thread("bob", "2024-01-01T00:00:00Z", "why?");
+  answered.latest = { nodes: [{ author: { login: "owner" } }] };
+  const open = thread("bob", "2024-01-02T00:00:00Z", "and this?");
+  open.latest = { nodes: [{ author: { login: "bob" } }] };
+  n.reviewThreads = { nodes: [answered, open] };
+  const d = detailOf(n);
+  expect(d.threads).toEqual({ human: 1, bot: 0 });
+  expect(d.unresolved.map((u) => u.body)).toEqual(["and this?"]);
 });
 
 test("applyDetail copies the card fields; an old-shape detail leaves them absent", () => {
@@ -217,12 +232,13 @@ test("applyDetail copies the card fields; an old-shape detail leaves them absent
   n.body = "b"; n.additions = 1; n.deletions = 2; n.changedFiles = 3;
   n.reviewThreads = { nodes: [thread("rev", "2024-01-01T00:00:00Z", "hi")] };
   const pr = applyDetail({ review: null }, detailOf(n));
-  expect(pr).toMatchObject({ body: "b", additions: 1, deletions: 2, files: 3, reviewers: [], requested: [], comment: { author: "rev", at: "2024-01-01T00:00:00Z", body: "hi" } });
+  expect(pr).toMatchObject({ body: "b", additions: 1, deletions: 2, files: 3, reviewers: [], requested: [] });
+  expect(pr.unresolved).toMatchObject([{ author: "rev", body: "hi" }]);
   const old = { fingerprint: "f", review: "approved", threads: { human: 0, bot: 0 }, checks: [] };
   const bare = applyDetail({ review: null }, old);
   expect(bare.review).toBe("approved");
   expect("body" in bare).toBe(false);
-  expect(bare.comment).toBeUndefined();
+  expect(bare.unresolved).toBeUndefined();
 });
 
 test("only changed PRs need details unless full", () => {

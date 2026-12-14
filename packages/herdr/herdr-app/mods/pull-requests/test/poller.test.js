@@ -104,6 +104,22 @@ test("the second cycle fetches only the listing when nothing changed; a full ref
   expect(f.gh().length - b2).toBe(2);
 });
 
+test("a cold poller reuses the doc's details: a restart refetches only the listing", async () => {
+  const d = fakeDoc();
+  const f = fakeExec({ remotes });
+  let now = T0;
+  await makePoller({ exec: f.exec, doc: d, now: () => now }).cycle({ me: "w1", spaces, props });
+  expect(d.value.repos["o/r"].open[0].detail_fp).toBeTruthy();
+  expect(d.value.details_full_at).toBe(T0);
+  // A new poller (a reload) on the same doc, after the lease ran out.
+  now += 200000;
+  const g = fakeExec({ remotes });
+  await makePoller({ exec: g.exec, doc: d, now: () => now }).cycle({ me: "w2", spaces, props });
+  const docs = g.gh().map((c) => c.args[3]);
+  expect(docs.some((q) => q.includes("fragment Detail"))).toBe(false);
+  expect(d.value.repos["o/r"].open[0].checks).toHaveLength(1);
+});
+
 test("only one poller holds the lease", async () => {
   const d = fakeDoc();
   const f1 = fakeExec({ remotes });

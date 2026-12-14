@@ -4,19 +4,27 @@
 //
 // It lives in the view, not in a HoverCard: base's HoverCard lost its state on a press inside it.
 // `sleep(ms, cx)` waits; `blocked()` (optional) suppresses opening, for a drag in progress.
+//
+// An open card can show one side popup (`detail`, a name of the card's choosing): rest on a spot
+// of the card ("spot") to open it, cross onto the popup ("panel") to keep it. The popup lies
+// outside the card, so being on it counts as being on the card ("side").
 
-export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, blocked = () => false }) {
-  const over = { row: null, card: null };
+export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, detailMs = 150, blocked = () => false }) {
+  const over = { row: null, card: null, side: null };
+  const on = { spot: null, panel: null };
   let timer = 0;
+  let dtimer = 0;
   const h = {
     shown: null, // the open card's key
     armed: false, // a frame after opening: the card's width/opacity transitions run
+    detail: null, // the open card's side popup
+    detailArmed: false, // a frame after the side popup opens: its entrance runs
 
     // The pointer entered or left `key`'s trigger ("row") or its open card ("card").
     over(key, part, hovered, cx) {
       if (hovered) over[part] = key;
       else if (over[part] === key) over[part] = null;
-      const want = over.card ?? over.row;
+      const want = over.side ?? over.card ?? over.row;
       const mine = ++timer;
       // `fn` gets the timer's own cx: the hover's is no longer valid by then.
       const later = (ms, fn) => cx.spawn(async (cx) => {
@@ -27,11 +35,33 @@ export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, b
         later(h.shown ? switchMs : openMs, (cx) => {
           if (blocked()) return;
           h.shown = want;
+          h.detail = null;
           h.arm(want, cx);
         });
       } else if (!want && h.shown) {
-        later(closeMs, () => { h.shown = null; });
+        later(closeMs, () => { h.shown = null; h.detail = null; });
       }
+    },
+
+    // The pointer entered or left a spot of `key`'s card that opens the side popup `name`
+    // ("spot"), or that popup itself ("panel").
+    overDetail(key, name, part, hovered, cx) {
+      if (part === "panel") h.over(key, "side", hovered, cx);
+      if (hovered) on[part] = name;
+      else if (on[part] === name) on[part] = null;
+      const want = h.shown === key ? on.panel ?? on.spot : null;
+      if (want === h.detail) { dtimer++; return; }
+      const mine = ++dtimer;
+      cx.spawn(async (cx) => {
+        await sleep(want ? (h.detail ? switchMs : detailMs) : closeMs, cx);
+        if (mine !== dtimer || h.shown !== key) return;
+        h.detail = want;
+        h.detailArmed = false;
+        cx.notify();
+        if (!want) return;
+        await sleep(16, cx);
+        if (mine === dtimer && h.detail === want) { h.detailArmed = true; cx.notify(); }
+      });
     },
 
     // The open card's entrance: drawn unarmed, then armed a frame later.
@@ -47,7 +77,10 @@ export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, b
     close() {
       h.shown = null;
       h.armed = false;
+      h.detail = null;
+      h.detailArmed = false;
       timer++;
+      dtimer++;
     },
   };
   return h;

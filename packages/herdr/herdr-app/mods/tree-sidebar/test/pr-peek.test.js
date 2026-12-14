@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { excerpt, reviewerList, ago, diffLine } from "../pr-peek.js";
+import { excerpt, reviewerList, ago, diffLine, titleWords, prState, threadGroups } from "../pr-peek.js";
 
 describe("excerpt", () => {
   test("strips comments, images, fences and marks", () => {
@@ -61,5 +61,31 @@ describe("diffLine", () => {
     expect(diffLine({ additions: 1, deletions: 0, files: 1 })).toBe("+1 −0 · 1 file");
     expect(diffLine({ files: 2 })).toBe("2 files");
     expect(diffLine({})).toBeNull();
+  });
+});
+
+test("titleWords marks ticket keys", () => {
+  expect(titleWords("chore(DR-8639): scale  test")).toEqual([
+    { text: "chore(DR-8639):", ticket: "DR-8639" }, { text: "scale", ticket: null }, { text: "test", ticket: null },
+  ]);
+  expect(titleWords(null)).toEqual([]);
+});
+
+test("prState", () => {
+  expect(prState({ merged_at: "x", queued: "Q" })).toBe("merged");
+  expect(prState({ state: "closed" })).toBe("closed");
+  expect(prState({ queued: "QUEUED", draft: true })).toBe("queued");
+  expect(prState({ draft: true })).toBe("draft");
+  expect(prState({})).toBe("open");
+});
+
+describe("threadGroups", () => {
+  test("null without per-thread facts", () => {
+    expect(threadGroups({})).toBeNull();
+  });
+  test("people by count then name, bots together last", () => {
+    const u = (author, bot = false) => ({ author, bot, body: author });
+    const g = threadGroups({ unresolved: [u("zed"), u("cursor", true), u("amy"), u("zed"), u("gha", true), null] });
+    expect(g.map((x) => [x.who, x.bot, x.items.length])).toEqual([["zed", false, 2], ["amy", false, 1], ["bot", true, 2]]);
   });
 });

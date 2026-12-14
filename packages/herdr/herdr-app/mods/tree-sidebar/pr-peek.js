@@ -71,3 +71,47 @@ export function diffLine(pr) {
   if (num(f)) parts.push(`${f} file${f === 1 ? "" : "s"}`);
   return parts.join(" · ");
 }
+
+/** Where a ticket key in a PR title links: the Jira of the PR authors here. */
+export const TICKET_BASE = "https://getdrift.atlassian.net/browse/";
+
+/**
+ * A PR title as words for a wrapping row: [{ text, ticket }], ticket the key ("DR-8639") when the
+ * word holds one, else null. Punctuation around a key stays in its word ("chore(DR-8639):").
+ */
+export function titleWords(title) {
+  if (typeof title !== "string") return [];
+  return title.split(/\s+/).filter(Boolean).map((text) => {
+    const m = /\b([A-Z][A-Z0-9]+-\d+)\b/.exec(text);
+    return { text, ticket: m ? m[1] : null };
+  });
+}
+
+/** The PR's state: "merged", "closed", "queued", "draft" or "open". */
+export function prState(pr) {
+  if (pr?.merged_at) return "merged";
+  if (pr?.closed_at || pr?.state === "closed") return "closed";
+  if (pr?.queued) return "queued";
+  if (pr?.draft) return "draft";
+  return "open";
+}
+
+/** The PR's unresolved threads per reviewer: [{ who, bot, items }], people by most threads first
+ *  (then name), every bot together last as { who: "bot", bot: true }. Null when the PR has no
+ *  per-thread facts yet (a detail fetched before they existed). */
+export function threadGroups(pr) {
+  if (!Array.isArray(pr?.unresolved)) return null;
+  const people = new Map();
+  const bots = [];
+  for (const u of pr.unresolved) {
+    if (!u || typeof u !== "object") continue;
+    if (u.bot) { bots.push(u); continue; }
+    const who = typeof u.author === "string" && u.author ? u.author : "ghost";
+    if (!people.has(who)) people.set(who, []);
+    people.get(who).push(u);
+  }
+  const out = [...people].map(([who, items]) => ({ who, bot: false, items }))
+    .sort((a, b) => b.items.length - a.items.length || (a.who < b.who ? -1 : a.who > b.who ? 1 : 0));
+  if (bots.length) out.push({ who: "bot", bot: true, items: bots });
+  return out;
+}

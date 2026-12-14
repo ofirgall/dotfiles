@@ -362,6 +362,7 @@ function prLinked(t, cfg, pr, p) {
     label: agentText(a, terms.get(a.address)?.program ?? null).name,
     sub: spaceName(a.space),
     status: statusColor(t, cfg.colors, a.status),
+    mark: statusMark(t, cfg, a.status, 11, `pr-card-${a.address}`, cfg.text_sizes.check),
     onClick: () => p.focusAgent(a.address),
   }));
   if (rows.length) return rows;
@@ -394,8 +395,12 @@ function prBits(t, cfg, pr, idPrefix = "", ctx = null) {
     const key = `pr:${idPrefix}${k.url ?? pr.number}`;
     return prCard(t, prPalette(t, cfg, tone), pr, {
       key, trigger: out, open: p.hover.shown === key, armed: p.hover.armed, now: ctx.now, font: cfg.glyph_font, alpha,
+      checkIcon: `${OWN}/check-circle-filled.svg`,
       linked: prLinked(t, cfg, pr, p),
       hover: (part, hovered, cx) => p.hover.over(key, part, hovered, cx),
+      detail: p.hover.shown === key ? p.hover.detail : null,
+      detailArmed: p.hover.detailArmed,
+      hoverDetail: (name, part, hovered, cx) => p.hover.overDetail(key, name, part, hovered, cx),
     });
   });
 }

@@ -2,13 +2,14 @@
 // One window polls GitHub (the holder of the lease in the doc `ofir.pull-requests`);
 // every window follows the doc and draws it. Look follows the fork's
 // src/client/shell/pull_request_sidebar.rs.
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, agents, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings } from "herdr";
+import { spaces, agents, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings, openOverlay } from "herdr";
 import { makeDoc } from "./doc.js";
 import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
 import { fitHeight } from "./fit.js";
 import { makeHover } from "./hover.js";
+import { slugFromRemote } from "./repos.js";
 import { prCard } from "./pr-card.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
 
@@ -66,6 +67,27 @@ function alpha(color, a) {
   const m = typeof color === "string" ? /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(color.trim()) : null;
   if (!m) return color;
   return "#" + m[1] + Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, "0");
+}
+
+// An agent's status mark, as tree-sidebar draws it: a spinner while working, a pulsing dot when
+// blocked, a filled check when done, a hollow one when idle.
+function statusMark(t, status) {
+  const color = t[status] || t.dim;
+  const box = () => h_flex().flex_none().size(12).items_center().justify_center();
+  switch (status) {
+    case "working":
+      return box().child(svg("mods/workspace-chrome/spinner.svg").size(10).text_color(color).spin(900));
+    case "blocked":
+      return box().relative()
+        .child(div().absolute().size(11).rounded(6).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
+        .child(div().size(6).rounded(3).bg(color));
+    case "done":
+      return box().child(svg("mods/pull-requests/icons/check-circle-filled.svg").size(12).text_color(color));
+    case "idle":
+      return box().child(svg("mods/pull-requests/icons/check-circle-hollow.svg").size(12).text_color(color));
+    default:
+      return box().child(div().size(4).rounded(2).bg(t.dim));
+  }
 }
 
 const repoUrl = (slug) => "https://github.com/" + slug + "/pulls";
@@ -186,10 +208,9 @@ export default class PullRequests extends View {
   // The agents (else spaces) working on a PR's branch, from tree-sidebar's shared map, resolved live.
   linkedFor(t, pr) {
     const entry = pr.branch ? (shared("tree-sidebar.branch-agents") ?? {})[pr.branch] : null;
-    if (!entry) return [];
     const live = agents();
     const out = [];
-    for (const address of entry.agents ?? []) {
+    for (const address of entry?.agents ?? []) {
       const a = live.find((x) => x.address === address);
       if (!a) continue;
       const tab = typeof a.tab_name === "string" && a.tab_name.trim() && !/^\d+$/.test(a.tab_name.trim()) ? a.tab_name.trim() : null;
@@ -197,15 +218,40 @@ export default class PullRequests extends View {
         label: a.pane_name || tab || a.program?.name || a.app || "agent",
         sub: a.space_name || "",
         status: t[a.status] || t.unknown,
+        mark: statusMark(t, a.status),
         onClick: () => run("agent.focus", { terminal: address }),
       });
     }
     if (out.length) return out;
-    for (const id of entry.spaces ?? []) {
+    for (const id of entry?.spaces ?? []) {
       const s = spaces().find((x) => x.id === id);
       if (s) out.push({ label: s.name, sub: "", status: t.idle, onClick: () => run("space.select", { id }) });
     }
-    return out;
+    if (out.length || !pr.branch || pr.merged_at) return out;
+    // Nobody works on the branch: a workspace on it (ez-worktree shows the checkout that has it,
+    // else makes one tracking the branch).
+    return [{
+      label: "Create workspace", sub: pr.branch, status: t.dim,
+      mark: h_flex().flex_none().size(12).items_center().justify_center().child(svg("mods/workspace-chrome/plus.svg").size(10).text_color(t.accent)),
+      onClick: (cx) => this.workspaceFor(pr, cx),
+    }];
+  }
+
+  // Opens the worktree dialog on `pr`'s branch, in a space of its repo.
+  workspaceFor(pr, cx) {
+    this.hover.close();
+    const want = /github\.com\/([^/]+\/[^/]+)\/pull\//.exec(pr.url || "")?.[1]?.toLowerCase();
+    cx.spawn(async () => {
+      for (const s of spaces()) {
+        if (!s.folder) continue;
+        let r = null;
+        try { r = await exec("git", ["-C", s.folder, "remote", "get-url", "origin"], { ...(s.machine ? { on: s.machine } : {}), timeout: 10000 }); } catch (_) {}
+        if (r?.code !== 0 || slugFromRemote(r.stdout)?.toLowerCase() !== want) continue;
+        openOverlay({ mod: "ez-worktree", kind: "dialog", width: 440, height: 260, props: { folder: s.folder, machine: s.machine ?? null, action: "new", branch: pr.branch } });
+        return;
+      }
+      notify({ title: "No space for this repo", body: `Open a space in a ${want ?? "repo"} checkout first.`, level: "warning", timeout: 4000 });
+    });
   }
 
   prRow(t, c, slug, pr, merged) {
@@ -241,8 +287,12 @@ export default class PullRequests extends View {
     const open = this.hover.shown === key;
     return prCard(t, c, pr, {
       key, trigger: row, open, armed: this.hover.armed, now: Date.now(), font: this.font, alpha,
+      checkIcon: "mods/pull-requests/icons/check-circle-filled.svg",
       linked: open ? this.linkedFor(t, pr) : [],
       hover: (part, hovered, cx) => this.hover.over(key, part, hovered, cx),
+      detail: open ? this.hover.detail : null,
+      detailArmed: this.hover.detailArmed,
+      hoverDetail: (name, part, hovered, cx) => this.hover.overDetail(key, name, part, hovered, cx),
     });
   }
 

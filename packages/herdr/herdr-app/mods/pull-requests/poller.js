@@ -8,7 +8,7 @@ import { nextDelay, LOW_BUDGET, REFILL_GRACE_MS } from "./budget.js";
 import { shouldPoll, nextLease } from "./lease.js";
 import {
   buildSearches, mergedSince, mergedWindowHours, listDocument, detailDocument, ghArgs, parse, parseDetails, detailRequests,
-  applyDetail, isRateLimit, rateFrom, rateFromRest, MAX_OPEN, MAX_MERGED, MAX_DETAILS_PER_DOCUMENT, MAX_ERROR_CHARS,
+  applyDetail, detailOfPr, isRateLimit, rateFrom, rateFromRest, MAX_OPEN, MAX_MERGED, MAX_DETAILS_PER_DOCUMENT, MAX_ERROR_CHARS,
 } from "./github.js";
 
 export const DOC_NAME = "ofir.pull-requests";
@@ -190,6 +190,22 @@ export function makePoller({ exec, doc, now }) {
     };
   }
 
+  // A cold poller (a restart, a mod reload, a lease taken over) starts from the details the doc
+  // already holds and from the doc's last full refresh, instead of refetching every open PR.
+  let seeded = false;
+  function seed(cur, previous) {
+    if (seeded) return;
+    seeded = true;
+    if (!lastFull && Number.isFinite(cur.details_full_at)) lastFull = cur.details_full_at;
+    for (const slug of Object.keys(previous)) {
+      for (const pr of (previous[slug] && previous[slug].open) || []) {
+        const key = slug + "#" + pr.number;
+        const d = !cache[key] && detailOfPr(pr);
+        if (d) cache[key] = d;
+      }
+    }
+  }
+
   function previousHas(previous, key) {
     const [slug, number] = key.split("#");
     const r = previous[slug];
@@ -225,6 +241,7 @@ export function makePoller({ exec, doc, now }) {
     }
     const slugs = await repoSlugs(spaces, props, t);
     const previous = (cur.repos && typeof cur.repos === "object") ? cur.repos : {};
+    seed(cur, previous);
     const r = slugs.length
       ? await fetchAll(props.gh || "gh", slugs, props, previous, t)
       : { repos: {}, rate: cur.rate || null, error: null };
@@ -264,6 +281,7 @@ export function makePoller({ exec, doc, now }) {
         if (stolen) return undefined;
         return fit({
           v: 1, lease: nextLease(me, now(), ttl), polled_at: now(), rate, error, repos: ordered,
+          details_full_at: lastFull || null,
         });
       });
     } catch (e) {

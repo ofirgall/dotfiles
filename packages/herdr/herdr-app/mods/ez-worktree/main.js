@@ -1,5 +1,6 @@
 // Worktree dialog: { space, action: "new" | "open" | "remove" } or
-// { folder, machine } for a repo without a space; optional { branch, tab, argv }.
+// { folder, machine } for a repo without a space; optional { branch, tab, argv }. New with a
+// branch some checkout has shows that checkout's space; a branch on origin is fetched and tracked.
 //
 // A copy of the shipped `worktree` mod that goes through ez (koala-monorepo/ez-workspaces)
 // for repos registered with it: New runs `ez session new <branch> --json` and opens a space
@@ -240,6 +241,19 @@ export default class Worktree extends View {
     const branch = this.text.trim();
     if (!branch) return "Type a branch name.";
     const p = props();
+    // A branch some checkout already has: show its space (made on it when there is none).
+    const list = await checkouts(this.repo, this.on);
+    const have = list.find((c) => c.branch === branch);
+    if (have) {
+      const s = spaceOf(have.path, list, this.on, spaces(), panes());
+      if (s) run("space.select", { id: s.id });
+      else run("space.new", { folder: have.path, machine: this.on ?? "", tab: p.tab, argv: p.argv });
+      return "";
+    }
+    // A branch on origin (a pull request's, say): fetch it, so the worktree tracks it instead of
+    // starting a new branch from HEAD (ez skips its own fetch when it fetched a minute ago).
+    await git(this.repo.main, ["fetch", "origin", branch], this.on, 120_000);
+    const remote = (await git(this.repo.main, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`], this.on)).ok;
     if (this.sessions && !p.tab && !p.argv) {
       // In the background: ez starts a job and returns, the dialog closes, and the job's on_create
       // (the herdr plugin, told to use this app, not a running TUI) opens the space when the
@@ -260,7 +274,9 @@ export default class Worktree extends View {
     }
     const path = `${this.root}/${this.repo.name}/${slug(branch)}`;
     const exists = (await git(this.repo.main, ["show-ref", "--verify", "--quiet", `refs/heads/${branch}`], this.on)).ok;
-    const add = exists ? ["worktree", "add", path, branch] : ["worktree", "add", "-b", branch, path, "HEAD"];
+    const add = exists ? ["worktree", "add", path, branch]
+      : remote ? ["worktree", "add", "--track", "-b", branch, path, `origin/${branch}`]
+      : ["worktree", "add", "-b", branch, path, "HEAD"];
     const r = await git(this.repo.top, add, this.on, 600_000);
     if (!r.ok) return r.err || "git worktree add failed.";
     // Leave spaces unnamed so they follow the checkout folder and nest under the repo.

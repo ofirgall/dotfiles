@@ -111,14 +111,15 @@ export function detailDocument(requests) {
   }
   doc += "}\n";
   doc += `fragment Detail on PullRequest {
-  body additions deletions changedFiles
+  body additions deletions changedFiles author { login }
   reviewRequests(first: 10) { totalCount nodes { requestedReviewer {
     ... on User { login } ... on Team { name } ... on Mannequin { login }
   } } }
   latestOpinionatedReviews(first: 20) { nodes { state } }
   latestReviews(first: 20) { nodes { author { login } state } }
   reviewThreads(first: ${MAX_REVIEW_THREADS}) {
-    nodes { isResolved comments(last: 1) { nodes { body createdAt author { __typename login } } } }
+    nodes { isResolved path comments(first: 1) { totalCount nodes { body createdAt url author { __typename login } } }
+      latest: comments(last: 1) { nodes { author { login } } } }
   }
   commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
     __typename
@@ -350,6 +351,7 @@ function checksOf(contexts) {
 
 export const MAX_BODY_CHARS = 800;
 export const MAX_COMMENT_CHARS = 400;
+export const MAX_UNRESOLVED = 30;
 
 const cut = (text, max) => {
   const t = typeof text === "string" ? text.trim() : "";
@@ -383,20 +385,33 @@ function requestedOf(node) {
 function detailFrom(node, viewer, fingerprint) {
   let human = 0;
   let bot = 0;
-  let comment = null;
+  // Unresolved threads (not resolved on GitHub, and not answered last by the PR's author) not
+  // opened by the viewer, by their opening comment: who opened it, where,
+  // and what it says. The card groups them per reviewer.
+  const unresolved = [];
   const threads = (node.reviewThreads && node.reviewThreads.nodes) || [];
+  const owner = node.author && node.author.login;
   for (const t of threads) {
     if (t.isResolved !== false) continue;
+    // The PR's author answered last: the ball is in the reviewer's court, so it counts as resolved.
+    const last = t.latest && t.latest.nodes && t.latest.nodes[0];
+    if (owner && last && last.author && last.author.login === owner) continue;
     const c = t.comments && t.comments.nodes && t.comments.nodes[0];
     const author = c && c.author;
     if (viewer && author && author.login === viewer) continue;
-    if (author && author.__typename === "Bot") bot++;
-    else {
-      human++;
-      // The card quotes the newest human thread (by its last comment's time).
-      if (author && author.login && (!comment || String(c.createdAt || "") > comment.at)) {
-        comment = { author: author.login, at: String(c.createdAt || ""), body: cut(c.body, MAX_COMMENT_CHARS) };
-      }
+    const isBot = Boolean(author && author.__typename === "Bot");
+    if (isBot) bot++;
+    else human++;
+    if (c && unresolved.length < MAX_UNRESOLVED) {
+      unresolved.push({
+        author: (author && author.login) || "ghost",
+        bot: isBot,
+        at: String(c.createdAt || ""),
+        body: cut(c.body, MAX_COMMENT_CHARS),
+        path: typeof t.path === "string" ? t.path : null,
+        url: c.url || null,
+        replies: Math.max(0, ((t.comments && t.comments.totalCount) || 1) - 1),
+      });
     }
   }
   const commits = node.commits && node.commits.nodes;
@@ -414,7 +429,7 @@ function detailFrom(node, viewer, fingerprint) {
     files: num("changedFiles"),
     reviewers: reviewersOf(node),
     requested: requestedOf(node),
-    comment,
+    unresolved,
   };
 }
 
@@ -427,6 +442,26 @@ export function parseDetails(value, requests, viewer) {
     if (!node || typeof node !== "object") return { error: fallback };
     return { detail: detailFrom(node, viewer, r.fingerprint) };
   });
+}
+
+// The detail an open PR from the doc was built from, or null when it carries none (no
+// `detail_fp`, or written before the card fields). It seeds a cold poller's cache, so a restart
+// or a mod reload refetches only what changed instead of every open PR.
+export function detailOfPr(pr) {
+  if (!pr || typeof pr.detail_fp !== "string" || typeof pr.body !== "string") return null;
+  return {
+    fingerprint: pr.detail_fp,
+    review: pr.review ?? null,
+    threads: { human: (pr.threads && pr.threads.human) || 0, bot: (pr.threads && pr.threads.bot) || 0 },
+    checks: Array.isArray(pr.checks) ? pr.checks.map((c) => ({ ...c })) : [],
+    body: pr.body,
+    additions: pr.additions,
+    deletions: pr.deletions,
+    files: pr.files,
+    reviewers: Array.isArray(pr.reviewers) ? pr.reviewers.map((r) => ({ ...r })) : [],
+    requested: Array.isArray(pr.requested) ? pr.requested.slice() : [],
+    unresolved: Array.isArray(pr.unresolved) ? pr.unresolved.map((u) => ({ ...u })) : [],
+  };
 }
 
 // Joins a detail into an open PR (in place). GitHub's reviewDecision wins
@@ -444,7 +479,9 @@ export function applyDetail(pr, detail) {
     pr.files = detail.files;
     pr.reviewers = (detail.reviewers || []).map((r) => ({ ...r }));
     pr.requested = (detail.requested || []).slice();
-    pr.comment = detail.comment ? { ...detail.comment } : null;
+    pr.unresolved = (detail.unresolved || []).map((u) => ({ ...u }));
+    delete pr.comment;
+    pr.detail_fp = detail.fingerprint;
   }
   return pr;
 }
