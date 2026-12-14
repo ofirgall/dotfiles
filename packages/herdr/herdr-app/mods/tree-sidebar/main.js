@@ -12,7 +12,7 @@ import { platform } from "os";
 import { resolveProps } from "./props.js";
 import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows, nestSpaces } from "./tree.js";
-import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting } from "./worktree-spaces.js";
+import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting } from "./worktree-spaces.js";
 import { jumpNumbers, agentLabels } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
@@ -522,7 +522,7 @@ export default class TreeSidebar extends View {
             let cwd = "";
             try {
               const r = await hc(["get", address, "--json"]);
-              if (r.code === 0) cwd = JSON.parse(r.stdout)?.foreground?.cwd || "";
+              if (r.code === 0) cwd = programFolder(JSON.parse(r.stdout));
             } catch {}
             if (address in this.fgChecked && this.fg[address] !== cwd) { this.fg[address] = cwd; changed = true; }
           }

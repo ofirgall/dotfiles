@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { planWorktreeMoves, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting, moveKey } from "../worktree-spaces.js";
+import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting, moveKey } from "../worktree-spaces.js";
 import { agent, space } from "./tree-fixtures.js";
 
 const REPO = "/w/drift/.git";
@@ -107,5 +107,24 @@ describe("dragging spaces into and out of nestings", () => {
     expect(withNesting(v, "b", "main").spaces.b).toEqual({ parent: "main" });
     expect(parentsOf(withNesting(v, "a", false))).toEqual({ a: false, b: false });
     expect(withWorktreeSpace(v, "b", "q", "/g").spaces.b).toEqual({ parent: "q", folder: "/g" });
+  });
+});
+
+describe("programFolder", () => {
+  const wt = "/w/drift/.claude/worktrees/otp";
+  const claude = (labels) => ({ foreground: { argv: ["/u/.local/bin/claude", "--continue"], cwd: "/w/drift" }, labels });
+
+  test("Claude after EnterWorktree: its claude.cwd label, not the process's folder left behind", () => {
+    expect(programFolder(claude({ "claude.cwd": wt }))).toBe(wt);
+  });
+  test("Claude with no label yet: the process's folder", () => {
+    expect(programFolder(claude({}))).toBe("/w/drift");
+  });
+  test("another program now in the front: a stale claude.cwd is ignored", () => {
+    expect(programFolder({ foreground: { argv: ["codex"], cwd: "/w/scale" }, labels: { "claude.cwd": wt } })).toBe("/w/scale");
+  });
+  test("nothing known: empty", () => {
+    expect(programFolder(null)).toBe("");
+    expect(programFolder({})).toBe("");
   });
 });

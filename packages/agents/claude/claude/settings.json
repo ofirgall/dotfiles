@@ -43,6 +43,29 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(EnterWorktree|ExitWorktree)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '/Users/ofirg/.claude/hooks/herdr-transcript.sh'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh '/Users/ofirg/.claude/hooks/herdr-transcript.sh'",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "statusLine": {

@@ -87,6 +87,15 @@ export function dropNesting(nodes, from, onto, under = false) {
   if (a.depth > 0 && chain(a).at(-1) !== b.id) return { parent: false };
   return null;
 }
+// An agent's own folder from its `hc get --json`: Claude's claude.cwd label (herdr-transcript.sh)
+// while Claude runs there, since EnterWorktree moves Claude without a chdir and the process's
+// folder stays behind; else the foreground program's folder.
+export function programFolder(t) {
+  const fg = t?.foreground, label = t?.labels?.["claude.cwd"];
+  const claude = /(^|\/)claude$/.test(fg?.argv?.[0] ?? "");
+  return (claude && label) || fg?.cwd || "";
+}
+
 /** The key a move is remembered by, so it is tried once: the agent and the worktree it went to. */
 export const moveKey = (address, top) => `${address}|${top}`;
 
