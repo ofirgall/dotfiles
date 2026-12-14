@@ -5,7 +5,7 @@
     "cmd-h": "app.hide",
     "cmd-alt-h": "app.hide_others",
     "cmd-m": "window.minimize",
-    "cmd-t": "tab.new",
+    "cmd-t": "tree-sidebar.new-tab",
     "cmd-w": "tab.close",
     "ctrl-tab": "tab.next",
     "ctrl-shift-tab": "tab.prev",
@@ -105,7 +105,7 @@
     "ctrl-b ctrl-j": "pane.resize:down",
     "ctrl-b ctrl-k": "pane.resize:up",
     "ctrl-b ctrl-l": "pane.resize:right",
-    "alt-t": "tab.new",
+    "alt-t": "tree-sidebar.new-tab",
     "alt-,": "tab.prev",
     "alt-.": "tab.next",
     "alt-shift-w": {
