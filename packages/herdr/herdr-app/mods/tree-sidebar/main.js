@@ -176,6 +176,9 @@ export default class TreeSidebar extends View {
     this.peekOpen = new Set(); // agent addresses whose hover card shows the last turn under the recap
     // The open hover card, agent (`agent:<address>`) or pull request (`pr:<id>`): one at a time.
     this.hover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS, blocked: () => Boolean(this.dragTab) });
+    // The agent hover cards inside the "+N more" card (a second sidebar): their own open state, so
+    // opening one keeps that card open (this.hover holds it); being on one counts as being on it.
+    this.innerHover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS });
     this.branchKey = null; // the last published tree-sidebar.branch-agents, as JSON
     this.doc = makeDoc({ exec });
     this.machines = [];
@@ -1117,6 +1120,12 @@ export default class TreeSidebar extends View {
     const programs = new Map(terminals().map((x) => [x.address, x.program ?? null]));
     const ps = panes();
     const spaceById = new Map(spaces().map((s) => [s.id, s]));
+    // An agent hover card's facts; `hover` is the controller whose entrance it follows.
+    const peekOf = (a, hover) => {
+      const k = agentWhere(a, ps, spaceById, this.fg);
+      const e = this.peeks.get(a.address);
+      return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: hover.armed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
+    };
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
     const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
     const fresh = new Set(Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : []);
@@ -1154,11 +1163,7 @@ export default class TreeSidebar extends View {
       },
       // The agent hover card (render/peek-card.js): its transcript's facts, read when the row is hovered.
       peek: {
-        of: (a) => {
-          const k = agentWhere(a, ps, spaceById, this.fg);
-          const e = this.peeks.get(a.address);
-          return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: this.hover.armed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home() };
-        },
+        of: (a) => peekOf(a, this.hover),
         isOpen: (a) => this.hover.shown === `agent:${a.address}`,
         hover: (a, part, hovered, cx) => this.hoverPeek(a, part, hovered, cx),
         toggle: (a, cx) => { this.toggleIn(this.peekOpen, a.address); cx.notify(); },
@@ -1197,7 +1202,22 @@ export default class TreeSidebar extends View {
       },
       toggleMore: (key, cx) => { this.toggleIn(this.moreOpen, key); cx.notify(); },
       // The "+N more" hover card (render/more-card.js): open a hidden space, or restore it.
-      moreCard: { hover: this.hover, select: (id) => run("space.select", { id }), restore: (id, cx) => this.toggleMinimized(id, cx) },
+      moreCard: {
+        hover: this.hover, select: (id) => run("space.select", { id }), restore: (id, cx) => this.toggleMinimized(id, cx),
+        // Its agents' hover cards, on this.innerHover; only while a "+N more" card is open.
+        peek: {
+          of: (a) => peekOf(a, this.innerHover),
+          isOpen: (a) => String(this.hover.shown).startsWith("more:") && this.innerHover.shown === `agent:${a.address}`,
+          hover: (a, part, hovered, cx) => {
+            if (part === "row" && hovered) this.wantPeek(a, cx);
+            this.innerHover.over(`agent:${a.address}`, part, hovered, cx);
+            const more = this.hover.shown;
+            if (part === "card" && String(more).startsWith("more:")) this.hover.over(more, "side", hovered, cx);
+          },
+          toggle: (a, cx) => { this.toggleIn(this.peekOpen, a.address); cx.notify(); },
+          close: () => this.innerHover.close(),
+        },
+      },
       // Fading: out while minimizing, in for one drawn for the first time (render() arms it a frame later).
       shownOpacity: (id) => (this.leaving.has(id) || this.entering.has(id) ? 0 : 1),
     };

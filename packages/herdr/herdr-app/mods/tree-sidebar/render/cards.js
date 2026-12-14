@@ -534,19 +534,20 @@ function moreRow(ctx, node) {
 }
 
 /** The hidden spaces as the sidebar draws them, for the "+N more" hover card: the same cards,
- *  activity and expand chevron, without drag, hover peeks or slides; a click opens the space,
+ *  activity, expand chevron and agent hover cards (their own controller, main.js innerHover),
+ *  without drag, PR cards or slides; a click opens the space,
  *  its + restores it, an agent row focuses it. */
 function hiddenCards(ctx, spaces, m) {
   const noop = () => {};
   const inner = {
-    ...ctx, popover: true, cardsKey: null, flip: null, peek: null, prPeek: null, ghost: null, draggedTab: null,
+    ...ctx, popover: true, cardsKey: null, flip: null, peek: m.peek, prPeek: null, ghost: null, draggedTab: null,
     shownOpacity: null, creatingUnder: null, fresh: null,
     pressAgent: noop, agentMenu: noop,
-    focusAgent: (address) => { m.hover.close(); ctx.focusAgent(address); },
+    focusAgent: (address) => { m.hover.close(); m.peek.close(); ctx.focusAgent(address); },
     handlers: (s) => ({
       faded: false, drop: null, tabDrop: false, down: noop, move: noop, menu: noop, toggle: ctx.handlers(s).toggle,
-      up: (_e, cx) => { m.hover.close(); m.select(s.id); cx.notify(); },
-      minimize: (_e, cx) => { m.hover.close(); m.restore(s.id, cx); },
+      up: (_e, cx) => { m.hover.close(); m.peek.close(); m.select(s.id); cx.notify(); },
+      minimize: (_e, cx) => { m.hover.close(); m.peek.close(); m.restore(s.id, cx); },
     }),
   };
   const groups = [];
