@@ -460,7 +460,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     // the glow's ring), on every card, faded to 0 unless active.
     .child(div().id(`cards-focus-${n.id}`).absolute().top(0).left(0).size_full().rounded(radius)
       .border_1().border_color(cfg.colors.active_border || accent).opacity(n.active ? 1 : 0).transition("opacity", FADE))
-    .opacity(h.faded ? 0.45 : n.minimized ? 0.6 : 1).transition("opacity", FADE)
+    .opacity(h.faded ? 0.45 : n.minimized && !ctx.popover ? 0.6 : 1).transition("opacity", FADE)
     .when(h.drop === "above" || h.drop === "below", (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))
     .on_mouse_down("left", h.down)
@@ -526,14 +526,36 @@ function moreRow(ctx, node) {
   const m = ctx.moreCard;
   if (open || !m) return row;
   const hk = `more:${key}`;
-  return moreCard(t, cfg, node.more, row, {
+  return moreCard(t, node.more, row, {
     id: `cards-more-card-${key}`, open: m.hover.shown === hk, armed: m.hover.armed,
     hover: (part, hovered, cx) => m.hover.over(hk, part, hovered, cx),
-    select: (id, cx) => { m.hover.close(); m.select(id); cx.notify(); },
-    restore: (id, cx) => { m.hover.close(); m.restore(id, cx); },
-    statusMark: (status, size, k) => statusMark(t, cfg, status, size, k, size + 1),
-    titleColor: cfg.colors.space_title || t.foreground,
+    draw: () => hiddenCards(ctx, node.more.spaces, m),
   });
+}
+
+/** The hidden spaces as the sidebar's own cards, for the "+N more" hover card: no drag, peeks,
+ *  activity or slides; a click opens the space, its + restores it, an agent row focuses it. */
+function hiddenCards(ctx, spaces, m) {
+  const noop = () => {};
+  const inner = {
+    ...ctx, popover: true, cardsKey: null, flip: null, peek: null, prPeek: null, ghost: null, draggedTab: null,
+    activityOf: () => null, shownOpacity: null, creatingUnder: null, fresh: null,
+    pressAgent: noop, agentMenu: noop,
+    focusAgent: (address) => { m.hover.close(); ctx.focusAgent(address); },
+    handlers: (s) => ({
+      faded: false, drop: null, tabDrop: false, down: noop, move: noop, menu: noop, toggle: (_e, cx) => cx.stop_propagation(),
+      up: (_e, cx) => { m.hover.close(); m.select(s.id); cx.notify(); },
+      minimize: (_e, cx) => { m.hover.close(); m.restore(s.id, cx); },
+    }),
+  };
+  const groups = [];
+  // Expanded, so the card shows what runs there.
+  for (const s of spaces) {
+    const n = { ...s, expanded: s.agents.length > 0 };
+    if (n.depth === 0 || !groups.length) groups.push({ main: { ...n, depth: 0 }, worktrees: [] });
+    else groups[groups.length - 1].worktrees.push(n);
+  }
+  return groups.map((g) => cardBranch(g.main, nestCards(g.worktrees), inner, false));
 }
 
 function moreLine(ctx, node) {

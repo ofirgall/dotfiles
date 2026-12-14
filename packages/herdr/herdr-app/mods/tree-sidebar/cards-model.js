@@ -112,10 +112,7 @@ export function foldMinimized(nodes, minimized, open = new Set()) {
         more: {
           key, count: hidden.length, agents: hidden.flatMap(flat).flatMap((n) => n.agents ?? []), open: shown,
           // What the hover card lists: each hidden space and its nesting, indented from the list's depth.
-          spaces: hidden.flatMap(flat).map((n) => ({
-            id: n.id, name: n.name, branch: n.git?.branch ?? n.branch ?? null,
-            depth: n.depth - list[0].node.depth, status: n.status ?? null, agents: n.agents ?? [],
-          })),
+          spaces: hidden.flatMap(flat).map((n) => ({ ...n, minimized: true, depth: n.depth - list[0].node.depth })),
         },
       });
     }
