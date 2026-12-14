@@ -5,7 +5,7 @@ import { agentNumbers, currentEntry, entries, moveAction, spaceForJump, step, vi
 const SIMPLE = new Set([
   "next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down",
   "move-space-up", "move-space-down",
-  "toggle-skip", "toggle-subagents", "toggle-history",
+  "toggle-skip", "toggle-minimize", "toggle-subagents", "toggle-history",
 ]);
 
 /** "space-3" -> { type: "space", n: 3 }, "next-entry" -> { type: "next-entry" }, else null. */
@@ -26,7 +26,7 @@ const select = (e) => (e.kind === "space"
 /**
  * planCommand(cmd, model) -> Action[]
  * model = { tree, skip: Set|array of space ids, focused?: { agent, space } }
- * Action = { run: [name, args] } | { toggleSkip: spaceId } | { toggleSubagents: address }
+ * Action = { run: [name, args] } | { toggleSkip: spaceId } | { toggleMinimize: spaceId } | { toggleSubagents: address }
  *        | { toggleHistory: address } | { reveal: rowKey }
  */
 export function planCommand(cmd, model) {
@@ -70,6 +70,10 @@ export function planCommand(cmd, model) {
     case "toggle-skip": {
       const id = current ? (current.kind === "space" ? current.id : current.space) : tree.find((s) => s.active)?.id;
       return id ? [{ toggleSkip: id }] : [];
+    }
+    case "toggle-minimize": {
+      const id = current ? (current.kind === "space" ? current.id : current.space) : tree.find((s) => s.active)?.id;
+      return id ? [{ toggleMinimize: id }] : [];
     }
     case "toggle-subagents":
       return focusedAgent ? [{ toggleSubagents: focusedAgent }] : [];

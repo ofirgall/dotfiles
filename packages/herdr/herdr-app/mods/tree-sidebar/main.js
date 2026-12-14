@@ -28,7 +28,7 @@ import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
-import { cardGroups, reviewsBySpace } from "./cards-model.js";
+import { cardGroups, reviewsBySpace, foldMinimized } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
@@ -152,6 +152,9 @@ export default class TreeSidebar extends View {
     this.expanded = readJson("tree.expanded", {}); // space id -> expanded override
     if (!this.expanded || typeof this.expanded !== "object" || Array.isArray(this.expanded)) this.expanded = {};
     this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
+    this.minimized = new Set(); // space ids folded into their list's "+N more" (doc ofir.space-meta)
+    this.moreOpen = new Set(); // "+N more" folds shown open (cards-model.js foldMinimized keys)
+    this.hoverCard = null; // the space card under the pointer: its header shows minimize
     this.meta = null;
     this.metaLoaded = false; // the meta doc was read once: worktree spaces wait for it
     this.parents = {}; // space id -> the space it hangs under (doc ofir.space-meta)
@@ -785,6 +788,9 @@ export default class TreeSidebar extends View {
     this.meta = value && typeof value === "object" ? value : null;
     const spacesMeta = this.meta?.spaces && typeof this.meta.spaces === "object" ? this.meta.spaces : {};
     this.skip = new Set(Object.entries(spacesMeta).filter(([, v]) => v && v.skip).map(([id]) => id));
+    this.minimized = new Set(Object.entries(spacesMeta).filter(([, v]) => v && v.minimized).map(([id]) => id));
+    // term-menu's space menu offers Minimize or Restore from this.
+    setShared("tree-sidebar.minimized", [...this.minimized]);
     this.parents = parentsOf(this.meta);
     this.folders = foldersOf(this.meta);
     this.metaLoaded = true;
@@ -830,7 +836,12 @@ export default class TreeSidebar extends View {
     });
   }
 
-  toggleSkip(id, cx) {
+  toggleSkip(id, cx) { this.toggleFlag(id, "skip", cx); }
+
+  toggleMinimized(id, cx) { this.toggleFlag(id, "minimized", cx); }
+
+  // A per-space flag in the meta doc (skip, minimized), on or off.
+  toggleFlag(id, flag, cx) {
     cx.spawn(async (cx) => {
       try {
         const next = await this.doc.update(META_DOC, (v) => {
@@ -838,13 +849,13 @@ export default class TreeSidebar extends View {
           meta.v ??= 1;
           meta.spaces = meta.spaces && typeof meta.spaces === "object" ? meta.spaces : {};
           const entry = { ...(meta.spaces[id] ?? {}) };
-          if (entry.skip) delete entry.skip; else entry.skip = true;
+          if (entry[flag]) delete entry[flag]; else entry[flag] = true;
           if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
           return meta;
         });
         this.setMeta(next);
       } catch (e) {
-        this.warn(`toggle-skip failed: ${e.message ?? e}`);
+        this.warn(`toggle-${flag} failed: ${e.message ?? e}`);
       }
       cx.notify();
     });
@@ -945,6 +956,7 @@ export default class TreeSidebar extends View {
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
     if (name === "new-tab" || name.startsWith("new-tab:")) { this.newTab(name.slice("new-tab:".length) || null, cx); return; }
+    if (name.startsWith("toggle-minimize:")) { this.toggleMinimized(name.slice("toggle-minimize:".length), cx); return; }
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
@@ -952,6 +964,7 @@ export default class TreeSidebar extends View {
       if (action.run) run(action.run[0], action.run[1]);
       else if (action.reveal) this.reveal = action.reveal;
       else if (action.toggleSkip) this.toggleSkip(action.toggleSkip, cx);
+      else if (action.toggleMinimize) this.toggleMinimized(action.toggleMinimize, cx);
       // ACTIVITY HOOK: per-agent flags the activity rows read (expanded by default; history is a mode, not persisted).
       else if (action.toggleSubagents) this.toggleIn(this.hidden.subagents, action.toggleSubagents);
       else if (action.toggleHistory) this.toggleIn(this.hidden.history, action.toggleHistory);
@@ -1146,16 +1159,26 @@ export default class TreeSidebar extends View {
           },
           menu: () => this.menu(s),
           toggle: (_e, cx) => this.toggleExpanded(s, cx),
+          minimize: (_e, cx) => this.toggleMinimized(s.id, cx),
+          hovered: this.hoverCard === s.id,
+          hover: (hovered, cx) => {
+            const next = hovered ? s.id : this.hoverCard === s.id ? null : this.hoverCard;
+            if (next !== this.hoverCard) { this.hoverCard = next; cx.notify(); }
+          },
         };
       },
+      toggleMore: (key, cx) => { this.toggleIn(this.moreOpen, key); cx.notify(); },
     };
     // All the cards in one slide list, in drawn order, indented by depth: a card moved into or out
     // of a nesting slides there too, not only one moved within its list.
+    // Minimized spaces fold into a "+N more" row ending their sibling list.
+    nodes = foldMinimized(nodes, this.minimized, this.moreOpen);
     const groups = cardGroups(nodes);
     ctx.cardsKey = `cards:${nodes[0]?.machine ?? ""}`;
-    this.flip.list(ctx.cardsKey, nodes.map((n) => n.id), CARD_GAP, new Map(nodes.map((n) => [n.id, n.depth * CARD_INDENT])));
+    const cards = nodes.filter((n) => !n.more);
+    this.flip.list(ctx.cardsKey, cards.map((n) => n.id), CARD_GAP, new Map(cards.map((n) => [n.id, n.depth * CARD_INDENT])));
     return groups.map((g) => {
-      const keys = [g.main, ...g.worktrees].flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
+      const keys = [g.main, ...g.worktrees].filter((n) => !n.more).flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
       return [div().id(`cards-group-${g.main.id}`).pb(CARD_GAP).min_w(0).bg(t.chrome).child(cardGroup(g, ctx)), keys];
     });
   }

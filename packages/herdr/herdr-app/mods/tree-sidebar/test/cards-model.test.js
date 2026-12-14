@@ -79,3 +79,26 @@ test("nestCards: deeper worktrees hang under the nearest one a level up", () => 
   const shape = (xs) => xs.map((x) => [x.node.id, shape(x.children)]);
   expect(shape(tree)).toEqual([["a", [["a1", []], ["a2", []]]], ["b", [["b1", []]]]]);
 });
+
+test("foldMinimized hides minimized spaces behind a +N more entry per sibling list", async () => {
+  const { foldMinimized } = await import("../cards-model.js");
+  const n = (id, depth, extra = {}) => ({ id, depth, agents: [], ...extra });
+  const nodes = [n("a", 0), n("a1", 1, { agents: [{ status: "blocked" }] }), n("a2", 1), n("b", 0), n("b1", 1), n("c", 0, { active: true })];
+  expect(foldMinimized(nodes, new Set())).toBe(nodes);
+  const ids = (xs) => xs.map((x) => x.id);
+  // A worktree folds under its parent; a top-level space with its nesting folds at the end.
+  const out = foldMinimized(nodes, new Set(["a1", "b"]));
+  expect(ids(out)).toEqual(["a", "a2", "more:a", "c", "more:top:"]);
+  expect(out[2].depth).toBe(1);
+  expect(out[2].more).toEqual({ key: "a", count: 1, agents: [{ status: "blocked" }], open: false });
+  expect(out[4].more.count).toBe(1);
+  // An open fold keeps them, marked.
+  const opened = foldMinimized(nodes, new Set(["a1", "b"]), new Set(["a"]));
+  expect(ids(opened)).toEqual(["a", "a1", "a2", "more:a", "c", "more:top:"]);
+  expect(opened[1].minimized).toBe(true);
+  expect(opened[3].more.open).toBe(true);
+  // The active space, or one holding it, stays.
+  expect(ids(foldMinimized(nodes, new Set(["c"])))).toEqual(ids(nodes));
+  const act = [n("a", 0), n("a1", 1, { active: true })];
+  expect(ids(foldMinimized(act, new Set(["a"])))).toEqual(["a", "a1"]);
+});

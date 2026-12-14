@@ -436,6 +436,8 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .child(div().flex_1())
     .when(!showAgents && n.agents.length > 0, (el) => el.child(summaryDots(t, cfg, n.agents)))
     .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr, "", ctx))))
+    // Minimize (−) shows on hover; a minimized space shown in its open fold keeps its restore (+).
+    .when(Boolean(h.minimize) && (h.hovered || n.minimized), (el) => el.child(minimizeButton(t, n, h.minimize)))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
   // A blocked agent makes its card glow pink; a space an ez background create just made glows
@@ -457,6 +459,8 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .child(div().id(`cards-focus-${n.id}`).absolute().top(0).left(0).size_full().rounded(radius)
       .border_1().border_color(cfg.colors.active_border || accent).opacity(n.active ? 1 : 0).transition("opacity", FADE))
     .when(h.faded, (el) => el.opacity(0.45))
+    .when(Boolean(n.minimized) && !h.faded, (el) => el.opacity(0.6))
+    .when(Boolean(h.hover), (el) => el.on_hover(h.hover))
     .when(h.drop === "above" || h.drop === "below", (el) => el.child(div().absolute().left(6).right(6).h(2).rounded(1).bg(t.accent)
       .when(h.drop === "below", (l) => l.bottom(0)).when(h.drop === "above", (l) => l.top(0))))
     .on_mouse_down("left", h.down)
@@ -493,7 +497,37 @@ export const CARD_GAP = 10;
 export const CARD_INDENT = 18;
 
 export function cardGroup({ main, worktrees }, ctx) {
-  return cardBranch(main, nestCards(worktrees), ctx, false);
+  return main.more ? moreRow(ctx, main) : cardBranch(main, nestCards(worktrees), ctx, false);
+}
+
+/** A space's minimize (−) or restore (+) button, in its header. */
+function minimizeButton(t, n, onClick) {
+  return div().id(`cards-minimize-${n.id}`).flex_none().size(16).flex().items_center().justify_center().rounded(4)
+    .text_size(13).font_family(MONO).text_color(t.dim).cursor_pointer()
+    .hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
+    .tooltip(n.minimized ? "Restore" : "Minimize")
+    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
+    .child(n.minimized ? "+" : "−");
+}
+
+/** The "+N more" row ending a sibling list with minimized spaces (cards-model.js foldMinimized):
+ *  their agents' status dots, lit pink when one is blocked; a click opens or closes the fold. */
+function moreRow(ctx, node) {
+  const { t, cfg } = ctx;
+  const { key, count, agents, open } = node.more;
+  const blocked = !open && agents.some((a) => a.status === "blocked");
+  const pink = blocked ? statusColor(t, cfg.colors, "blocked") || t.blocked : null;
+  return h_flex().id(`cards-more-${key}`).h(22).px(6).gap(6).items_center().min_w(0).rounded(6)
+    .text_size(cfg.text_sizes.fold).text_color(t.dim).cursor_pointer()
+    .when(Boolean(pink), (el) => el.border_1().border_color(alpha(pink, 0.45)).bg(alpha(pink, 0.06)))
+    .hover((s) => s.bg(alpha(t.foreground, 0.05)).text_color(t.foreground))
+    .tooltip(open ? "Hide minimized spaces" : `${count} minimized space${count === 1 ? "" : "s"}`)
+    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); ctx.toggleMore?.(key, cx); })
+    .child(div().flex_none().child(open ? "show fewer" : `+${count} more`))
+    .child(div().flex_1())
+    .when(!open && agents.length > 0, (el) => el.child(summaryDots(t, cfg, agents)));
 }
 
 /** An item of a list that slides when reordered, when the caller passed a Flip. */
@@ -533,7 +567,7 @@ function cardBranch(node, children, ctx, sub) {
       .child(div().relative().flex_none().w(CARD_INDENT).self_stretch()
         .child(div().absolute().left(11).top(-CARD_GAP).w(7).h(13 + CARD_GAP).border_l(1).border_b(1).rounded_bl(6).border_color(line))
         .when(!last, (el) => el.child(div().absolute().left(11).top(12).bottom(-CARD_GAP).w(1).bg(line))))
-      .child(div().flex_1().min_w(0).child(c.creating ? creatingCard(t, cfg, c.creating) : cardBranch(c.node, c.children, ctx, true))));
+      .child(div().flex_1().min_w(0).child(c.creating ? creatingCard(t, cfg, c.creating) : c.node.more ? moreRow(ctx, c.node) : cardBranch(c.node, c.children, ctx, true))));
   });
   return group;
 }

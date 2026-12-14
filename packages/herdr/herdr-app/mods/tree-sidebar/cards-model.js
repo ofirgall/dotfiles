@@ -78,6 +78,45 @@ export function nestCards(worktrees) {
   return top;
 }
 
+/**
+ * The tree with its minimized spaces folded away. nodes: the flat tree (each node's nesting right
+ * after it, by depth); minimized: space ids; open: keys of folds shown open. A minimized space
+ * goes with everything under it, unless it is or holds the active space. Each sibling list that
+ * lost spaces ends with `{ id: "more:<key>", depth, more: { key, count, agents, open } }`, key the
+ * parent's id (top level: `top:<machine>`); in an open fold the spaces stay, with `minimized: true`.
+ */
+export function foldMinimized(nodes, minimized, open = new Set()) {
+  if (!minimized?.size) return nodes;
+  const roots = [];
+  const stack = [];
+  for (const n of nodes) {
+    while (stack.length && stack[stack.length - 1].node.depth >= n.depth) stack.pop();
+    const e = { node: n, kids: [] };
+    (stack.length ? stack[stack.length - 1].kids : roots).push(e);
+    stack.push(e);
+  }
+  const flat = (e) => [e.node, ...e.kids.flatMap(flat)];
+  const emit = (list, key) => {
+    const shown = open.has(key);
+    const hidden = [];
+    const out = [];
+    for (const e of list) {
+      const mini = minimized.has(e.node.id) && !flat(e).some((n) => n.active);
+      if (mini) hidden.push(e);
+      if (mini && !shown) continue;
+      out.push(mini ? { ...e.node, minimized: true } : e.node, ...emit(e.kids, e.node.id));
+    }
+    if (hidden.length) {
+      out.push({
+        id: `more:${key}`, depth: list[0].node.depth, machine: list[0].node.machine,
+        more: { key, count: hidden.length, agents: hidden.flatMap(flat).flatMap((n) => n.agents ?? []), open: shown },
+      });
+    }
+    return out;
+  };
+  return emit(roots, `top:${nodes[0]?.machine ?? ""}`);
+}
+
 /** Status counts of a space's agents, most urgent first: [{status, count}]. */
 export function statusSummary(agents) {
   const order = ["blocked", "working", "done", "idle"];

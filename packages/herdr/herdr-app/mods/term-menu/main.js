@@ -83,6 +83,7 @@ function items(p, git) {
     case "space":
       return [
         ["Rename", "space.rename", { id: tg.id }],
+        [(shared("tree-sidebar.minimized") ?? []).includes(tg.id) ? "Restore" : "Minimize", `tree-sidebar.toggle-minimize:${tg.id}`, {}],
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ["Close", "space.close", { id: tg.id }],
