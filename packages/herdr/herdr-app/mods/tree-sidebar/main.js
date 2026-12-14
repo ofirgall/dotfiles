@@ -843,18 +843,26 @@ export default class TreeSidebar extends View {
 
   toggleSkip(id, cx) { this.toggleFlag(id, "skip", cx); }
 
-  // Minimizing fades the space out first (render/cards.js), then writes the flag; the cards
-  // below slide up into its place (Flip). Restoring writes at once and the space fades in.
+  // Minimizing fades the space out first (render/cards.js), then folds it; restoring shows it at
+  // once and it fades in. Both change the local set first: the doc write (hc, which can be slow)
+  // follows, and a failed one puts the space back as it was.
   toggleMinimized(id, cx) {
     if (this.leaving.has(id)) return;
-    if (this.minimized.has(id)) { this.toggleFlag(id, "minimized", cx); return; }
-    this.leaving.add(id);
-    cx.notify();
+    const restore = this.minimized.has(id);
+    const local = (on) => {
+      on ? this.minimized.add(id) : this.minimized.delete(id);
+      setShared("tree-sidebar.minimized", [...this.minimized]);
+    };
     cx.spawn(async (cx) => {
-      await this.sleep(MINIMIZE_FADE_MS, cx);
-      await this.updateFlag(id, "minimized");
-      this.leaving.delete(id);
+      if (!restore) {
+        this.leaving.add(id);
+        cx.notify();
+        await this.sleep(MINIMIZE_FADE_MS, cx);
+        this.leaving.delete(id);
+      }
+      local(!restore);
       cx.notify();
+      if (!(await this.updateFlag(id, "minimized", !restore))) { local(restore); cx.notify(); }
     });
   }
 
@@ -866,20 +874,23 @@ export default class TreeSidebar extends View {
     });
   }
 
-  async updateFlag(id, flag) {
+  // Sets the flag (on: true/false), or flips it (on: undefined). True when the doc took it.
+  async updateFlag(id, flag, on) {
     try {
       const next = await this.doc.update(META_DOC, (v) => {
         const meta = v && typeof v === "object" && !Array.isArray(v) ? v : { v: 1, spaces: {} };
         meta.v ??= 1;
         meta.spaces = meta.spaces && typeof meta.spaces === "object" ? meta.spaces : {};
         const entry = { ...(meta.spaces[id] ?? {}) };
-        if (entry[flag]) delete entry[flag]; else entry[flag] = true;
+        if (on ?? !entry[flag]) entry[flag] = true; else delete entry[flag];
         if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
         return meta;
       });
       this.setMeta(next);
+      return true;
     } catch (e) {
       this.warn(`toggle-${flag} failed: ${e.message ?? e}`);
+      return false;
     }
   }
 
