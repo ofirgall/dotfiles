@@ -13,8 +13,10 @@ dst = "~/.config/karabiner/karabiner.json"
 poke = true
 mode = "link"
 
-# post_files nudges Karabiner's file watcher after the link changes; post_install launches the app
-# once (permissions and first launch: manual/permissions.md).
+# post_files restarts Karabiner's user agent after the link changes: its file watcher keeps the old
+# symlink target, so a re-pointed link (or a touch with no content change) is never reloaded. `|| true`
+# covers the first install, before the agent is registered. post_install launches the app once
+# (permissions and first launch: manual/permissions.md).
 [hooks]
 post_install = "open -a Karabiner-Elements"
-post_files   = "touch -h ~/.config/karabiner/karabiner.json"
+post_files   = "launchctl kickstart -k gui/$(id -u)/org.pqrs.service.agent.Karabiner-Console-User-Server-v3 || true"
