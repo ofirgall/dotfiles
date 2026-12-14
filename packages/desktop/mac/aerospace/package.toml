@@ -17,3 +17,9 @@ mode = "link"
 src = "scripts"
 dst = "~/.config/aerospace/scripts"
 mode = "link"
+
+# post_files reloads AeroSpace after a link changes. When a pull moves aerospace.toml, the link dangles
+# until the next apply: auto-reload-config sees the file vanish, falls back to the built-in defaults
+# (auto-reload off) and never notices the re-pointed link. `|| true` covers AeroSpace not running.
+[hooks]
+post_files = "aerospace reload-config || true"
