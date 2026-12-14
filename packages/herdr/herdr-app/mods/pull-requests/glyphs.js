@@ -10,7 +10,7 @@ export const GLYPHS = {
   bot_threads: "\u{F06A9}",
   ci_pass: "\u{F058}",
   ci_fail: "\u{F530}",
-  ci_pending: "\u{EAD2}",
+  ci_pending: "\u{F4A0}", // nf-oct-checklist, as tree-sidebar's PR token (pulsing)
   draft: "\u{25CC}",
   queued: "\u{F4DB}",
   merged: "\u{EBAB}",
@@ -42,7 +42,7 @@ export function statusGlyphs(pr) {
   if (pr.merged_at) out.push({ text: GLYPHS.merged, color: "merged", bold: true });
   if (pr.ci === "pass") out.push({ text: GLYPHS.ci_pass, color: "ci_pass", bold: false });
   else if (pr.ci === "fail") out.push({ text: GLYPHS.ci_fail, color: "ci_fail", bold: true });
-  else if (pr.ci === "pending") out.push({ text: GLYPHS.ci_pending, color: "ci_run", bold: false });
+  else if (pr.ci === "pending") out.push({ text: GLYPHS.ci_pending, color: "ci_run", bold: false, pulse: true });
   return out;
 }
 
@@ -50,7 +50,7 @@ export function statusGlyphs(pr) {
 export function checkGlyph(state) {
   if (state === "pass") return { text: GLYPHS.ci_pass, color: "ci_pass", bold: false, dim: false };
   if (state === "fail") return { text: GLYPHS.ci_fail, color: "ci_fail", bold: true, dim: false };
-  if (state === "pending") return { text: GLYPHS.ci_pending, color: "ci_run", bold: false, dim: false };
+  if (state === "pending") return { text: GLYPHS.ci_pending, color: "ci_run", bold: false, dim: false, pulse: true };
   return { text: GLYPHS.skipped, color: null, bold: false, dim: true };
 }
 

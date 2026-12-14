@@ -12,6 +12,8 @@ import { excerpt, ago, diffLine, titleWords, prState, threadGroups, TICKET_BASE 
 const WIDTH = 380;
 const SIDE = 340; // the side popup's width
 const MAX_SIDE_ITEMS = 8;
+const PULSE = { from: 0.35, to: 1, period: 1200 }; // running checks breathe, as the sidebar's token
+const ICON_W = 14; // the column of the left icons: agents' marks, the status line's first, the description's
 const PAD = 14;
 const UNROLL = { duration: 260, easing: "ease-out" };
 const FADE = { duration: 140, easing: "ease-out" };
@@ -26,7 +28,7 @@ const G = {
   bot_threads: "\u{F06A9}",
   ci_pass: "\u{F058}",
   ci_fail: "\u{F530}",
-  ci_pending: "\u{EAD2}",
+  ci_pending: "\u{F4A0}", // nf-oct-checklist, as the sidebar's PR token
   draft: "\u{25CC}",
   queued: "\u{F4DB}",
   merged: "\u{EBAB}",
@@ -116,11 +118,12 @@ function body(t, c, pr, o) {
     const list = v_flex().gap(1).min_w(0).child(k.label("Agents"));
     linked.forEach((l, i) => {
       const color = l.status || t.dim;
-      list.child(h_flex().id(`pr-card-agent-${o.key}-${i}`).gap(8).items_center().min_w(0).px(6).py(4).rounded(6).cursor_pointer()
+      // As tree-sidebar's agent rows: the mark in its column at 6px, 7px to the name.
+      list.child(h_flex().id(`pr-card-agent-${o.key}-${i}`).h(26).gap(7).items_center().min_w(0).pl(6).pr(6).rounded(6).cursor_pointer()
         .hover((s) => s.bg(alpha(t.foreground, 0.07)))
         .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
         .on_click((_e, cx) => { cx.stop_propagation(); l.onClick?.(cx); })
-        .child(l.mark ?? div().size(7).flex_none().rounded(4).bg(color))
+        .child(h_flex().flex_none().w(ICON_W).justify_center().child(l.mark ?? div().size(7).rounded(4).bg(color)))
         .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.foreground).child(l.label ?? ""))
         .when(Boolean(l.sub), (el) => el.child(div().flex_none().max_w(140).truncate().text_size(10.5).text_color(t.dim).child(l.sub))));
     });
@@ -142,7 +145,7 @@ function body(t, c, pr, o) {
       for (const [g, v, color] of counts) {
         const icon = g === G.ci_pass && o.checkIcon
           ? h_flex().flex_none().w(14).justify_center().child(svg(o.checkIcon).size(11).text_color(color))
-          : glyph(g, color, 11);
+          : glyph(g, color, 11).when(g === G.ci_pending, (x) => x.loop("opacity", PULSE));
         row.child(h_flex().gap(3).items_center().child(icon).child(div().text_size(11).text_color(color).child(String(v))));
       }
       if (!counts.length) row.child(dim(`${n.skipped} skipped`));
@@ -172,7 +175,7 @@ function body(t, c, pr, o) {
     if (parts.length) {
       card.child(k.divider());
       // One line: the checks and the review keep their size, names shrink, the rest is cut.
-      const row = h_flex().gap(10).items_center().min_w(0).overflow_hidden();
+      const row = h_flex().gap(10).items_center().min_w(0).overflow_hidden().pl(3);
       for (const p of parts) row.child(p);
       card.child(row);
     }
@@ -181,8 +184,8 @@ function body(t, c, pr, o) {
   // ---- the description, in a tinted box with an icon, as the agent card's recap
   const text = excerpt(pr.body, 280);
   if (text) {
-    card.child(h_flex().gap(7).items_start().min_w(0).p(8).rounded(6).bg(alpha(t.accent, 0.07))
-      .child(div().flex_none().font_family(o.font).text_size(12).line_height(`${11.5 * 1.4}px`).text_color(alpha(t.accent, 0.8)).child(G.description))
+    card.child(h_flex().gap(7).items_start().min_w(0).pl(6).pr(8).py(8).rounded(6).bg(alpha(t.accent, 0.07))
+      .child(div().flex_none().w(ICON_W).flex().justify_center().font_family(o.font).text_size(12).line_height(`${11.5 * 1.4}px`).text_color(alpha(t.accent, 0.8)).child(G.description))
       .child(clamp(div().flex_1().min_w(0).italic().text_size(11.5).text_color(alpha(t.foreground, 0.65)), 11.5, 5).child(text)));
   }
   return card;
@@ -205,7 +208,7 @@ function side(t, c, pr, o, name) {
     failing.slice(0, MAX_SIDE_ITEMS).forEach((x, i) => {
       const fail = x.state === "fail";
       const el = line(
-        glyph(fail ? G.ci_fail : G.ci_pending, fail ? col("ci_fail") : col("ci_run"), 10),
+        glyph(fail ? G.ci_fail : G.ci_pending, fail ? col("ci_fail") : col("ci_run"), 10).when(!fail, (x) => x.loop("opacity", PULSE)),
         div().flex_1().min_w(0).truncate().text_size(11).text_color(alpha(t.foreground, 0.8)).child(x.name ?? ""),
         dim(fail ? "failed" : "running", 10.5)).id(`pr-card-check-${o.key}-${i}`).px(3).py(2);
       const url = x.url || checksUrl;

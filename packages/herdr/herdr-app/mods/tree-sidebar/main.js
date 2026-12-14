@@ -23,6 +23,8 @@ import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { parsePeek, tailCommand } from "./peek.js";
 import { makeHover } from "./hover.js";
+import { STATUS_LOOK_KEY } from "./status-mark.js";
+import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
@@ -358,6 +360,15 @@ export default class TreeSidebar extends View {
       agentGit: (a) => { const k = agentWhere(a, ps, spaceById, this.fg); return k ? this.git[k] ?? null : null; },
       spaceGit: (s) => this.git[where(s, ps, this.folders)] ?? null,
     });
+  }
+
+  // How agent rows draw a status (colors, check size), for the PR hover card in pull-requests.
+  publishStatusLook(t, cfg) {
+    const colors = {};
+    for (const s of ["working", "blocked", "done", "idle", "unknown"]) colors[s] = statusColor(t, cfg.colors, s) || t.dim;
+    const look = { colors, check: cfg.text_sizes.check };
+    const key = JSON.stringify(look);
+    if (key !== this.lookKey) { this.lookKey = key; setShared(STATUS_LOOK_KEY, look); }
   }
 
   publishBranches() {
@@ -1223,6 +1234,7 @@ export default class TreeSidebar extends View {
   render(cx) {
     const t = theme();
     const cfg = this.config(t);
+    this.publishStatusLook(t, cfg);
     // A space made by an ez background create stops being "new" once it's shown.
     const fresh = Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : [];
     const left = fresh.length ? seenFolder(fresh, spaces().find((s) => s.active)?.folder) : null;

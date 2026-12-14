@@ -13,6 +13,7 @@ import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
 import { peekCard } from "./peek-card.js";
 import { prCard } from "../pr-card.js";
+import { statusMark as sharedStatusMark } from "../status-mark.js";
 
 const MONO = "Nerdwand Mono";
 const ICONS = "mods/workspace-chrome";
@@ -56,27 +57,10 @@ function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0, corner =
 const stop = (_e, cx) => cx.stop_propagation();
 const firstLine = (s) => String(s ?? "").split("\n")[0];
 
-/** The status mark of an agent: the TUI's sand, a pulsing dot, a filled check or a hollow one.
+/** The status mark of an agent (status-mark.js, shared with the PR hover card of pull-requests).
  *  `key` staggers the sand so working rows do not move in step. */
 function statusMark(t, cfg, status, size = 12, key = null, check = size + 1) {
-  const color = statusColor(t, cfg.colors, status) || t.dim;
-  const box = (s = size) => h_flex().flex_none().size(s).items_center().justify_center();
-  switch (status) {
-    case "working":
-      // Built like the subagent dots: a width-only box, so the glyph's own line height shows it.
-      return h_flex().flex_none().w(size + 1).justify_center()
-        .child(div().font_family(MONO).text_size(size + 1).text_color(color).frames(staggered(SAND, key), SAND_MS));
-    case "blocked":
-      return box().relative()
-        .child(div().absolute().size(size).rounded(size / 2).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
-        .child(div().size(Math.round(size * 0.55)).rounded(size).bg(color));
-    case "done":
-      return box(Math.max(size, check)).child(svg(`${OWN}/check-circle-filled.svg`).size(check).text_color(color));
-    case "idle":
-      return box(Math.max(size, check)).child(svg(`${OWN}/check-circle-hollow.svg`).size(check).text_color(color));
-    default:
-      return box().child(div().size(4).rounded(2).bg(t.dim));
-  }
+  return sharedStatusMark({ status, color: statusColor(t, cfg.colors, status) || t.dim, dim: t.dim, alpha, size, key, check });
 }
 
 /** A soft pill: text on its color at low alpha. */

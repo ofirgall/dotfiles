@@ -9,6 +9,7 @@ import { makeDoc } from "./doc.js";
 import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
 import { fitHeight } from "./fit.js";
 import { makeHover } from "./hover.js";
+import { statusMark, STATUS_LOOK_KEY } from "./status-mark.js";
 import { slugFromRemote } from "./repos.js";
 import { prCard } from "./pr-card.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
@@ -69,26 +70,16 @@ function alpha(color, a) {
   return "#" + m[1] + Math.round(Math.min(1, Math.max(0, a)) * 255).toString(16).padStart(2, "0");
 }
 
-// An agent's status mark, as tree-sidebar draws it: a spinner while working, a pulsing dot when
-// blocked, a filled check when done, a hollow one when idle.
-function statusMark(t, status) {
-  const color = t[status] || t.dim;
-  const box = () => h_flex().flex_none().size(12).items_center().justify_center();
-  switch (status) {
-    case "working":
-      return box().child(svg("mods/workspace-chrome/spinner.svg").size(10).text_color(color).spin(900));
-    case "blocked":
-      return box().relative()
-        .child(div().absolute().size(11).rounded(6).bg(alpha(color, 0.35)).loop("opacity", { from: 0, to: 1, period: 1400 }))
-        .child(div().size(6).rounded(3).bg(color));
-    case "done":
-      return box().child(svg("mods/pull-requests/icons/check-circle-filled.svg").size(12).text_color(color));
-    case "idle":
-      return box().child(svg("mods/pull-requests/icons/check-circle-hollow.svg").size(12).text_color(color));
-    default:
-      return box().child(div().size(4).rounded(2).bg(t.dim));
-  }
+// An agent's status mark, drawn by tree-sidebar's own code (status-mark.js) in tree-sidebar's
+// look (its colors and check size, published as STATUS_LOOK_KEY; the theme's without it).
+function agentMark(t, a) {
+  const look = shared(STATUS_LOOK_KEY);
+  const color = look?.colors?.[a.status] || t[a.status] || t.unknown || t.dim;
+  const check = Number(look?.check) > 0 ? Number(look.check) : 12;
+  return statusMark({ status: a.status, color, dim: t.dim, alpha, size: 11, key: `pr-card-${a.address}`, check });
 }
+
+const PULSE = { from: 0.35, to: 1, period: 1200 }; // tree-sidebar's running-checks pulse
 
 const repoUrl = (slug) => "https://github.com/" + slug + "/pulls";
 
@@ -189,8 +180,10 @@ export default class PullRequests extends View {
     });
   }
 
-  glyph(text, color, bold) {
-    const el = div().flex_none().font_family(this.font).text_color(color).child(text);
+  // `pulse`: running checks breathe, as tree-sidebar's PR token does.
+  glyph(text, color, bold, pulse = false) {
+    const el = div().flex_none().font_family(this.font).text_color(color).child(text)
+      .when(pulse, (x) => x.loop("opacity", PULSE));
     return bold ? el.font_bold() : el;
   }
 
@@ -217,8 +210,8 @@ export default class PullRequests extends View {
       out.push({
         label: a.pane_name || tab || a.program?.name || a.app || "agent",
         sub: a.space_name || "",
-        status: t[a.status] || t.unknown,
-        mark: statusMark(t, a.status),
+        status: shared(STATUS_LOOK_KEY)?.colors?.[a.status] || t[a.status] || t.unknown,
+        mark: agentMark(t, a),
         onClick: () => run("agent.focus", { terminal: address }),
       });
     }
@@ -272,12 +265,12 @@ export default class PullRequests extends View {
       .on_click((_e, cx) => cx.open_url(pr.url))
       .child(div().flex_none().text_color(dim ? t.dim : c.id).child((pr.draft ? GLYPHS.draft : "") + "#" + pr.number))
       .child(div().flex_1().min_w(0).truncate().text_color(dim ? t.dim : t.muted).child(pr.branch || pr.title))
-      .children(glyphs.map((g) => this.glyph(g.text, c[g.color], g.bold)))
+      .children(glyphs.map((g) => this.glyph(g.text, c[g.color], g.bold, g.pulse)))
       .when(checks, (el) => el.child(h_flex().id("toggle-" + pr.url).flex_none().gap(4).items_center().px(2).rounded(4)
         .hover((s) => s.bg(t.selected)).on_click(toggle())
-        .when(Boolean(tail), (e2) => e2.child(this.glyph(tail.text, c[tail.color], tail.bold)))
+        .when(Boolean(tail), (e2) => e2.child(this.glyph(tail.text, c[tail.color], tail.bold, tail.pulse)))
         .child(div().text_color(t.muted).child(open ? GLYPHS.collapse : GLYPHS.expand))))
-      .when(!checks && tail, (el) => el.child(this.glyph(tail.text, c[tail.color], tail.bold)));
+      .when(!checks && tail, (el) => el.child(this.glyph(tail.text, c[tail.color], tail.bold, tail.pulse)));
     return this.withCard(t, c, pr, row);
   }
 
@@ -303,7 +296,7 @@ export default class PullRequests extends View {
       rows.push(h_flex().id("check-" + pr.url + check.name).h(20).flex_none().pl(34).pr(8).gap(6).items_center().text_size(11.5)
         .cursor_pointer().hover((s) => s.bg(t.hover)).rounded(5)
         .on_click((_e, cx) => { if (check.url) cx.open_url(check.url); else cx.open_url(pr.url + "/checks"); })
-        .child(this.glyph(g.text, g.color ? c[g.color] : t.dim, g.bold))
+        .child(this.glyph(g.text, g.color ? c[g.color] : t.dim, g.bold, g.pulse))
         .child(div().flex_1().min_w(0).truncate().text_color(check.state === "fail" ? t.foreground : t.muted).child(check.name)));
     }
     const n = pr.ci_counts || {};
