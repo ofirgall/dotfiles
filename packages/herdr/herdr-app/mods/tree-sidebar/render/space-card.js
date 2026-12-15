@@ -57,7 +57,7 @@ function body(t, cfg, n, i) {
         .child(div().truncate().text_size(14).font_weight(650).text_color(t.foreground).child(n.name))
         .when(Boolean(i.parent), (el) => el.child(div().truncate().text_size(10.5).text_color(t.dim).child(`worktree of ${i.parent}`))))
       .child(div().flex_none().font_family(MONO).text_size(11).child(COPY)))
-    .when(Boolean(i.newAgent), (el) => el.child(newAgentButton(t, accent, n, i))));
+    .when(Boolean(i.newAgent), (el) => el.child(newAgentButton(t, cfg, n, i))));
 
   // ---- a pill per status, most urgent first
   if (summary.length) {
@@ -129,18 +129,22 @@ function body(t, cfg, n, i) {
   return card;
 }
 
-/** "+ New agent": a new tab in this space running on_new_space (main.js newAgent), as the header's +. */
-function newAgentButton(t, _accent, n, i) {
+/** "+ New agent": a new tab in this space running on_new_space (main.js newAgent), as the header's +.
+ *  In the sidebar's own blues: the focused row's navy, the active space's border, the focused agent's title. */
+function newAgentButton(t, cfg, n, i) {
   const agent = !n.machine && /^New agent/.test(i.newAgentTip ?? "");
-  const blue = "#3b82f6"; // bright blue, filled, whatever the theme and the space's own color
+  const c = cfg.colors ?? {};
+  const fill = c.focused_row || alpha(t.accent, 0.2);
+  const edge = c.active_border || alpha(t.accent, 0.5);
+  const text = c.agent_title_focused || t.accent;
   return h_flex().id(`cards-space-peek-new-${n.id}`).flex_none().gap(4).items_center().h(22).px(8).rounded(6).cursor_pointer()
-    .bg(blue).border_1().border_color("#60a5fa")
-    .hover((st) => st.bg("#60a5fa"))
+    .bg(fill).border_1().border_color(edge)
+    .hover((st) => st.bg(c.header ? alpha(c.header, 0.6) : alpha(t.accent, 0.3)).border_color(text))
     .tooltip(n.machine ? "New tab" : i.newAgentTip || "New tab")
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click((e, cx) => { cx.stop_propagation(); i.newAgent(e, cx); })
-    .child(div().font_family(MONO).text_size(12).font_weight(700).text_color("#ffffff").child("+"))
-    .child(div().text_size(11).font_weight(600).text_color("#ffffff").child(agent ? "New agent" : "New tab"));
+    .child(div().font_family(MONO).text_size(12).font_weight(700).text_color(text).child("+"))
+    .child(div().text_size(11).font_weight(600).text_color(text).child(agent ? "New agent" : "New tab"));
 }
 
 /** A tab without an agent: its number, its first program's icon, its name (else what its panes
