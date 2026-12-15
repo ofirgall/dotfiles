@@ -5,6 +5,7 @@ import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
 import { segment } from "./segment.js";
 import { nestZone } from "./cards.js";
+import { DIM } from "../easymotion.js";
 
 export const LINE_H = 22;
 export const GAP_H = 8;
@@ -77,9 +78,13 @@ export function treeRow(row, ctx) {
 
   const el = h_flex().id(ctx.idPrefix).relative().flex_none().w_full().min_w(0)
     .when(ctx.faded, (e) => e.opacity(0.5))
+    .when(Boolean(ctx.em?.mo.dim(ctx.em.key)), (e) => e.opacity(DIM))
     .when(ctx.drop === "above" || ctx.drop === "below", (e) => e.child(div().absolute().left(0).right(0).h(2).bg(theme.accent).when(ctx.drop === "below", (l) => l.bottom(0)).when(ctx.drop === "above", (l) => l.top(0))))
     .when(ctx.drop === "nest", (e) => e.child(nestZone(theme).rounded_r(6)))
     .child(before).child(hl);
+  // Easymotion (tree style): the keycap over the row's leading edge.
+  const cap = ctx.em?.mo.keycap(ctx.em.key, `em-${ctx.idPrefix}`);
+  if (cap) el.child(div().absolute().left(0).top(2).child(cap));
   if (on.down) el.on_mouse_down("left", on.down);
   if (on.up) el.on_mouse_up("left", on.up);
   if (on.click) el.on_click(on.click);

@@ -408,6 +408,16 @@
           }
         },
         {
+          "id": "easymotion",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "easymotion"
+          }
+        },
+        {
           "id": "popup",
           "type": "block",
           "size": {

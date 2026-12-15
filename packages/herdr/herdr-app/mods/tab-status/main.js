@@ -5,6 +5,7 @@ import * as herdr from "herdr";
 import { Flip, SLIDE } from "./flip.js";
 import { CHAR_PX, nameCap } from "./fit.js";
 import { tabPreview } from "./preview.js";
+import { motion, publish, DIM } from "./easymotion.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
@@ -178,6 +179,9 @@ export default class Tabs extends View {
     }
     this.flip.list("tabs", shown.map(tab => tab.id), 3);
     const pill = selected ? this.flip.place("tabs", selected) : null;
+    // Easymotion: the tabs shown (the bar draws no agents of its own, only a status mark per tab).
+    const em = motion();
+    publish("tabs", shown.map(tab => `tab:${tab.id}`));
     const sp = resolveProps(props());
     const fill = sp.activeFill ?? alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
     const stop = (_e, cx) => cx.stop_propagation();
@@ -216,6 +220,7 @@ export default class Tabs extends View {
       // status is its mark and a 2 px line along the tab's bottom (dimmed on inactive tabs).
       const tab = h_flex().id(`tab-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
         .when(c.active && !pill, el => el.bg(fill)).text_color(c.active ? t.foreground : t.muted)
+        .when(em.dim(`tab:${c.id}`), el => el.opacity(DIM))
         .when(!c.active, el => el.hover(s => s.bg(hoverFill)))
         .on_hover((on, cx) => this.hoverTabChanged(c.id, on, cx))
         // First, so it paints under the tab's content.
@@ -235,7 +240,7 @@ export default class Tabs extends View {
         })
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         // The tab's position in its space, like the TUI's "1|" prefix.
-        .child(div().flex_none().text_color(c.active ? t.accent : t.dim).when(c.active, el => el.font_bold()).child(String(i + 1)))
+        .child(em.keycap(`tab:${c.id}`, `em-tab-${c.id}`) ?? div().flex_none().text_color(c.active ? t.accent : t.dim).when(c.active, el => el.font_bold()).child(String(i + 1)))
         // A codediff review takes the program icon's place.
         .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
         .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))

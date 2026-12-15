@@ -175,6 +175,7 @@
     "ctrl-b alt-n": "auto-rename.reset",
     "ctrl-b m": "notify.toggle",
     "alt-c": "copy-mode.enter",
+    "ctrl-;": "easymotion.start",
     "alt-`": "history.last-tab",
     "alt-=": "history.last-tab",
     "alt--": "history.last-tab",

@@ -16,6 +16,7 @@ import { spacePeek } from "./space-card.js";
 import { moreCard } from "./more-card.js";
 import { prCard } from "../pr-card.js";
 import { statusMark as sharedStatusMark } from "../status-mark.js";
+import { DIM } from "../easymotion.js";
 
 const MONO = "Nerdwand Mono";
 const ICONS = "mods/workspace-chrome";
@@ -228,7 +229,7 @@ function reviewRow(t, cfg, a, ctx, corner = 0) {
   const iconColor = cfg.colors.review || "#f5c04a";
   const tip = r.left === 0 ? `${a.paneName}: review done, all ${r.total} files viewed` : `${a.paneName}: ${r.left} of ${r.total} files left to review`;
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
-    .child(agentNumber(cfg, a, n, focusColor))
+    .child(ctx.em?.keycap(`agent:${a.address}`, `em-agent-${rowKey(a)}`) ?? agentNumber(cfg, a, n, focusColor))
     .child(div().flex_none().w(11).flex().justify_center().text_size(12).font_family(cfg.glyph_font).text_color(iconColor).child("\uea64"))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
       .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(a.paneName))
@@ -293,7 +294,8 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
   const tip = [name, detail, `${programName} · ${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`, own && `branch ${own.branch}`].filter(Boolean).join("\n");
 
   const head = h_flex().h(22).gap(7).items_center().min_w(0)
-    .child(agentNumber(cfg, a, n, focusColor))
+    // Easymotion: its keycap takes the number's place while a motion is active.
+    .child(ctx.em?.keycap(`agent:${a.address}`, `em-agent-${rowKey(a)}`) ?? agentNumber(cfg, a, n, focusColor))
     .child(statusMark(t, cfg, a.status, 11, a.address, cfg.text_sizes.check))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
       .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(name))
@@ -315,6 +317,7 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     // Dragged over, its tab's place among the space's tabs (main.js hoverAgent): the rows reorder.
     .on_mouse_move((e, cx) => ctx.moveAgent?.(a, e, cx))
     .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
+    .when(Boolean(ctx.em?.dim(`agent:${a.address}`)), (el) => el.opacity(DIM))
     // Its tab being reordered: the row drawn lifted while it slides between the others.
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     // Its tab being reordered: the row outlined in the accent (and faintly filled) while it slides
@@ -437,7 +440,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(!ctx.spacePeek || ctx.popover, (el) => el.tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n")))
     // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
     // are blue, agent numbers purple; size and color carry the hierarchy.
-    .child(div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub && !n.active ? 400 : 700)
+    .child(ctx.em?.keycap(`space:${n.id}`, `em-space-${n.id}`) ?? div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub && !n.active ? 400 : 700)
       .text_color((sub ? (n.active ? cfg.colors.worktree_index_active : cfg.colors.worktree_index) : null) || (n.active ? cfg.colors.index_focused || t.accent : cfg.colors.index || t.dim)).child(String(jump ?? "")))
     // The name shrinks (truncated) too, so the buttons at the right always fit.
     .child(div().flex_initial().min_w(0).truncate()
@@ -457,6 +460,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(Boolean(h.minimize), (el) => el.child(minimizeButton(t, n, h.minimize)))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
+  if (ctx.em?.dim(`space:${n.id}`)) header.opacity(DIM);
   if (ctx.spacePeek && !ctx.popover) {
     header = spacePeek(t, cfg, n, header, {
       open: ctx.spacePeek.isOpen(n),

@@ -30,6 +30,7 @@ import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
+import { motion, publish } from "./easymotion.js";
 import { cardGroups, reviewsBySpace, foldMinimized, minimizedIds, reorderAgents, reorderIndex } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
@@ -1209,7 +1210,7 @@ export default class TreeSidebar extends View {
         });
         if (!lines.length) lines = [[{ kind: "text", token: "name", text: s.name, frames: null, color: null, bold: false, dim: false, link: null }]];
         out.push([treeRow(row, {
-          theme: t, cfg, lines, idPrefix: `space-${s.id}`,
+          theme: t, cfg, lines, idPrefix: `space-${s.id}`, em: { mo: this.em, key: `space:${s.id}` },
           faded: this.pressed === s.id && this.over !== s.id,
           drop: this.tabOver === s.id ? "nest" : this.dropMark(s, fromIndex),
           toggle: cfg.agent_children !== "off" && s.agents.length > 0 ? { expanded: s.expanded } : null,
@@ -1250,7 +1251,7 @@ export default class TreeSidebar extends View {
         act = activityRows({ row, agent: a, theme: t, cfg, snapshot: this.activity.snapshot(a.address), view, actions: this.activityActions, focus, mark });
       }
       out.push([treeRow(row, {
-        theme: t, cfg, lines, idPrefix: `agent-${a.address}`, toggle: null, trailing: act.trailing, extra: act.extra,
+        theme: t, cfg, lines, idPrefix: `agent-${a.address}`, em: { mo: this.em, key: `agent:${a.address}` }, toggle: null, trailing: act.trailing, extra: act.extra,
         faded: this.tabOver !== null && this.dragTab?.tab === a.tab,
         drop: space && this.tabOver === space.id ? "nest" : null,
         on: {
@@ -1295,7 +1296,7 @@ export default class TreeSidebar extends View {
     if (slot) nodes = nodes.map((n) => (n.id === slot.space ? { ...n, agents: reorderAgents(n.agents, slot.tab, slot.target, slot.after) } : n));
     const ctx = {
       ghost: g && { armed: this.ghostArmed, dropped: g.dropped, height: (address) => this.ghostHeights.get(address) ?? 26 },
-      t, cfg, jumps, numbers, now: Date.now(), flip: this.flip,
+      t, cfg, jumps, numbers, now: Date.now(), flip: this.flip, em: this.em,
       // ez background creates: is this space new (unseen), and which are still being made under a repo.
       fresh: (n) => fresh.has(n.folder),
       creatingUnder: (n) => creating.filter((c) => c.repoPath === n.folder),
@@ -1556,6 +1557,7 @@ export default class TreeSidebar extends View {
     this.armGhost(cfg.style === "cards" && !collapsed ? this.ghost() : null, cx);
     this.nowDrawn = new Set();
     this.entering = new Set();
+    this.em = motion();
     const pairs = this.grouped(t, collapsed, cfg);
     // Cards drawn for the first time were drawn see-through: a frame later they fade in.
     this.drawnCards = this.nowDrawn.size ? this.nowDrawn : null;
@@ -1564,6 +1566,7 @@ export default class TreeSidebar extends View {
     const list = pairs.map((p) => p[0]);
     this.rowIndex = new Map();
     pairs.forEach(([, key], i) => { for (const k of [].concat(key ?? [])) this.rowIndex.set(k, i); });
+    publish("sidebar", [...this.rowIndex.keys()].filter((k) => /^(space|agent):/.test(k)));
 
     // The built-in agent.next / agent.select follow the numbers drawn here (a skipped space's
     // agents have none).

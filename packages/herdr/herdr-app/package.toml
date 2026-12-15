@@ -203,6 +203,11 @@ dst = "~/.config/herdr-app/mods/copy-mode"
 poke = true
 
 [[files]]
+src = "mods/easymotion"
+dst = "~/.config/herdr-app/mods/easymotion"
+poke = true
+
+[[files]]
 src = "mods/sizes"
 dst = "~/.config/herdr-app/mods/sizes"
 poke = true
