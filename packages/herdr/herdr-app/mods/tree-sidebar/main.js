@@ -424,7 +424,8 @@ export default class TreeSidebar extends View {
   // same press started (the space's card or row gets the press too).
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
-    this.tabOver = null; this.tabSlot = null; this.swapLock = null;
+    this.tabOver = null; this.tabSlot = null; this.swapLock = null; this.lastDragLog = null;
+    if (this.dragTab) this.dragLog(`press on ${a.paneName} (tab ${a.tab}) in space ${a.space}`);
     this.hover.close(); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
   }
@@ -438,6 +439,7 @@ export default class TreeSidebar extends View {
     const from = sp.find((x) => x.id === d.space), to = sp.find((x) => x.id === s.id);
     const over = from && to && to.id !== from.id && !from.machine && !to.machine ? to.id : null;
     const slot = to?.id === d.space ? this.tabSlot : null;
+    if (this.tabSlot && !slot) this.dragLog(`left space ${d.space} for ${to?.id ?? "?"}: preview dropped`);
     if (this.tabOver !== over || this.tabSlot !== slot) { this.tabOver = over; this.tabSlot = slot; cx.notify(); }
   }
 
@@ -448,15 +450,33 @@ export default class TreeSidebar extends View {
   hoverAgent(a, e, cx) {
     const d = this.dragTab;
     if (!d || a.ghost || a.review || !a.tab || a.space !== d.space) return;
-    if (a.tab === d.tab || a.tab !== this.swapLock) this.swapLock = null;
-    if (a.tab === d.tab || a.tab === this.swapLock) return;
+    // Pointer in the row and in the window, and the row's top in the window (it moves while the
+    // row slides, which is what can put a row under a still pointer).
+    const r = (v) => (v == null ? "?" : Math.round(v));
+    const where = `y=${r(e?.local_position?.y)}/${r(e?.bounds?.height)} pointer=${r(e?.position?.y)} rowTop=${r(e?.bounds?.y)}`;
+    if (a.tab === d.tab || a.tab !== this.swapLock) {
+      if (this.swapLock) this.dragLog(`lock on ${this.swapLock} released: entered ${a.tab === d.tab ? "the dragged row" : `row ${a.paneName} (${a.tab})`} ${where}`);
+      this.swapLock = null;
+    }
+    if (a.tab === d.tab) return this.dragLog(`over the dragged row ${a.paneName}: no swap ${where}`, true);
+    if (a.tab === this.swapLock) return this.dragLog(`over ${a.paneName} (${a.tab}), the row just swapped with: locked, no swap ${where}`, true);
     const rows = (this.tree ?? []).find((n) => n.id === d.space)?.agents ?? [];
     const s = this.tabSlot;
     const drawn = (s ? reorderAgents(rows, s.tab, s.target, s.after) : rows).map((x) => x.tab);
     const after = drawn.indexOf(d.tab) < drawn.indexOf(a.tab);
     this.tabSlot = { space: d.space, tab: d.tab, target: a.tab, after };
     this.swapLock = a.tab;
+    const next = reorderAgents(rows, d.tab, a.tab, after).map((x) => x.tab);
+    this.dragLog(`SWAP: entered ${a.paneName} (${a.tab}) ${where}; dragged ${d.tab} was ${after ? "above" : "below"} it in the drawn order, so it goes ${after ? "after" : "before"} it: [${[...new Set(drawn)].join(",")}] -> [${[...new Set(next)].join(",")}]; lock on ${a.tab}`);
     cx.notify();
+  }
+
+  // Drag-reorder trace for the herdr-app log: each decision while a tab is held. `quiet` ones (no
+  // swap) are logged only when they differ from the line before, not on every pointer move.
+  dragLog(msg, quiet = false) {
+    if (quiet && msg.replace(/ y=.*/, "") === this.lastDragLog) return;
+    this.lastDragLog = msg.replace(/ y=.*/, "");
+    console.warn(`tree-sidebar drag ${Date.now() % 100000}: ${msg}`);
   }
 
   // The press ended over space `s`: move the dragged tab there if that is where it was headed.
@@ -464,6 +484,7 @@ export default class TreeSidebar extends View {
     const d = this.dragTab, over = this.tabOver, slot = this.tabSlot;
     this.dragTab = null; this.tabOver = null; this.tabSlot = null;
     if (d && over === s.id) this.dropTab(d, s.id, cx);
+    if (d) this.dragLog(`release over space ${s.id}: ${over === s.id ? `move to space ${s.id}` : slot ? `reorder ${slot.tab} ${slot.after ? "after" : "before"} ${slot.target}` : "no change"}`);
     else if (d && slot && slot.space === s.id) this.reorderTab(slot, cx);
     cx.notify();
   }
@@ -1453,7 +1474,7 @@ export default class TreeSidebar extends View {
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); })
         // A tab drag released outside the list (no release reaches it): drop the drag on the next move.
-        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); } })
+        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); } })
         .children(list));
   }
 }
