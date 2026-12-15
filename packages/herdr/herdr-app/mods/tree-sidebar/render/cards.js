@@ -316,7 +316,7 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     // between the others; the outline fades in and out.
     .child(div().id(`cards-agent-lift-${a.address}`).absolute().top(0).left(2).right(2).bottom(0).rounded(5)
       .border_1().border_color(t.accent).bg(alpha(t.accent, 0.08))
-      .opacity(!a.ghost && ctx.liftedTab != null && ctx.liftedTab === a.tab ? 1 : 0).transition("opacity", FADE))
+      .opacity(a.ghost !== "out" && ctx.liftedTab != null && ctx.liftedTab === a.tab ? 1 : 0).transition("opacity", FADE))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;

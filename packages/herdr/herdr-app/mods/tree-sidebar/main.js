@@ -1223,8 +1223,9 @@ export default class TreeSidebar extends View {
       agentMenu: (a, cx) => this.agentMenu(a, cx),
       pressAgent: (a) => this.pressAgent(a),
       moveAgent: (a, e, cx) => this.hoverAgent(a, e, cx),
-      // The tab being reordered within its space: its rows drawn lifted.
-      liftedTab: this.tabSlot?.tab ?? null,
+      // The tab being dragged (reordered in its space, or over another space): its rows outlined,
+      // where they are drawn now (the rows arriving in the other space, not those leaving).
+      liftedTab: this.dragTab && (this.tabSlot || this.tabOver) ? this.dragTab.tab : null,
       // The PR hover card (render/cards.js prBits, pr-card.js): the one hover controller, who works
       // on each branch, and the actions of a linked agent or space.
       prPeek: {
