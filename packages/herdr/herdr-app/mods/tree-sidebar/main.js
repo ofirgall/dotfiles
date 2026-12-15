@@ -424,7 +424,7 @@ export default class TreeSidebar extends View {
   // same press started (the space's card or row gets the press too).
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
-    this.tabOver = null; this.tabSlot = null;
+    this.tabOver = null; this.tabSlot = null; this.swapLock = null;
     this.hover.close(); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
   }
@@ -441,15 +441,21 @@ export default class TreeSidebar extends View {
     if (this.tabOver !== over || this.tabSlot !== slot) { this.tabOver = over; this.tabSlot = slot; cx.notify(); }
   }
 
-  // Dragging a tab over agent row `a` of its own space: its rows go before that row's tab, or
-  // after it past the row's middle (the list previews it, sliding). Its own rows leave it as is.
+  // Dragging a tab over agent row `a` of its own space: its rows swap past that row's tab (after it
+  // when they are drawn above it now, before it when below), and the list slides into the new
+  // order. The row swapped with is passed over until another row is entered: it is still under
+  // the pointer while it slides away, and taking it again would swap back and forth (flicker).
   hoverAgent(a, e, cx) {
     const d = this.dragTab;
-    if (!d || a.ghost || a.review || !a.tab || a.tab === d.tab || a.space !== d.space) return;
-    const after = Boolean(e?.local_position && e?.bounds?.height) && e.local_position.y > e.bounds.height / 2;
+    if (!d || a.ghost || a.review || !a.tab || a.space !== d.space) return;
+    if (a.tab === d.tab || a.tab !== this.swapLock) this.swapLock = null;
+    if (a.tab === d.tab || a.tab === this.swapLock) return;
+    const rows = (this.tree ?? []).find((n) => n.id === d.space)?.agents ?? [];
     const s = this.tabSlot;
-    if (s && s.target === a.tab && s.after === after) return;
+    const drawn = (s ? reorderAgents(rows, s.tab, s.target, s.after) : rows).map((x) => x.tab);
+    const after = drawn.indexOf(d.tab) < drawn.indexOf(a.tab);
     this.tabSlot = { space: d.space, tab: d.tab, target: a.tab, after };
+    this.swapLock = a.tab;
     cx.notify();
   }
 

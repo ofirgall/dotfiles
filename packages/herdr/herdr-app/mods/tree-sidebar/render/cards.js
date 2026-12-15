@@ -311,8 +311,12 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .on_mouse_move((e, cx) => ctx.moveAgent?.(a, e, cx))
     .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
     // Its tab being reordered: the row drawn lifted while it slides between the others.
-    .when(!a.ghost && ctx.liftedTab != null && ctx.liftedTab === a.tab, (el) => el.bg(alpha(t.foreground, 0.08)))
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
+    // Its tab being reordered: the row outlined in the accent (and faintly filled) while it slides
+    // between the others; the outline fades in and out.
+    .child(div().id(`cards-agent-lift-${a.address}`).absolute().top(0).left(2).right(2).bottom(0).rounded(5)
+      .border_1().border_color(t.accent).bg(alpha(t.accent, 0.08))
+      .opacity(!a.ghost && ctx.liftedTab != null && ctx.liftedTab === a.tab ? 1 : 0).transition("opacity", FADE))
     .child(head);
   if (act?.block) row.child(act.block);
   return row;
