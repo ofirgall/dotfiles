@@ -233,7 +233,7 @@ function reviewRow(t, cfg, a, ctx, corner = 0) {
       .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(a.paneName))
     .child(div().flex_1())
     .child(reviewCount(t, cfg, r));
-  return v_flex().id(`cards-agent-${a.address}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
+  return v_flex().id(`cards-agent-${rowKey(a)}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
     .tooltip(tip)
     .when(!a.focused, (el) => el.hover((s) => s.bg(alpha(t.foreground, 0.045))))
     .on_click(() => ctx.focusAgent(a.address))
@@ -245,13 +245,18 @@ function reviewRow(t, cfg, a, ctx, corner = 0) {
     .child(head);
 }
 
+/** An agent row's element id part: a dragged tab's rows arriving in another card get their own,
+ *  since the same agent's leaving rows are still drawn in its card, and elements sharing an id
+ *  share their transitions (the arriving row's outline faded with the leaving one's). */
+const rowKey = (a) => (a.ghost === "in" ? `in-${a.address}` : a.address);
+
 /** Focus fades in and out rather than jumping: the focused agent's fill, and the active space's
  *  border (spaceCard). */
 const FADE = { duration: 180, easing: "ease-out" };
 
 /** An agent row's focus fill: always drawn, faded to 0 when not focused. First in the row, so it
  *  paints under the row's content. */
-const focusFill = (a, color, fade = false, opts = {}, corner = 0) => div().id(`cards-agent-focus-${a.address}`).absolute().top(0).left(0).right(0).bottom(0)
+const focusFill = (a, color, fade = false, opts = {}, corner = 0) => div().id(`cards-agent-focus-${rowKey(a)}`).absolute().top(0).left(0).right(0).bottom(0)
   .when(!fade, (el) => el.bg(color).rounded_bl(corner).rounded_br(corner)).when(fade, (el) => el.children(fadeRight(color, { ...opts, corner })))
   .when(fade && opts.edge > 0, (el) => el.child(div().absolute().top(0).bottom(0).left(0).w(opts.edge).rounded_bl(corner).bg(alpha(color, 1))))
   .opacity(a.focused ? 1 : 0).transition("opacity", FADE);
@@ -294,10 +299,10 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
     .when(Boolean(review), (el) => el.child(reviewCount(t, cfg, review)))
-    .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${a.address}-`, ctx))))
+    .when(Boolean(own?.pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, own.pr, `cards-agent-${rowKey(a)}-`, ctx))))
     .when(Boolean(act?.controls), (el) => el.child(act.controls));
 
-  const row = v_flex().id(`cards-agent-${a.address}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
+  const row = v_flex().id(`cards-agent-${rowKey(a)}`).relative().pl(6).pr(10).min_w(0).cursor_pointer()
     // The hover card (ctx.peek, render/peek-card.js) replaces the plain tooltip.
     .when(!ctx.peek, (el) => el.tooltip(tip))
     .when(!a.focused && a.status === "blocked", (el) => el.bg(alpha(color, 0.08)))
@@ -313,7 +318,7 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     // Its tab being reordered: the row outlined in the accent (and faintly filled) while it slides
     // between the others; the outline fades in and out.
-    .child(div().id(`cards-agent-lift-${a.address}`).absolute().top(0).left(2).right(2).bottom(0).rounded(5)
+    .child(div().id(`cards-agent-lift-${rowKey(a)}`).absolute().top(0).left(2).right(2).bottom(0).rounded(5)
       .border_1().border_color(t.accent).bg(alpha(t.accent, 0.08))
       .opacity(a.ghost !== "out" && ctx.liftedTab != null && ctx.liftedTab === a.tab ? 1 : 0).transition("opacity", FADE))
     .child(head);
