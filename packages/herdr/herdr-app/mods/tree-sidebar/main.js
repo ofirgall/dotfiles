@@ -4,12 +4,14 @@
 // space or agent to switch, right-click a space for its menu, drag a space to reorder.
 
 import { View, div, svg } from "gpui-kit";
+import * as herdr from "herdr";
 import { Flip } from "./flip.js";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home, tabLayout } from "herdr";
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
+import { agentClick } from "./zoom-keep.js";
 import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows, nestSpaces } from "./tree.js";
 import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting, newTabPlan, newTabFolder } from "./worktree-spaces.js";
@@ -422,6 +424,14 @@ export default class TreeSidebar extends View {
 
   // An agent row pressed: its tab may be dragged onto another space. Clears a space drag the
   // same press started (the space's card or row gets the press too).
+  // An agent row's click: its agent, unless its tab is zoomed onto something else (zoom-keep.js).
+  focusAgent(address) {
+    const a = agents().find((x) => x.address === address);
+    const shown = spaces().find((s) => s.active)?.tabs.find((t) => t.active)?.id ?? null;
+    const [name, args] = a ? agentClick(a, shown, a.tab ? tabLayout(a.tab) : null) : ["agent.focus", { terminal: address }];
+    run(name, args);
+  }
+
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
     this.tabOver = null; this.tabSlot = null; this.overSlot = null; this.swapLock = null; this.lastDragLog = null; this.dragY = null;
@@ -1206,7 +1216,7 @@ export default class TreeSidebar extends View {
           expanded: !this.hidden.subagents.has(a.address), history: this.hidden.history.has(a.address),
           showAllSubagents: this.fold.subagents.has(a.address), showAllShells: this.fold.shells.has(a.address),
         };
-        const focus = () => run("agent.focus", { terminal: a.address });
+        const focus = () => this.focusAgent(a.address);
         const mark = () => { this.runningDrawn = true; };
         act = activityRows({ row, agent: a, theme: t, cfg, snapshot: this.activity.snapshot(a.address), view, actions: this.activityActions, focus, mark });
       }
@@ -1217,7 +1227,7 @@ export default class TreeSidebar extends View {
         on: {
           down: () => this.pressAgent(a),
           up: (_e, cx) => { if (this.dragTab && space) this.releaseTab(space, cx); },
-          click: () => run("agent.focus", { terminal: a.address }), menu: (_e, cx) => this.agentMenu(a, cx),
+          click: () => this.focusAgent(a.address), menu: (_e, cx) => this.agentMenu(a, cx),
         },
       }).on_mouse_move((_e, cx) => { if (this.dragTab && space) this.hoverTab(space, cx); }), row.key]);
     }
@@ -1262,7 +1272,7 @@ export default class TreeSidebar extends View {
         return branch ? { branch, pr: this.prs.get(branch) ?? null } : null;
       },
       watched: ((set) => (id) => set.has(id))(watchedSpaces(shared(NOTIFY_KEY), panes(), spaces())),
-      focusAgent: (address) => run("agent.focus", { terminal: address }),
+      focusAgent: (address) => this.focusAgent(address),
       agentMenu: (a, cx) => this.agentMenu(a, cx),
       pressAgent: (a) => this.pressAgent(a),
       moveAgent: (a, e, cx) => this.hoverAgent(a, e, cx),
@@ -1292,7 +1302,7 @@ export default class TreeSidebar extends View {
           expanded: !this.hidden.subagents.has(a.address), history: this.hidden.history.has(a.address),
           showAllSubagents: this.fold.subagents.has(a.address), showAllShells: this.fold.shells.has(a.address),
         };
-        const r = cardActivity(t, cfg, a, this.activity.snapshot(a.address), view, this.activityActions, () => run("agent.focus", { terminal: a.address }));
+        const r = cardActivity(t, cfg, a, this.activity.snapshot(a.address), view, this.activityActions, () => this.focusAgent(a.address));
         if (r?.live) this.runningDrawn = true;
         return r;
       },
@@ -1455,7 +1465,16 @@ export default class TreeSidebar extends View {
       .child(div().absolute().right(5).text_color(tone(t, n.status ?? "unknown")).child(glyph(n.status ?? "unknown"))));
   }
 
+  // An open hover card draws over the panes, but a web pane's page draws above everything the
+  // app draws: while one is open, web panes show a still of their page instead.
+  coverWebs(open) {
+    if (open === Boolean(this.webCovered)) return;
+    this.webCovered = open;
+    herdr.setWebCovered?.(open);
+  }
+
   render(cx) {
+    this.coverWebs(Boolean(this.hover.shown || this.innerHover?.shown));
     const t = theme();
     const cfg = this.config(t);
     this.publishStatusLook(t, cfg);

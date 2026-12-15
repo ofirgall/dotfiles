@@ -3,6 +3,7 @@
 // every window follows the doc and draws it. Look follows the fork's
 // src/client/shell/pull_request_sidebar.rs.
 import { View, div, svg } from "gpui-kit";
+import * as herdr from "herdr";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings, openOverlay } from "herdr";
 import { makeDoc } from "./doc.js";
@@ -314,7 +315,16 @@ export default class PullRequests extends View {
     return rows;
   }
 
+  // An open hover card draws over the panes, but a web pane's page draws above everything the
+  // app draws: while one is open, web panes show a still of their page instead.
+  coverWebs(open) {
+    if (open === Boolean(this.webCovered)) return;
+    this.webCovered = open;
+    herdr.setWebCovered?.(open);
+  }
+
   render() {
+    this.coverWebs(Boolean(this.hover.shown));
     const t = theme();
     const cfg = config(props());
     const c = palette(cfg, t);
