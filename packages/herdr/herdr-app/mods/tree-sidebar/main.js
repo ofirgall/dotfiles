@@ -357,8 +357,8 @@ export default class TreeSidebar extends View {
 
   // Moves a tab into another space of its machine, whole (herdr-app's tab.move {space}): its
   // splits, zoom and zoom group, names and running terminals go with it; shown, it stays shown.
-  moveTab(tab, space) {
-    run("tab.move", { id: tab, space });
+  moveTab(tab, space, index = null) {
+    run("tab.move", index == null ? { id: tab, space } : { id: tab, space, index });
   }
 
   // The hover card of agent `a` wants its transcript's facts: read its tail again unless nothing
@@ -424,7 +424,7 @@ export default class TreeSidebar extends View {
   // same press started (the space's card or row gets the press too).
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
-    this.tabOver = null; this.tabSlot = null; this.swapLock = null; this.lastDragLog = null; this.dragY = null;
+    this.tabOver = null; this.tabSlot = null; this.overSlot = null; this.swapLock = null; this.lastDragLog = null; this.dragY = null;
     if (this.dragTab) this.dragLog(`press on ${a.paneName} (tab ${a.tab}) in space ${a.space}`);
     this.hover.close(); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
@@ -432,7 +432,7 @@ export default class TreeSidebar extends View {
 
   // Dragging a tab over space `s`: it would move there unless it is the tab's own space, or either
   // is on another machine (terminals move by their labels, on this computer only).
-  hoverTab(s, cx) {
+  hoverTab(s, cx, e) {
     const d = this.dragTab;
     if (!d) return;
     const sp = spaces();
@@ -440,7 +440,17 @@ export default class TreeSidebar extends View {
     const over = from && to && to.id !== from.id && !from.machine && !to.machine ? to.id : null;
     const slot = to?.id === d.space ? this.tabSlot : null;
     if (this.tabSlot && !slot) this.dragLog(`left space ${d.space} for ${to?.id ?? "?"}: preview dropped`);
-    if (this.tabOver !== over || this.tabSlot !== slot) { this.tabOver = over; this.tabSlot = slot; cx.notify(); }
+    let overSlot = over && this.overSlot?.space === over ? this.overSlot : null;
+    // Entering another space: the tab's rows start at the end of its card nearest the pointer
+    // (first in the upper half, last in the lower); its rows then place them (hoverAgent).
+    if (over && !overSlot) {
+      const rows = (this.tree ?? []).find((n) => n.id === over)?.agents.filter((a) => a.tab && !a.review) ?? [];
+      const upper = Boolean(e?.local_position && e?.bounds?.height) && e.local_position.y < e.bounds.height / 2;
+      if (rows.length) overSlot = upper ? { space: over, target: rows[0].tab, after: false } : { space: over, target: rows[rows.length - 1].tab, after: true };
+      if (overSlot) this.dragLog(`entered space ${over} in its ${upper ? "upper" : "lower"} half: rows go ${upper ? "first" : "last"}`);
+      this.swapLock = null;
+    }
+    if (this.tabOver !== over || this.tabSlot !== slot || this.overSlot !== overSlot) { this.tabOver = over; this.tabSlot = slot; this.overSlot = overSlot; cx.notify(); }
   }
 
   // Dragging a tab over agent row `a` of its own space: its rows swap past that row's tab (after it
@@ -449,7 +459,12 @@ export default class TreeSidebar extends View {
   // the pointer while it slides away, and taking it again would swap back and forth (flicker).
   hoverAgent(a, e, cx) {
     const d = this.dragTab;
-    if (!d || a.ghost || a.review || !a.tab || a.space !== d.space) return;
+    if (!d || a.review || !a.tab) return;
+    // Its own space (its rows there, not those leaving for another), or the space it is over
+    // (that space's rows, and its own rows arriving there).
+    const own = a.space === d.space && !a.ghost && !this.tabOver;
+    const other = Boolean(this.tabOver) && a.space === this.tabOver && a.ghost !== "out";
+    if (!own && !other) return;
     // Pointer in the row and in the window, and the row's top in the window (it moves while the
     // row slides, which is what can put a row under a still pointer).
     const r = (v) => (v == null ? "?" : Math.round(v));
@@ -468,6 +483,7 @@ export default class TreeSidebar extends View {
     }
     if (a.tab === d.tab) return this.dragLog(`over the dragged row ${name}: no swap ${where}`, true);
     if (a.tab === this.swapLock) return this.dragLog(`over ${name} (${a.tab}), the row just swapped with: locked, no swap ${where}`, true);
+    if (other) return this.hoverOther(a, d, dir, name, where, cx);
     const rows = (this.tree ?? []).find((n) => n.id === d.space)?.agents ?? [];
     const s = this.tabSlot;
     const drawn = (s ? reorderAgents(rows, s.tab, s.target, s.after) : rows).map((x) => x.tab);
@@ -480,6 +496,27 @@ export default class TreeSidebar extends View {
     cx.notify();
   }
 
+  // Dragging a tab over row `a` of another space: its arriving rows swap past that row, as in its
+  // own space (hoverAgent's rules), and drop at that place (dropTab).
+  hoverOther(a, d, dir, name, where, cx) {
+    const rows = this.otherRows(d, this.tabOver);
+    const s = this.overSlot;
+    const drawn = (s ? reorderAgents(rows, d.tab, s.target, s.after) : rows).map((x) => x.tab);
+    const after = drawn.indexOf(d.tab) < drawn.indexOf(a.tab);
+    if (dir !== 0 && dir !== (after ? 1 : -1)) return this.dragLog(`in ${this.tabOver}: over ${name} moving ${dir > 0 ? "down" : "up"}, but it lies ${after ? "below" : "above"} the dragged rows: no swap ${where}`, true);
+    this.overSlot = { space: this.tabOver, target: a.tab, after };
+    this.swapLock = a.tab;
+    this.dragLog(`SWAP in ${this.tabOver}: entered ${name} (${a.tab}) moving ${dir > 0 ? "down" : dir < 0 ? "up" : "(first move)"} ${where}; dragged rows go ${after ? "after" : "before"} it; lock on ${a.tab}`);
+    cx.notify();
+  }
+
+  // Space `to`'s rows with tab `d`'s rows added at its end (they are placed from there).
+  otherRows(d, to) {
+    const rows = (this.tree ?? []).find((n) => n.id === to)?.agents ?? [];
+    const mine = (this.tree ?? []).find((n) => n.id === d.space)?.agents.filter((a) => a.tab === d.tab) ?? [];
+    return [...rows.filter((a) => a.tab !== d.tab), ...mine];
+  }
+
   // Drag-reorder trace for the herdr-app log: each decision while a tab is held. `quiet` ones (no
   // swap) are logged only when they differ from the line before, not on every pointer move.
   dragLog(msg, quiet = false) {
@@ -490,10 +527,10 @@ export default class TreeSidebar extends View {
 
   // The press ended over space `s`: move the dragged tab there if that is where it was headed.
   releaseTab(s, cx) {
-    const d = this.dragTab, over = this.tabOver, slot = this.tabSlot;
-    this.dragTab = null; this.tabOver = null; this.tabSlot = null;
-    if (d && over === s.id) this.dropTab(d, s.id, cx);
-    if (d) this.dragLog(`release over space ${s.id}: ${over === s.id ? `move to space ${s.id}` : slot ? `reorder ${slot.tab} ${slot.after ? "after" : "before"} ${slot.target}` : "no change"}`);
+    const d = this.dragTab, over = this.tabOver, slot = this.tabSlot, overSlot = this.overSlot;
+    this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null;
+    if (d) this.dragLog(`release over space ${s.id}: ${over === s.id ? `move to space ${s.id}${overSlot ? ` ${overSlot.after ? "after" : "before"} ${overSlot.target}` : ""}` : slot ? `reorder ${slot.tab} ${slot.after ? "after" : "before"} ${slot.target}` : "no change"}`);
+    if (d && over === s.id) this.dropTab(d, s.id, overSlot, cx);
     else if (d && slot && slot.space === s.id) this.reorderTab(slot, cx);
     cx.notify();
   }
@@ -513,14 +550,17 @@ export default class TreeSidebar extends View {
     });
   }
 
-  dropTab(d, to, cx) {
+  dropTab(d, to, slot, cx) {
     if (this.movingTab) return;
     if (!spaces().some((x) => x.id === d.space)) return;
     this.movingTab = true;
     // The rows stay where they were dropped until the moved agents are listed there.
     const agentsOf = (this.tree ?? []).find((n) => n.id === d.space)?.agents.filter((a) => a.tab === d.tab) ?? [];
-    this.moving = agentsOf.length ? { tab: d.tab, from: d.space, to, agents: agentsOf, dropped: true } : null;
-    this.moveTab(d.tab, to);
+    this.moving = agentsOf.length ? { tab: d.tab, from: d.space, to, agents: agentsOf, dropped: true, slot } : null;
+    // Its place there: before the target's tab, or after it.
+    const target = slot && (this.tree ?? []).find((n) => n.id === to)?.agents.find((a) => a.tab === slot.target);
+    const index = target ? target.tabIndex + (slot.after ? 1 : 0) : null;
+    this.moveTab(d.tab, to, index);
     cx.spawn(async (cx) => {
       const moved = new Set(agentsOf.map((a) => a.address));
       await this.until(cx, () => !moved.size || agents().some((a) => moved.has(a.address) && a.space === to), 2000);
@@ -1011,7 +1051,7 @@ export default class TreeSidebar extends View {
     const d = this.dragTab;
     if (!d || !this.tabOver) return null;
     const agentsOf = (this.tree ?? []).find((n) => n.id === d.space)?.agents.filter((a) => a.tab === d.tab) ?? [];
-    return agentsOf.length ? { tab: d.tab, from: d.space, to: this.tabOver, agents: agentsOf, dropped: false } : null;
+    return agentsOf.length ? { tab: d.tab, from: d.space, to: this.tabOver, agents: agentsOf, dropped: false, slot: this.overSlot } : null;
   }
 
   // Each render: a new ghost starts with its rows closed and opens them a frame later, so the
@@ -1037,7 +1077,10 @@ export default class TreeSidebar extends View {
       if (n.id !== g.to) return n;
       const have = new Set(n.agents.map((a) => a.address));
       const add = g.agents.filter((a) => !have.has(a.address)).map((a) => ({ ...a, space: n.id, ghost: "in" }));
-      return add.length ? { ...n, expanded: true, agents: [...n.agents, ...add] } : n;
+      if (!add.length) return n;
+      // At the place the pointer chose (g.slot), else at the end.
+      const list = [...n.agents, ...add];
+      return { ...n, expanded: true, agents: g.slot ? reorderAgents(list, g.tab, g.slot.target, g.slot.after) : list };
     });
   }
 
@@ -1145,7 +1188,7 @@ export default class TreeSidebar extends View {
             menu: () => this.menu(s),
             toggle: (_e, cx) => this.toggleExpanded(s, cx),
           },
-        }).on_mouse_move((e, cx) => (this.dragTab ? this.hoverTab(s, cx) : this.hoverSpace(s, e, cx))), row.key]);
+        }).on_mouse_move((e, cx) => (this.dragTab ? this.hoverTab(s, cx, e) : this.hoverSpace(s, e, cx))), row.key]);
         continue;
       }
       const a = row.node;
@@ -1260,7 +1303,7 @@ export default class TreeSidebar extends View {
           tabDrop: this.tabOver === s.id,
           // An agent row's press (pressAgent) reaches the card too: it starts a tab drag, not a space drag.
           down: () => { if (this.dragTab) return; this.pressed = s.id; this.over = s.id; this.under = false; },
-          move: (e, cx) => (this.dragTab ? this.hoverTab(s, cx) : this.hoverSpace(s, e, cx)),
+          move: (e, cx) => (this.dragTab ? this.hoverTab(s, cx, e) : this.hoverSpace(s, e, cx)),
           up: (_e, cx) => {
             if (this.dragTab) { this.releaseTab(s, cx); return; }
             const from = this.pressed, over = this.over, under = this.under;
@@ -1482,9 +1525,9 @@ export default class TreeSidebar extends View {
       .child(v_flex().flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
-        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); })
+        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
         // A tab drag released outside the list (no release reaches it): drop the drag on the next move.
-        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); } })
+        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); } })
         .children(list));
   }
 }
