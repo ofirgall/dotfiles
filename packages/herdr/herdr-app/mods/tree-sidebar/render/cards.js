@@ -257,19 +257,18 @@ const focusFill = (a, color, fade = false, opts = {}, corner = 0) => div().id(`c
   .opacity(a.focused ? 1 : 0).transition("opacity", FADE);
 
 /** A dragged tab's agent row on its way (main.js ghost()): arriving in the card it is dragged
- *  over (opening, faint with an accent bar until dropped), or leaving its own (closing). Both
+ *  over (opening, outlined as the dragged tab), or leaving its own (closing). Both
  *  start at the other end and transition there once armed, a frame later. */
 const GHOST = { duration: 200, easing: "ease-out" };
 function ghostRow(t, ctx, a, row) {
   if (!a.ghost || !ctx.ghost) return row;
   const g = ctx.ghost;
   const open = a.ghost === "in" ? g.armed : !g.armed;
-  const faint = a.ghost === "in" && !g.dropped;
+  // Arriving rows are drawn in full: the dragged tab's outline (agentRow, ctx.liftedTab) marks them.
   return div().id(`cards-ghost-${a.ghost}-${a.address}`).relative().flex_none().overflow_hidden()
-    .h(open ? g.height(a.address) : 0).opacity(open ? (faint ? 0.7 : 1) : 0)
+    .h(open ? g.height(a.address) : 0).opacity(open ? 1 : 0)
     .transition("height", GHOST).transition("opacity", GHOST)
-    .child(row)
-    .when(faint, (el) => el.child(div().absolute().left(1).top(4).bottom(4).w(2).rounded(1).bg(t.accent)));
+    .child(row);
 }
 
 /** corner: the card's inner bottom radius on its last row (the focus fill rounds to it), else 0. */
