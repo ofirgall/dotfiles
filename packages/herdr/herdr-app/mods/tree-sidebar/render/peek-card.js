@@ -9,6 +9,8 @@ import { h_flex, v_flex, Popup } from "gpui-base";
 import { statusColor } from "../glyphs.js";
 import { alpha, age } from "../cards-model.js";
 import { tokens, modelName, tilde, plain } from "../peek.js";
+import { isRunning } from "../lineage.js";
+import { metaRow } from "./copy-row.js";
 
 const WIDTH = 380;
 const PAD = 14;
@@ -21,11 +23,32 @@ const FOLDER = "\u{F07B}"; // nf-fa-folder
 const RECAP = "\u{F0450}"; // nf-md-restore
 const CHEVRON_RIGHT = "\u{F0142}"; // nf-md-chevron_right
 const CHEVRON_DOWN = "\u{F0140}"; // nf-md-chevron_down
+const FORK = "⑂";
 
 // At most `lines` lines of wrapped text (no line clamp here: a max height cuts the rest).
 const clamp = (el, size, lines) => el.whitespace_normal().line_height(`${size * 1.4}px`).max_h(size * 1.4 * lines).overflow_hidden();
 
 const section = (label, t) => div().text_size(9.5).font_weight(600).text_color(alpha(t.dim, 0.9)).child(label.toUpperCase());
+
+// Fork lineage (mods/fork, lineage.js): the chat this one was forked from and the forks made from
+// it, each a link that focuses its terminal or resumes it in a new space (fork.open). A green dot
+// marks a running chat.
+function lineage(t, a, info) {
+  const { parent, forks, more } = info.lineage;
+  const link = (k, key) => h_flex().id(`peek-link-${a.address}-${key}`).gap(7).items_center().min_w(0).px(6).py(3).rounded(5)
+    .when(Boolean(k.transcript), (el) => el.cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.07)))
+      .on_click((_e, cx) => { cx.stop_propagation(); info.openLink?.(k.transcript, cx); }))
+    .child(div().size(6).flex_none().rounded(3).bg(isRunning(k.id, info.terminals) ? t.ansi2 : alpha(t.dim, 0.45)))
+    .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.accent).child(k.label));
+  const box = v_flex().gap(3).min_w(0);
+  if (parent) box.child(section(`${FORK} Forked from`, t)).child(link(parent, "parent"));
+  if (forks.length) {
+    box.child(div().when(Boolean(parent), (el) => el.mt(4)).child(section(`${FORK} ${forks.length + more} fork${forks.length + more === 1 ? "" : "s"}`, t)));
+    forks.forEach((k, i) => box.child(link(k, i)));
+    if (more) box.child(div().px(6).text_size(10.5).text_color(t.dim).child(`+${more} more`));
+  }
+  return box;
+}
 
 function body(t, cfg, a, info, now) {
   const p = info.peek;
@@ -65,15 +88,14 @@ function body(t, cfg, a, info, now) {
   } else if (p?.reply) {
     card.child(v_flex().gap(4).min_w(0).child(section("Last turn", t)).child(reply(6)));
   }
+  if (info.lineage) card.child(lineage(t, a, info));
   if (info.loading && !p) card.child(div().text_size(11.5).text_color(t.dim).child("Reading the transcript…"));
 
   // ---- divider and the idle detail
   const model = [modelName(p?.model), p?.context ? `${tokens(p.context)} context` : null].filter(Boolean).join(" · ");
   const branch = p?.branch || info.branch;
-  const folder = tilde(p?.cwd || info.cwd, info.home);
-  const meta = (glyph, s) => h_flex().gap(6).items_center().min_w(0)
-    .child(div().flex_none().w(12).font_family(MONO).text_size(11).text_color(t.dim).child(glyph))
-    .child(div().flex_1().min_w(0).truncate().text_size(11).text_color(alpha(t.foreground, 0.7)).child(s));
+  const cwd = p?.cwd || info.cwd;
+  const folder = tilde(cwd, info.home);
 
   card.child(div().h(1).bg(alpha(t.foreground, 0.08)))
     .child(h_flex().gap(8).items_center().min_w(0)
@@ -82,15 +104,16 @@ function body(t, cfg, a, info, now) {
         .child(div().text_size(10.5).font_weight(600).text_color(color).child(`${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`)))
       .child(div().flex_1())
       .when(Boolean(model), (el) => el.child(div().flex_none().truncate().text_size(10.5).text_color(t.dim).child(model))))
-    .when(Boolean(branch), (el) => el.child(meta(BRANCH, branch)))
-    .when(Boolean(folder), (el) => el.child(meta(FOLDER, folder)));
+    .child(v_flex().gap(1).min_w(0)
+      .when(Boolean(branch), (el) => el.child(metaRow(t, { id: `peek-branch-${a.address}`, glyph: BRANCH, text: branch, copy: info.copy })))
+      .when(Boolean(folder), (el) => el.child(metaRow(t, { id: `peek-folder-${a.address}`, glyph: FOLDER, text: folder, value: cwd, copy: info.copy }))));
   return card;
 }
 
 /**
  * `row` with its hover card beside it. The open state is main.js's (`hover` below), not a
  * HoverCard's: base's card lost its own state on a press inside it, so a click on "Last turn"
- * closed it. `info()`: { name, peek, loading, branch, cwd, home, expanded, armed, toggle(cx) }, asked for
+ * closed it. `info()`: { name, peek, loading, branch, cwd, home, expanded, armed, toggle(cx), copy(text, cx), lineage, terminals, openLink(transcript, cx) }, asked for
  * only while the card is open. `hover(part, hovered, cx)`: the row ("row") or the card ("card")
  * gained or lost the pointer; `open`: whether to draw the card.
  */

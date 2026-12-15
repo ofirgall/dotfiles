@@ -12,6 +12,7 @@ import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";
 import { peekCard } from "./peek-card.js";
+import { spacePeek } from "./space-card.js";
 import { moreCard } from "./more-card.js";
 import { prCard } from "../pr-card.js";
 import { statusMark as sharedStatusMark } from "../status-mark.js";
@@ -429,10 +430,11 @@ function spaceCard(t, cfg, n, ctx, sub) {
 
   // The header band: the `header` color fading out to the right, a faint line under it when agents follow.
   const band = cfg.colors.header;
-  const header = h_flex().relative().h(26).gap(6).items_center().min_w(0).px(6)
+  let header = h_flex().id(`cards-space-header-${n.id}`).relative().h(26).gap(6).items_center().min_w(0).px(6)
     .when(Boolean(band), (el) => el.children(fadeRight(band)))
     .when(showAgents && Boolean(cfg.colors.header_divider), (el) => el.child(div().absolute().left(0).right(0).bottom(0).h(1).bg(cfg.colors.header_divider)))
-    .tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n"))
+    // The hover card (ctx.spacePeek, render/space-card.js) replaces the plain tooltip.
+    .when(!ctx.spacePeek || ctx.popover, (el) => el.tooltip([n.name, branch && `branch ${branch}`, n.folder].filter(Boolean).join("\n")))
     // Names: main spaces white, worktrees blue, agents purple, branches gray. Space numbers
     // are blue, agent numbers purple; size and color carry the hierarchy.
     .child(div().flex_none().w(10).text_size(sz.space_index).font_family(MONO).font_weight(sub && !n.active ? 400 : 700)
@@ -454,6 +456,13 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(Boolean(h.minimize), (el) => el.child(minimizeButton(t, n, h.minimize)))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
+  if (ctx.spacePeek && !ctx.popover) {
+    header = spacePeek(t, cfg, n, header, {
+      open: ctx.spacePeek.isOpen(n),
+      hover: (part, hovered, cx) => ctx.spacePeek.hover(n, part, hovered, cx),
+      info: () => ({ ...ctx.spacePeek.of(n), jump, sub, pr, now: ctx.now, programOf: ctx.programOf }),
+    });
+  }
   // A blocked agent makes its card glow pink; a space an ez background create just made glows
   // green until it's shown (ez-jobs.js).
   const urgent = statusSummary(n.agents)[0]?.status ?? null;
