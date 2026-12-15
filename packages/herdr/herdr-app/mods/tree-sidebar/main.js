@@ -424,7 +424,7 @@ export default class TreeSidebar extends View {
   // same press started (the space's card or row gets the press too).
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
-    this.tabOver = null; this.tabSlot = null; this.swapLock = null; this.lastDragLog = null;
+    this.tabOver = null; this.tabSlot = null; this.swapLock = null; this.lastDragLog = null; this.dragY = null;
     if (this.dragTab) this.dragLog(`press on ${a.paneName} (tab ${a.tab}) in space ${a.space}`);
     this.hover.close(); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
@@ -454,20 +454,29 @@ export default class TreeSidebar extends View {
     // row slides, which is what can put a row under a still pointer).
     const r = (v) => (v == null ? "?" : Math.round(v));
     const where = `y=${r(e?.local_position?.y)}/${r(e?.bounds?.height)} pointer=${r(e?.position?.y)} rowTop=${r(e?.bounds?.y)}`;
+    const name = a.paneName ?? a.tabName ?? a.title ?? "?";
+    // Rows sliding under a still pointer report moves too (GPUI re-hit-tests as they move): only
+    // a pointer that moved decides anything, and only toward where it moves (down: after a row
+    // below; up: before a row above). Else two rows of different heights trade places forever.
+    const py = e?.position?.y, prevY = this.dragY;
+    if (py == null || py === prevY) return this.dragLog(`pointer still at ${r(py)}: ${name} slid under it, ignored ${where}`, true);
+    this.dragY = py;
+    const dir = prevY == null ? 0 : Math.sign(py - prevY);
     if (a.tab === d.tab || a.tab !== this.swapLock) {
-      if (this.swapLock) this.dragLog(`lock on ${this.swapLock} released: entered ${a.tab === d.tab ? "the dragged row" : `row ${a.paneName} (${a.tab})`} ${where}`);
+      if (this.swapLock) this.dragLog(`lock on ${this.swapLock} released: entered ${a.tab === d.tab ? "the dragged row" : `row ${name} (${a.tab})`} ${where}`);
       this.swapLock = null;
     }
-    if (a.tab === d.tab) return this.dragLog(`over the dragged row ${a.paneName}: no swap ${where}`, true);
-    if (a.tab === this.swapLock) return this.dragLog(`over ${a.paneName} (${a.tab}), the row just swapped with: locked, no swap ${where}`, true);
+    if (a.tab === d.tab) return this.dragLog(`over the dragged row ${name}: no swap ${where}`, true);
+    if (a.tab === this.swapLock) return this.dragLog(`over ${name} (${a.tab}), the row just swapped with: locked, no swap ${where}`, true);
     const rows = (this.tree ?? []).find((n) => n.id === d.space)?.agents ?? [];
     const s = this.tabSlot;
     const drawn = (s ? reorderAgents(rows, s.tab, s.target, s.after) : rows).map((x) => x.tab);
     const after = drawn.indexOf(d.tab) < drawn.indexOf(a.tab);
+    if (dir !== 0 && dir !== (after ? 1 : -1)) return this.dragLog(`over ${name} (${a.tab}) moving ${dir > 0 ? "down" : "up"}, but it lies ${after ? "below" : "above"} the dragged row: no swap ${where}`, true);
     this.tabSlot = { space: d.space, tab: d.tab, target: a.tab, after };
     this.swapLock = a.tab;
     const next = reorderAgents(rows, d.tab, a.tab, after).map((x) => x.tab);
-    this.dragLog(`SWAP: entered ${a.paneName} (${a.tab}) ${where}; dragged ${d.tab} was ${after ? "above" : "below"} it in the drawn order, so it goes ${after ? "after" : "before"} it: [${[...new Set(drawn)].join(",")}] -> [${[...new Set(next)].join(",")}]; lock on ${a.tab}`);
+    this.dragLog(`SWAP: entered ${name} (${a.tab}) moving ${dir > 0 ? "down" : dir < 0 ? "up" : "(first move)"} ${where}; dragged ${d.tab} was ${after ? "above" : "below"} it in the drawn order, so it goes ${after ? "after" : "before"} it: [${[...new Set(drawn)].join(",")}] -> [${[...new Set(next)].join(",")}]; lock on ${a.tab}`);
     cx.notify();
   }
 
