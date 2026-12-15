@@ -130,16 +130,17 @@ function body(t, cfg, n, i) {
 }
 
 /** "+ New agent": a new tab in this space running on_new_space (main.js newAgent), as the header's +. */
-function newAgentButton(t, accent, n, i) {
+function newAgentButton(t, _accent, n, i) {
   const agent = !n.machine && /^New agent/.test(i.newAgentTip ?? "");
+  const blue = "#3b82f6"; // bright blue, filled, whatever the theme and the space's own color
   return h_flex().id(`cards-space-peek-new-${n.id}`).flex_none().gap(4).items_center().h(22).px(8).rounded(6).cursor_pointer()
-    .bg(alpha(accent, 0.12)).border_1().border_color(alpha(accent, 0.28))
-    .hover((st) => st.bg(alpha(accent, 0.22)).border_color(alpha(accent, 0.45)))
+    .bg(blue).border_1().border_color("#60a5fa")
+    .hover((st) => st.bg("#60a5fa"))
     .tooltip(n.machine ? "New tab" : i.newAgentTip || "New tab")
     .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
     .on_click((e, cx) => { cx.stop_propagation(); i.newAgent(e, cx); })
-    .child(div().font_family(MONO).text_size(12).font_weight(700).text_color(accent).child("+"))
-    .child(div().text_size(11).font_weight(600).text_color(accent).child(agent ? "New agent" : "New tab"));
+    .child(div().font_family(MONO).text_size(12).font_weight(700).text_color("#ffffff").child("+"))
+    .child(div().text_size(11).font_weight(600).text_color("#ffffff").child(agent ? "New agent" : "New tab"));
 }
 
 /** A tab without an agent: its number, its first program's icon, its name (else what its panes
