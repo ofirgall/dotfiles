@@ -461,7 +461,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     header = spacePeek(t, cfg, n, header, {
       open: ctx.spacePeek.isOpen(n),
       hover: (part, hovered, cx) => ctx.spacePeek.hover(n, part, hovered, cx),
-      info: () => ({ ...ctx.spacePeek.of(n), jump, sub, pr, now: ctx.now, programOf: ctx.programOf }),
+      info: () => ({ ...ctx.spacePeek.of(n), jump, sub, pr, now: ctx.now, programOf: ctx.programOf, newAgent: h.newAgent, newAgentTip: ctx.newAgentTip }),
     });
   }
   // A blocked agent makes its card glow pink; a space an ez background create just made glows

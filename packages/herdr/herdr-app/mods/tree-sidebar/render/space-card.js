@@ -56,7 +56,8 @@ function body(t, cfg, n, i) {
       .child(v_flex().flex_1().min_w(0)
         .child(div().truncate().text_size(14).font_weight(650).text_color(t.foreground).child(n.name))
         .when(Boolean(i.parent), (el) => el.child(div().truncate().text_size(10.5).text_color(t.dim).child(`worktree of ${i.parent}`))))
-      .child(div().flex_none().font_family(MONO).text_size(11).child(COPY))));
+      .child(div().flex_none().font_family(MONO).text_size(11).child(COPY)))
+    .when(Boolean(i.newAgent), (el) => el.child(newAgentButton(t, accent, n, i))));
 
   // ---- a pill per status, most urgent first
   if (summary.length) {
@@ -128,6 +129,19 @@ function body(t, cfg, n, i) {
   return card;
 }
 
+/** "+ New agent": a new tab in this space running on_new_space (main.js newAgent), as the header's +. */
+function newAgentButton(t, accent, n, i) {
+  const agent = !n.machine && /^New agent/.test(i.newAgentTip ?? "");
+  return h_flex().id(`cards-space-peek-new-${n.id}`).flex_none().gap(4).items_center().h(22).px(8).rounded(6).cursor_pointer()
+    .bg(alpha(accent, 0.12)).border_1().border_color(alpha(accent, 0.28))
+    .hover((st) => st.bg(alpha(accent, 0.22)).border_color(alpha(accent, 0.45)))
+    .tooltip(n.machine ? "New tab" : i.newAgentTip || "New tab")
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+    .on_click((e, cx) => { cx.stop_propagation(); i.newAgent(e, cx); })
+    .child(div().font_family(MONO).text_size(12).font_weight(700).text_color(accent).child("+"))
+    .child(div().text_size(11).font_weight(600).text_color(accent).child(agent ? "New agent" : "New tab"));
+}
+
 /** A tab without an agent: its number, its first program's icon, its name (else what its panes
  *  show), the other programs in it, and its folder; a click shows it. */
 function tabRow(t, accent, n, tab, i) {
@@ -152,7 +166,7 @@ function tabRow(t, accent, n, tab, i) {
 
 /**
  * `header` (a space card's header band) with the space's hover card beside it. `info()`:
- * { jump, sub, parent, pr, home, now, programOf, armed, tabs, copy(text, cx), selectTab(id, cx) }, asked for only while open. `hover(part,
+ * { jump, sub, parent, pr, home, now, programOf, armed, tabs, copy(text, cx), selectTab(id, cx), newAgent(e, cx), newAgentTip }, asked for only while open. `hover(part,
  * hovered, cx)`: the header ("row") or the card ("card") gained or lost the pointer.
  */
 export function spacePeek(t, cfg, n, header, { info, open, hover }) {

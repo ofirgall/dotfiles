@@ -7,7 +7,7 @@ import { View, div, svg } from "gpui-kit";
 import * as herdr from "herdr";
 import { Flip } from "./flip.js";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home, tabLayout } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home, tabLayout, readTextFile, appHome } from "herdr";
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
@@ -120,9 +120,20 @@ const writeJson = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 };
 
+// settings.json's on_new_space ("" without one): settings() doesn't carry it, so read the file.
+async function readOnNewSpace() {
+  try {
+    const v = JSON.parse((await readTextFile(`${appHome()}/settings.json`)) ?? "{}").on_new_space;
+    return typeof v === "string" ? v.trim() : "";
+  } catch { return ""; }
+}
+
 export default class TreeSidebar extends View {
   init(_props, cx) {
     this.flip = new Flip("top", () => settings().zoom ?? 1); // moved spaces and agents slide (cards style)
+    // settings.json's on_new_space (settings() leaves it out): what a space header's + runs.
+    this.onNewSpace = "";
+    if (!checking()) cx.spawn(async (cx) => { this.onNewSpace = await readOnNewSpace(); cx.notify(); });
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked, top }, null: not a repo
     this.checked = {}; // where() -> when it was last looked at
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
@@ -971,8 +982,10 @@ export default class TreeSidebar extends View {
   // machine, or no on_new_space, gets a plain shell tab.
   newAgent(s, cx) {
     this.hover.close();
-    const line = typeof settings().on_new_space === "string" ? settings().on_new_space.trim() : "";
-    cx.spawn(async () => {
+    cx.spawn(async (cx) => {
+      // Read again on each click: settings.json may have changed since.
+      const line = (this.onNewSpace = await readOnNewSpace());
+      cx.notify();
       let argv;
       if (line && !s.machine) {
         this.shell ??= (await exec("sh", ["-c", "printf %s \"$SHELL\""]).catch(() => null))?.stdout?.trim() || "zsh";
@@ -1314,7 +1327,7 @@ export default class TreeSidebar extends View {
         focusSpace: (id) => run("space.select", { id }),
       },
       // The header +'s tooltip: what it runs (settings.json's on_new_space).
-      newAgentTip: ((line) => (line ? `New agent: ${line}` : "New tab"))(String(settings().on_new_space ?? "").trim()),
+      newAgentTip: this.onNewSpace ? `New agent: ${this.onNewSpace}` : "New tab",
       // The space hover card (render/space-card.js), on the same controller as the agent card.
       spacePeek: {
         of: (n) => ({
