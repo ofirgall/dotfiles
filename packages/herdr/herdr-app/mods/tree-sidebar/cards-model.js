@@ -96,7 +96,11 @@ export function foldMinimized(nodes, minimized, open = new Set()) {
     stack.push(e);
   }
   const flat = (e) => [e.node, ...e.kids.flatMap(flat)];
-  const emit = (list, key) => {
+  // `inside`: the list hangs under a minimized space, shown because its fold is open; that fold
+  // already counts and lists everything under it, so minimized spaces here get no fold of their
+  // own (no second "show fewer") and show with it.
+  const emit = (list, key, inside = false) => {
+    if (inside) return list.flatMap((e) => [minimized.has(e.node.id) ? { ...e.node, minimized: true } : e.node, ...emit(e.kids, e.node.id, true)]);
     const shown = open.has(key);
     const hidden = [];
     const out = [];
@@ -104,7 +108,7 @@ export function foldMinimized(nodes, minimized, open = new Set()) {
       const mini = minimized.has(e.node.id);
       if (mini) hidden.push(e);
       if (mini && !shown) continue;
-      out.push(mini ? { ...e.node, minimized: true } : e.node, ...emit(e.kids, e.node.id));
+      out.push(mini ? { ...e.node, minimized: true } : e.node, ...emit(e.kids, e.node.id, mini));
     }
     if (hidden.length) {
       out.push({

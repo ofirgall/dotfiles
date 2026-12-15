@@ -102,6 +102,11 @@ test("foldMinimized hides minimized spaces behind a +N more entry per sibling li
   expect(opened[3].more.open).toBe(true);
   // The active space folds too.
   expect(ids(foldMinimized(nodes, new Set(["c"])))).toEqual(["a", "a1", "a2", "b", "b1", "more:top:"]);
+  // A minimized space under a minimized one follows its fold: one "show fewer", not one per level.
+  const nested = foldMinimized(nodes, new Set(["b", "b1"]), new Set(["top:", "b"]));
+  expect(ids(nested)).toEqual(["a", "a1", "a2", "b", "b1", "c", "more:top:"]);
+  expect(nested[4].minimized).toBe(true);
+  expect(ids(foldMinimized(nodes, new Set(["b", "b1"])))).toEqual(["a", "a1", "a2", "c", "more:top:"]);
 });
 
 test("minimizedIds holds the minimized spaces and their nesting", async () => {
