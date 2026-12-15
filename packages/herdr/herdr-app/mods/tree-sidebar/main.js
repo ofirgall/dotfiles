@@ -28,7 +28,7 @@ import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
-import { cardGroups, reviewsBySpace, foldMinimized, minimizedIds } from "./cards-model.js";
+import { cardGroups, reviewsBySpace, foldMinimized, minimizedIds, reorderAgents, reorderIndex } from "./cards-model.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
@@ -138,6 +138,8 @@ export default class TreeSidebar extends View {
     this.under = false; // dragging over the right side of a row: drop under it
     this.dragTab = null; // an agent row pressed: { tab, address, space } (its tab can be dropped on another space)
     this.tabOver = null; // the space that tab would move into
+    this.tabSlot = null; // that tab dragged within its own space: { space, tab, target, after } (rows previewed there)
+    this.reordered = null; // a dropped tabSlot, held until Herdr lists the tab in its new place
     this.movingTab = false;
     this.moving = null; // a dropped tab on its way: its ghost (see ghost()) until Herdr has moved it
     this.ghostKey = null; // "tab>space" of the ghost drawn; a new one starts its rows closed
@@ -422,7 +424,7 @@ export default class TreeSidebar extends View {
   // same press started (the space's card or row gets the press too).
   pressAgent(a) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
-    this.tabOver = null;
+    this.tabOver = null; this.tabSlot = null;
     this.hover.close(); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
   }
@@ -435,15 +437,44 @@ export default class TreeSidebar extends View {
     const sp = spaces();
     const from = sp.find((x) => x.id === d.space), to = sp.find((x) => x.id === s.id);
     const over = from && to && to.id !== from.id && !from.machine && !to.machine ? to.id : null;
-    if (this.tabOver !== over) { this.tabOver = over; cx.notify(); }
+    const slot = to?.id === d.space ? this.tabSlot : null;
+    if (this.tabOver !== over || this.tabSlot !== slot) { this.tabOver = over; this.tabSlot = slot; cx.notify(); }
+  }
+
+  // Dragging a tab over agent row `a` of its own space: its rows go before that row's tab, or
+  // after it past the row's middle (the list previews it, sliding). Its own rows leave it as is.
+  hoverAgent(a, e, cx) {
+    const d = this.dragTab;
+    if (!d || a.ghost || a.review || !a.tab || a.tab === d.tab || a.space !== d.space) return;
+    const after = Boolean(e?.local_position && e?.bounds?.height) && e.local_position.y > e.bounds.height / 2;
+    const s = this.tabSlot;
+    if (s && s.target === a.tab && s.after === after) return;
+    this.tabSlot = { space: d.space, tab: d.tab, target: a.tab, after };
+    cx.notify();
   }
 
   // The press ended over space `s`: move the dragged tab there if that is where it was headed.
   releaseTab(s, cx) {
-    const d = this.dragTab, over = this.tabOver;
-    this.dragTab = null; this.tabOver = null;
+    const d = this.dragTab, over = this.tabOver, slot = this.tabSlot;
+    this.dragTab = null; this.tabOver = null; this.tabSlot = null;
     if (d && over === s.id) this.dropTab(d, s.id, cx);
+    else if (d && slot && slot.space === s.id) this.reorderTab(slot, cx);
     cx.notify();
+  }
+
+  // A tab dropped in its own space at `slot`: tab.move to that index. The preview stays until
+  // Herdr lists the tab there (or a moment passes), so the rows don't jump back first.
+  reorderTab(slot, cx) {
+    const rows = (this.tree ?? []).find((n) => n.id === slot.space)?.agents ?? [];
+    const me = rows.find((a) => a.tab === slot.tab), to = rows.find((a) => a.tab === slot.target);
+    const index = me && to ? reorderIndex(me.tabIndex, to.tabIndex, slot.after) : null;
+    if (index === null) return;
+    run("tab.move", { id: slot.tab, index });
+    this.reordered = slot;
+    cx.spawn(async (cx) => {
+      await this.until(cx, () => agents().some((a) => a.tab === slot.tab && a.tab_index === index), 1500);
+      if (this.reordered === slot) { this.reordered = null; cx.notify(); }
+    });
   }
 
   dropTab(d, to, cx) {
@@ -1132,6 +1163,9 @@ export default class TreeSidebar extends View {
     const creating = this.ezJobs?.creating() ?? [];
     const g = this.ghost();
     nodes = this.withGhost(nodes, g);
+    // A tab dragged within its space (or just dropped there): its rows in their new place.
+    const slot = this.tabSlot ?? this.reordered;
+    if (slot) nodes = nodes.map((n) => (n.id === slot.space ? { ...n, agents: reorderAgents(n.agents, slot.tab, slot.target, slot.after) } : n));
     const ctx = {
       ghost: g && { armed: this.ghostArmed, dropped: g.dropped, height: (address) => this.ghostHeights.get(address) ?? 26 },
       t, cfg, jumps, numbers, now: Date.now(), flip: this.flip,
@@ -1152,6 +1186,9 @@ export default class TreeSidebar extends View {
       focusAgent: (address) => run("agent.focus", { terminal: address }),
       agentMenu: (a, cx) => this.agentMenu(a, cx),
       pressAgent: (a) => this.pressAgent(a),
+      moveAgent: (a, e, cx) => this.hoverAgent(a, e, cx),
+      // The tab being reordered within its space: its rows drawn lifted.
+      liftedTab: this.tabSlot?.tab ?? null,
       // The PR hover card (render/cards.js prBits, pr-card.js): the one hover controller, who works
       // on each branch, and the actions of a linked agent or space.
       prPeek: {
@@ -1408,9 +1445,9 @@ export default class TreeSidebar extends View {
       .child(v_flex().flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
-        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; cx.notify(); })
+        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); })
         // A tab drag released outside the list (no release reaches it): drop the drag on the next move.
-        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragTab = null; this.tabOver = null; cx.notify(); } })
+        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragTab = null; this.tabOver = null; this.tabSlot = null; cx.notify(); } })
         .children(list));
   }
 }

@@ -307,7 +307,11 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
     // A press may start dragging its tab onto another space's card (main.js pressAgent).
     .on_mouse_down("left", () => ctx.pressAgent?.(a))
+    // Dragged over, its tab's place among the space's tabs (main.js hoverAgent): the rows reorder.
+    .on_mouse_move((e, cx) => ctx.moveAgent?.(a, e, cx))
     .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
+    // Its tab being reordered: the row drawn lifted while it slides between the others.
+    .when(!a.ghost && ctx.liftedTab != null && ctx.liftedTab === a.tab, (el) => el.bg(alpha(t.foreground, 0.08)))
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     .child(head);
   if (act?.block) row.child(act.block);
@@ -542,7 +546,7 @@ function hiddenCards(ctx, spaces, m) {
   const inner = {
     ...ctx, popover: true, cardsKey: null, flip: null, peek: m.peek, prPeek: null, ghost: null, draggedTab: null,
     shownOpacity: null, creatingUnder: null, fresh: null,
-    pressAgent: noop, agentMenu: noop,
+    pressAgent: noop, agentMenu: noop, moveAgent: noop, liftedTab: null,
     focusAgent: (address) => { m.hover.close(); m.peek.close(); ctx.focusAgent(address); },
     handlers: (s) => ({
       faded: false, drop: null, tabDrop: false, down: noop, move: noop, menu: noop, toggle: ctx.handlers(s).toggle,

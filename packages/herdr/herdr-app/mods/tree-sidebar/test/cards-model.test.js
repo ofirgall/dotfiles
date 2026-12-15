@@ -1,5 +1,5 @@
-import { test, expect } from "bun:test";
-import { alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace, nestCards } from "../cards-model.js";
+import { test, expect, describe } from "bun:test";
+import { alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace, nestCards, reorderAgents, reorderIndex } from "../cards-model.js";
 
 test("alpha appends or replaces the alpha byte", () => {
   expect(alpha("#58a8e1", 0.5)).toBe("#58a8e180");
@@ -110,4 +110,31 @@ test("minimizedIds holds the minimized spaces and their nesting", async () => {
   const nodes = [n("a", 0), n("a1", 1), n("a11", 2), n("a2", 1), n("b", 0), n("b1", 1)];
   expect([...minimizedIds(nodes, new Set(["a1", "b"]))]).toEqual(["a1", "a11", "b", "b1"]);
   expect(minimizedIds(nodes, new Set()).size).toBe(0);
+});
+
+describe("reorderAgents", () => {
+  const rows = [{ tab: 1, x: "a" }, { tab: 2, x: "b1" }, { tab: 2, x: "b2" }, { tab: 3, x: "c" }];
+  const xs = (l) => l.map((r) => r.x);
+  test("before and after a tab, its rows kept together", () => {
+    expect(xs(reorderAgents(rows, 1, 3, true))).toEqual(["b1", "b2", "c", "a"]);
+    expect(xs(reorderAgents(rows, 3, 2, false))).toEqual(["a", "c", "b1", "b2"]);
+    expect(xs(reorderAgents(rows, 2, 1, false))).toEqual(["b1", "b2", "a", "c"]);
+  });
+  test("an unknown tab leaves the order", () => {
+    expect(reorderAgents(rows, 9, 1, false)).toBe(rows);
+    expect(reorderAgents(rows, 1, 9, false)).toBe(rows);
+  });
+});
+
+describe("reorderIndex", () => {
+  test("down and up, before and after", () => {
+    expect(reorderIndex(0, 2, true)).toBe(2);
+    expect(reorderIndex(0, 2, false)).toBe(1);
+    expect(reorderIndex(3, 1, false)).toBe(1);
+    expect(reorderIndex(3, 1, true)).toBe(2);
+  });
+  test("already there", () => {
+    expect(reorderIndex(0, 1, false)).toBe(null);
+    expect(reorderIndex(2, 1, true)).toBe(null);
+  });
 });

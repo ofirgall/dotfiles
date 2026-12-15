@@ -170,3 +170,22 @@ export function reviewsBySpace(paneList, spaceList, labelsOf, focusedTerminal = 
   }
   return out;
 }
+
+/**
+ * A space's agent rows with tab `tab`'s rows moved before (or `after`) tab `target`'s rows: the
+ * order a drag within the space previews. Unchanged when either tab has no rows. Pure.
+ */
+export function reorderAgents(agents, tab, target, after) {
+  const mine = agents.filter((a) => a.tab === tab), rest = agents.filter((a) => a.tab !== tab);
+  const at = rest.map((a) => a.tab === target);
+  if (!mine.length || !at.includes(true)) return agents;
+  const i = after ? at.lastIndexOf(true) + 1 : at.indexOf(true);
+  return [...rest.slice(0, i), ...mine, ...rest.slice(i)];
+}
+
+/** The tab index (tab.move's `index`) that puts a tab at index `from` before (or `after`) the
+ *  tab at index `to`; null when it is already there. Pure. */
+export function reorderIndex(from, to, after) {
+  const index = from < to ? (after ? to : to - 1) : (after ? to + 1 : to);
+  return index === from ? null : index;
+}
