@@ -5,6 +5,16 @@
 rewrites on every start: don't put notes there.) This file isn't linked
 anywhere (it's not in `package.toml`).
 
+## New spaces start `ai`
+
+- `on_new_space: "ai"`: a new space's first terminal runs `ai` (the zsh
+  function in my-zsh-conf: `kv --ai`), then drops to the shell when it ends.
+  Only for spaces made with nothing to run (`space.new` without `argv`: the
+  + button, the picker, navigator, a worktree opened from ez-worktree or the
+  sidebar). resume and ez-worktree's "first tab" pass their own `argv`, and
+  remote spaces start a plain shell. Empty or unset: a plain shell. Needs herdr-app
+  d61a364 or later; an older build ignores the key.
+
 ## Wheel speed in programs that take the wheel
 
 How far one mouse wheel notch scrolls a program = wheel reports Herdr sends ×

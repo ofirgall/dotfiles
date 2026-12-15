@@ -1,5 +1,6 @@
 {
   "zoom": 1.1,
+  "on_new_space": "ai",
   "sounds": {
     "enabled": true
   },
