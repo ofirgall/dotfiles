@@ -7,7 +7,7 @@ import { View, div, svg } from "gpui-kit";
 import * as herdr from "herdr";
 import { Flip } from "./flip.js";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home, tabLayout, readTextFile } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, props, settings, checking, nextCommand, setAgentOrder, focused, notify, home, tabLayout } from "herdr";
 import { readFile, readdir } from "fs/promises";
 import { platform } from "os";
 import { resolveProps } from "./props.js";
@@ -24,7 +24,6 @@ import { PR_DOC, prsByBranch, agentPrBranch, branchAgents } from "./pr-tokens.js
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { parsePeek, tailCommand } from "./peek.js";
-import { parseForks, lineageOf, linkLabel } from "./lineage.js";
 import { makeHover } from "./hover.js";
 import { STATUS_LOOK_KEY } from "./status-mark.js";
 import { statusColor } from "./glyphs.js";
@@ -379,34 +378,12 @@ export default class TreeSidebar extends View {
         const [cmd, args] = tailCommand(path);
         const res = await exec(cmd, args, { timeout: 5000 });
         e.peek = parsePeek(res?.stdout ?? "");
-        e.lineage = await this.readLineage(path);
         e.key = key;
       } catch (err) { this.warn(`hover card for ${a.address}: ${err?.message ?? err}`); }
       e.loading = false;
       for (const address of this.peeks.keys()) if (!agents().some((x) => x.address === address)) this.peeks.delete(address);
       cx.notify();
     });
-  }
-
-  // The hover card's fork lineage (mods/fork): the session's parent and forks from
-  // claude-forks.tsv, each labeled from its own transcript's tail. Null when it has none.
-  async readLineage(path) {
-    const id = path.slice(path.lastIndexOf("/") + 1).replace(/\.jsonl$/, "");
-    const tsv = await readTextFile(`${home()}/.local/state/herdr-app/claude-forks.tsv`).catch(() => null);
-    if (!tsv) return null;
-    const l = lineageOf(parseForks(tsv), id);
-    const links = [...(l.parent ? [l.parent] : []), ...l.forks];
-    if (!links.length) return null;
-    await Promise.all(links.map(async (k) => {
-      let peek = null;
-      if (k.transcript) {
-        const [cmd, args] = tailCommand(k.transcript);
-        const r = await exec(cmd, args, { timeout: 5000 }).catch(() => null);
-        if (r?.stdout) peek = parsePeek(r.stdout);
-      }
-      k.label = linkLabel(k.id, peek);
-    }));
-    return l;
   }
 
   // The pointer entered or left an agent's row or its open card (hover.js: open after PEEK_OPEN_MS,
@@ -1267,8 +1244,7 @@ export default class TreeSidebar extends View {
     const peekOf = (a, hover) => {
       const k = agentWhere(a, ps, spaceById, this.fg);
       const e = this.peeks.get(a.address);
-      return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: hover.armed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home(), copy,
-        lineage: e?.lineage ?? null, terminals: terminals(), openLink: (transcript) => { this.hover.close(); run(`fork.open:${transcript}`); } };
+      return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: hover.armed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home(), copy };
     };
     // A hover card's click-to-copy (branch, folder, name), with a toast saying what was copied.
     const copy = (text, cx) => { cx.write_to_clipboard(text); notify({ title: `Copied ${text}`, level: "success", timeout: 1500 }); };
