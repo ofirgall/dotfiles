@@ -453,6 +453,7 @@ function spaceCard(t, cfg, n, ctx, sub) {
     .when(!showAgents && n.agents.length > 0, (el) => el.child(summaryDots(t, cfg, n.agents)))
     .when(Boolean(pr), (el) => el.child(h_flex().flex_none().gap(6).items_center().children(prBits(t, cfg, pr, "", ctx))))
     // Minimize (−); a minimized space shown in its open fold restores (+).
+    .when(Boolean(h.newAgent) && !ctx.popover, (el) => el.child(newAgentButton(t, n, h.newAgent, ctx.newAgentTip)))
     .when(Boolean(h.minimize), (el) => el.child(minimizeButton(t, n, h.minimize)))
     .when(cfg.agent_children !== "off" && n.agents.length > 0, (el) => el.child(chevron(t, `cards-toggle-${n.id}`, n.expanded, h.toggle)));
 
@@ -522,6 +523,17 @@ export function cardGroup({ main, worktrees }, ctx) {
 }
 
 /** A space's minimize (−) or restore (+) button, in its header. */
+/** The header's +: a new agent tab in this space (main.js newAgent: settings.json's on_new_space). */
+function newAgentButton(t, n, onClick, tip) {
+  return div().id(`cards-new-agent-${n.id}`).flex_none().size(16).flex().items_center().justify_center().rounded(4)
+    .text_size(14).font_family(MONO).text_color(t.dim).cursor_pointer()
+    .hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
+    .tooltip(n.machine ? "New tab" : tip || "New tab")
+    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); onClick(e, cx); })
+    .child("+");
+}
+
 function minimizeButton(t, n, onClick) {
   return div().id(`cards-minimize-${n.id}`).flex_none().size(16).flex().items_center().justify_center().rounded(4)
     .text_size(13).font_family(MONO).text_color(t.dim).cursor_pointer()

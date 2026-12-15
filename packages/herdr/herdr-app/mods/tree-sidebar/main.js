@@ -966,6 +966,22 @@ export default class TreeSidebar extends View {
   // Minimizing fades the space out first (render/cards.js), then folds it; restoring shows it at
   // once and it fades in. Both change the local set first: the doc write (hc, which can be slow)
   // follows, and a failed one puts the space back as it was.
+  // The space header's +: a new tab in that space running settings.json's on_new_space (shell
+  // source, so through the person's shell; the tab's shell stays when it ends). A space on another
+  // machine, or no on_new_space, gets a plain shell tab.
+  newAgent(s, cx) {
+    this.hover.close();
+    const line = typeof settings().on_new_space === "string" ? settings().on_new_space.trim() : "";
+    cx.spawn(async () => {
+      let argv;
+      if (line && !s.machine) {
+        this.shell ??= (await exec("sh", ["-c", "printf %s \"$SHELL\""]).catch(() => null))?.stdout?.trim() || "zsh";
+        argv = [this.shell, "-ic", line];
+      }
+      run("tab.new", { space: s.id, ...(argv ? { argv } : {}) });
+    });
+  }
+
   toggleMinimized(id, cx) {
     if (this.leaving.has(id)) return;
     const restore = this.minimized.has(id);
@@ -1297,6 +1313,8 @@ export default class TreeSidebar extends View {
         focusAgent: (address) => run("agent.focus", { terminal: address }),
         focusSpace: (id) => run("space.select", { id }),
       },
+      // The header +'s tooltip: what it runs (settings.json's on_new_space).
+      newAgentTip: ((line) => (line ? `New agent: ${line}` : "New tab"))(String(settings().on_new_space ?? "").trim()),
       // The space hover card (render/space-card.js), on the same controller as the agent card.
       spacePeek: {
         of: (n) => ({
@@ -1344,6 +1362,7 @@ export default class TreeSidebar extends View {
           menu: () => this.menu(s),
           toggle: (_e, cx) => this.toggleExpanded(s, cx),
           minimize: (_e, cx) => this.toggleMinimized(s.id, cx),
+          newAgent: (_e, cx) => this.newAgent(s, cx),
         };
       },
       toggleMore: (key, cx) => { this.toggleIn(this.moreOpen, key); cx.notify(); },
