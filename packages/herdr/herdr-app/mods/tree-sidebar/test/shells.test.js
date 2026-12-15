@@ -74,6 +74,26 @@ describe("ShellLog", () => {
     ]);
     expect(log.records().map((r) => r.status)).toEqual(["done", "killed"]);
   });
+  test("TaskStop result ends the shell as killed", () => {
+    const log = new ShellLog();
+    started(log, "b1");
+    const stop = (id) => JSON.stringify({ type: "user", timestamp: T1,
+      message: { content: [{ type: "tool_result", tool_use_id: "toolu_stop", content: `{"message":"Successfully stopped task: ${id} (sleep 9)"}` }] },
+      toolUseResult: { message: `Successfully stopped task: ${id} (sleep 9)`, task_id: id, task_type: "local_bash", command: "sleep 9" } });
+    feed(log, [stop("ghost"), stop("b1")]);
+    expect(log.records()).toHaveLength(1);
+    expect(log.records()[0]).toMatchObject({ status: "killed", endedAt: ms(T1) });
+  });
+  test("Monitor expiry event ends it as done, other events do not", () => {
+    const log = new ShellLog();
+    started(log, "b1");
+    const event = (text) => JSON.stringify({ type: "queue-operation", operation: "enqueue", timestamp: T1,
+      content: `<task-notification>\n<task-id>b1</task-id>\n<summary>Monitor event: "w"</summary>\n<event>${text}</event>\n</task-notification>` });
+    feed(log, [event("[1200s] register=1000")]);
+    expect(log.records()[0].status).toBe("running");
+    feed(log, [event("[Monitor expired after 30m with 7 events delivered. Re-arm it if you still need the watch.]")]);
+    expect(log.records()[0]).toMatchObject({ status: "done", endedAt: ms(T1) });
+  });
   test("notification for never-started shell is ignored", () => {
     const log = new ShellLog();
     feed(log, [queueLine("ghost", "completed", T1)]);

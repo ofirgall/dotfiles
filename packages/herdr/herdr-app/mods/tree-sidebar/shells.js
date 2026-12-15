@@ -13,7 +13,11 @@
 //  - end: <task-notification> (queue-operation content, user message, or
 //    attachment prompt) with <task-id> and <status> completed|failed|killed|stopped
 //    ("stopped" is written when a session is resumed over a live shell)
-//  - Monitor event notifications carry no <status> and are ignored.
+//  - end by TaskStop: a tool_result whose toolUseResult is {message:
+//    "Successfully stopped task: <id> ...", task_id} (no notification follows)
+//  - Monitor expiry: a notification with no <status> whose <event> is
+//    "[Monitor expired after ...]" (the Monitor is over: done)
+//  - other Monitor event notifications carry no <status> and are ignored.
 
 export const DONE_LINGER_MS = 30000;
 // Recent non-explicit Bash/Monitor tool_use lines kept raw, so a later
@@ -91,8 +95,9 @@ export class ShellLog {
     if (line.startsWith('{"type":"api-request-')) return false;
     const bg = line.includes("run_in_background");
     const result = line.includes("backgroundTaskId") || (line.includes('"taskId"') && line.includes('"timeoutMs"'));
+    const stopped = line.includes("Successfully stopped task");
     const notification = line.includes("task-notification");
-    if (!(bg || result || notification)) {
+    if (!(bg || result || stopped || notification)) {
       this._remember(line);
       return false;
     }
@@ -107,6 +112,7 @@ export class ShellLog {
     let changed = false;
     if (bg) changed = this._toolUse(value) || changed;
     if (result) changed = this._toolResult(value, at) || changed;
+    if (stopped) changed = this._stopped(value, at) || changed;
     if (notification) {
       for (const t of notificationTexts(value)) changed = this._notifications(t, at) || changed;
     }
@@ -185,6 +191,24 @@ export class ShellLog {
     return changed;
   }
 
+  // A TaskStop result: the task ends with no notification.
+  _stopped(value, at) {
+    const r = value.toolUseResult;
+    if (r === null || typeof r !== "object" || typeof r.task_id !== "string") return false;
+    if (typeof r.message !== "string" || !r.message.startsWith("Successfully stopped task")) return false;
+    return this._end(r.task_id, "killed", at);
+  }
+
+  _end(id, status, at) {
+    const idx = this._index.get(id.trim());
+    if (idx === undefined) return false; // not a background shell (e.g. a subagent)
+    const shell = this._shells[idx];
+    if (shell.status !== "running") return false; // duplicate end
+    shell.status = status;
+    shell.endedAt = at;
+    return true;
+  }
+
   _start(id, start, at) {
     if (this._index.has(id)) return false;
     const description = start.description.trim() === "" ? start.command.split("\n")[0] : start.description;
@@ -210,16 +234,18 @@ export class ShellLog {
       const end = rest.indexOf("</task-notification>");
       const body = end < 0 ? rest : rest.slice(0, end);
       const id = tag(body, "task-id");
+      if (id === null) continue;
       const status = tag(body, "status");
-      if (id === null || status === null) continue;
-      const idx = this._index.get(id.trim());
-      if (idx === undefined) continue; // not a background shell (e.g. a subagent)
-      const shell = this._shells[idx];
-      if (shell.status !== "running") continue; // duplicate notification
-      const s = status.trim();
-      shell.status = s === "failed" ? "failed" : s === "killed" || s === "stopped" ? "killed" : "done";
-      shell.endedAt = at;
-      changed = true;
+      let s;
+      if (status !== null) {
+        const t = status.trim();
+        s = t === "failed" ? "failed" : t === "killed" || t === "stopped" ? "killed" : "done";
+      } else {
+        const event = tag(body, "event");
+        if (event === null || !event.trim().startsWith("[Monitor expired")) continue;
+        s = "done";
+      }
+      changed = this._end(id, s, at) || changed;
     }
     return changed;
   }
