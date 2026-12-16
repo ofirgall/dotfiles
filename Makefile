@@ -2,7 +2,7 @@ SHELL := /bin/bash
 
 SUBMODULES := $(shell git config --file .gitmodules --get-regexp path 2>/dev/null | awk '{print $$2}')
 
-.PHONY: help init update status add remove foreach ls-workspace-icons apply plan docker
+.PHONY: help init update status add remove foreach ls-workspace-icons apply plan docker herdr-app
 
 help:
 	@echo "Targets:"
@@ -16,6 +16,7 @@ help:
 	@echo "  make ls-workspace-icons  List app icons currently shown per sketchybar workspace"
 	@echo "  make plan              dots plan (what apply would change on this machine)"
 	@echo "  make apply             dots apply"
+	@echo "  make herdr-app         Sandbox Herdr app (own core) on this checkout's herdr-app files; ARGS=\"status\" etc. to drive it"
 	@echo "  make docker            Apply the docker profile in an Ubuntu container (needs ~/workspace/personal/dots-manager)"
 
 init:
@@ -29,6 +30,9 @@ apply:
 
 plan:
 	dots plan
+
+herdr-app:
+	packages/herdr/herdr-app/dev-app.sh $(ARGS)
 
 docker:
 	cd ~/workspace/personal/dots-manager && DOTS_REPO_PROFILE=docker scripts/docker-test.sh --repo $(CURDIR)

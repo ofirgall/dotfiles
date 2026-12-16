@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace, nestCards, reorderAgents, reorderIndex } from "../cards-model.js";
+import { foldMinimizedGroups, foldMinimized, alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace, nestCards, reorderAgents, reorderIndex } from "../cards-model.js";
 
 test("alpha appends or replaces the alpha byte", () => {
   expect(alpha("#58a8e1", 0.5)).toBe("#58a8e180");
@@ -141,5 +141,37 @@ describe("reorderIndex", () => {
   test("already there", () => {
     expect(reorderIndex(0, 1, false)).toBe(null);
     expect(reorderIndex(2, 1, true)).toBe(null);
+  });
+});
+
+describe("foldMinimizedGroups", () => {
+  const head = (id, machine, o = {}) => ({ id: `group:${id}`, depth: 0, machine, group: { id, name: id, collapsed: false, peeked: false, minimized: false, counts: [], ...o } });
+  const sp = (id, machine = null, agents = []) => ({ id, depth: 0, machine, agents });
+  const ids = (l) => l.map((n) => n.id);
+  test("nothing minimized: the nodes as they were", () => {
+    const nodes = [head("a", null), sp("x")];
+    expect(foldMinimizedGroups(nodes)).toBe(nodes);
+  });
+  test("a minimized group and its spaces go; a more row ends the machine section", () => {
+    const nodes = [
+      head("a", null), sp("x"), head("b", null, { minimized: true, counts: [{ status: "idle", count: 1 }] }), sp("y", null, [{ status: "idle" }]), sp("z"),
+      head("ungrouped", null, { id: null, ungrouped: true }), sp("u"),
+      head("c", "dev"), sp("d1", "dev"),
+    ];
+    const out = foldMinimizedGroups(nodes);
+    expect(ids(out)).toEqual(["group:a", "x", "group:ungrouped", "u", "more:groups:", "group:c", "d1"]);
+    const more = out.find((n) => n.moreGroups);
+    expect(more.moreGroups.count).toBe(1);
+    expect(more.moreGroups.groups.map((g) => g.id)).toEqual(["b"]);
+    expect(more.moreGroups.groups[0].agents).toHaveLength(1);
+    expect(more.machine).toBe(null);
+  });
+  test("a remote machine's last group minimized: its row ends the list", () => {
+    const out = foldMinimizedGroups([head("c", "dev", { minimized: true }), sp("d1", "dev"), head("e", "dev"), sp("d2", "dev")]);
+    expect(ids(out)).toEqual(["group:e", "d2", "more:groups:dev"]);
+  });
+  test("a scope keeps the space fold's ids apart", () => {
+    const nodes = [sp("m1"), sp("m2")];
+    expect(foldMinimized(nodes, new Set(["m2"]), new Set(), ":group:a").at(-1).id).toBe("more:top::group:a");
   });
 });

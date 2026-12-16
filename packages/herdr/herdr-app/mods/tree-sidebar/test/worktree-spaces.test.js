@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting, moveKey } from "../worktree-spaces.js";
+import { groupOf } from "../groups.js";
 import { agent, space } from "./tree-fixtures.js";
 
 const REPO = "/w/drift/.git";
@@ -67,6 +68,17 @@ describe("meta", () => {
     expect(foldersOf(v)).toEqual({ n: "/w/x" });
     expect(withWorktreeSpace(null, "n", "p", "/f")).toEqual({ v: 1, spaces: { n: { parent: "p", folder: "/f" } } });
     expect(parentsOf(null)).toEqual({});
+  });
+});
+
+describe("worktree spaces and groups", () => {
+  test("withWorktreeSpace writes no group; the new space reads its parent's through the nesting", () => {
+    const base = { v: 1, groups: [{ id: "g", name: "work", machine: null }], spaces: { api: { group: "g" } } };
+    const v = withWorktreeSpace(base, "wt", "api", "/w/feat");
+    expect(v.spaces.wt).toEqual({ parent: "api", folder: "/w/feat" });
+    expect("group" in v.spaces.wt).toBe(false);
+    const tree = [{ id: "api", parent: null }, { id: "wt", parent: "api" }];
+    expect(groupOf(v, tree, "wt")).toBe("g");
   });
 });
 

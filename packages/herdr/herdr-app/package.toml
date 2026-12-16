@@ -177,6 +177,11 @@ dst = "~/.config/herdr-app/mods/ez-worktree"
 poke = true
 
 [[files]]
+src = "mods/group-name"
+dst = "~/.config/herdr-app/mods/group-name"
+poke = true
+
+[[files]]
 src = "mods/term-menu"
 dst = "~/.config/herdr-app/mods/term-menu"
 poke = true

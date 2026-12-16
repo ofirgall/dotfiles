@@ -83,9 +83,9 @@ export function nestCards(worktrees) {
  * after it, by depth); minimized: space ids; open: keys of folds shown open. A minimized space
  * goes with everything under it, the active one too. Each sibling list that
  * lost spaces ends with `{ id: "more:<key>", depth, more: { key, count, agents, open } }`, key the
- * parent's id (top level: `top:<machine>`); in an open fold the spaces stay, with `minimized: true`.
+ * parent's id (top level: `top:<machine>`, then `scope`: a group's run of spaces adds its own); in an open fold the spaces stay, with `minimized: true`.
  */
-export function foldMinimized(nodes, minimized, open = new Set()) {
+export function foldMinimized(nodes, minimized, open = new Set(), scope = "") {
   if (!minimized?.size) return nodes;
   const roots = [];
   const stack = [];
@@ -122,7 +122,39 @@ export function foldMinimized(nodes, minimized, open = new Set()) {
     }
     return out;
   };
-  return emit(roots, `top:${nodes[0]?.machine ?? ""}`);
+  return emit(roots, `top:${nodes[0]?.machine ?? ""}${scope}`);
+}
+
+/**
+ * The group-level twin of foldMinimized. nodes: the flat tree with group headers (groups.js
+ * withGroupHeaders). A header with `group.minimized` goes, with the spaces after it; each machine
+ * that lost groups ends its section with
+ * `{ id: "more:groups:<machine>", depth: 0, machine, moreGroups: { key, count, groups } }`, groups
+ * being the hidden `{ id, name, counts, agents }` in order. Nothing minimized: the nodes as they were.
+ */
+export function foldMinimizedGroups(nodes) {
+  if (!nodes.some((n) => n.group?.minimized)) return nodes;
+  const out = [];
+  let hidden = [];
+  let machine;
+  let into = null; // the hidden group whose spaces we are passing
+  const flush = () => {
+    if (!hidden.length) return;
+    const key = `groups:${machine ?? ""}`;
+    out.push({ id: `more:${key}`, depth: 0, machine, moreGroups: { key, count: hidden.length, groups: hidden } });
+    hidden = [];
+  };
+  nodes.forEach((n, i) => {
+    if (i > 0 && (n.machine ?? null) !== machine) flush();
+    machine = n.machine ?? null;
+    if (n.group) {
+      into = n.group.minimized ? { id: n.group.id, name: n.group.name, counts: n.group.counts, agents: [] } : null;
+      if (into) hidden.push(into); else out.push(n);
+    } else if (into) into.agents.push(...(n.agents ?? []));
+    else out.push(n);
+  });
+  flush();
+  return out;
 }
 
 /** Ids of the spaces a minimize hides: the minimized ones and everything nested under them. */

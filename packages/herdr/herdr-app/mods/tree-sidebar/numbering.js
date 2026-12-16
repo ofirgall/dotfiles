@@ -6,13 +6,16 @@ export const MAX_JUMP = 10;
 
 const toSet = (s) => (s instanceof Set ? s : new Set(s || []));
 
-/** Jump numbers by space id: "1".."9" then "0" for the tenth. Skipped spaces get none. */
+/** Jump numbers by node id: "1".."9" then "0" for the tenth. Skipped spaces get none. Group
+ *  nodes (groups.js withGroupHeaders) take part too: a collapsed group, not peeked, takes one
+ *  slot; open groups, Ungrouped and "+N more" rows take none. */
 export function jumpNumbers(tree, skipSet) {
   const skip = toSet(skipSet);
   const out = new Map();
   let n = 0;
   for (const s of tree) {
-    if (skip.has(s.id)) continue;
+    if (skip.has(s.id) || s.more || s.moreGroups) continue;
+    if (s.group && !(s.group.collapsed && !s.group.peeked && !s.group.minimized && !s.group.ungrouped)) continue;
     if (n >= MAX_JUMP) break;
     n += 1;
     out.set(s.id, String(n % 10));
@@ -20,10 +23,15 @@ export function jumpNumbers(tree, skipSet) {
   return out;
 }
 
-/** The space id holding jump number `digit` ("0".."9" or a number 0..9), or null. */
+/** What holds jump number `digit` ("0".."9" or a number 0..9): a space id, `{ kind: "group", id }`
+ *  (the group's id) for a collapsed group's slot, or null. */
 export function spaceForJump(tree, skipSet, digit) {
   const d = String(digit);
-  for (const [id, num] of jumpNumbers(tree, skipSet)) if (num === d) return id;
+  for (const [id, num] of jumpNumbers(tree, skipSet)) {
+    if (num !== d) continue;
+    const g = tree.find((s) => s.id === id)?.group;
+    return g ? { kind: "group", id: g.id } : id;
+  }
   return null;
 }
 

@@ -406,8 +406,11 @@ function prBits(t, cfg, pr, idPrefix = "", ctx = null) {
   });
 }
 
-function summaryDots(t, cfg, agents) {
-  return h_flex().flex_none().gap(5).items_center().children(statusSummary(agents).map(({ status, count }) =>
+function summaryDots(t, cfg, agents) { return statusDots(t, cfg, statusSummary(agents)); }
+
+/** Status marks with their counts ([{status, count}], cards-model.js statusSummary). */
+export function statusDots(t, cfg, counts) {
+  return h_flex().flex_none().gap(5).items_center().children(counts.map(({ status, count }) =>
     h_flex().gap(2).items_center().child(statusMark(t, cfg, status, 9))
       .when(count > 1, (el) => el.child(div().text_size(cfg.text_sizes.summary).font_family(MONO).text_color(t.dim).child(String(count))))));
 }

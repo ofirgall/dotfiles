@@ -166,6 +166,46 @@ block `colors`. Who works on a branch is built from the git checks and also publ
 | `transcript_debounce_ms` | `250` | Wait after a transcript change before reading it. |
 | `transcript_chunk_bytes` | `4194304` | Largest chunk read from a transcript (min 1024). |
 
+## Groups
+
+Inside a machine's section, spaces can be kept in named groups (kept in the `ofir.space-meta` doc, `groups` and
+`spaces[id].group`; `groups.js`). A machine with no groups looks as it always did.
+
+- **Headers.** A group's header looks like the machine's: name, `+`, chevron. Spaces with no group sit under an
+  **Ungrouped** header, shown only once the machine has a group. Its `+` makes a plain new space. A worktree space
+  follows its root space's group.
+- **`+`.** Runs `space.new` on the group's machine; the next new space there (within 5 s) joins the group.
+- **Collapse.** The chevron or a click on the header hides the group's spaces; the header then shows its agents'
+  status counts. Kept per window in `localStorage["groups.collapsed"]`, like `machines.folded`. On the rail a group is
+  a cell with its initial (or its number); click it to collapse.
+- **Numbers.** An open group's header takes no jump number; its spaces are numbered as usual. A collapsed group takes
+  one slot, and its spaces and agents give up theirs. Jumping to that number **peeks**: the group opens, its first
+  space is focused, and the group collapses again once the focused space is outside it. Clicking the header or
+  chevron while peeked opens it for good.
+- **Minimize.** A minimized group (shared across windows) fades out into a "+N more groups" row ending its machine's
+  section; hover it to list the hidden groups, each with Restore. A minimized group and everything in it take no
+  numbers. `tree-sidebar.toggle-group-minimize:<group id>` minimizes or restores one (for menus).
+- **Group menu.** Right-click a group header (term-menu's `group` menu): New group, Rename, Minimize or Restore,
+  Delete. Delete sends the group's spaces to Ungrouped and closes nothing. On the Ungrouped header only New group is
+  offered. New group and Rename ask for a name in the small dialog of `mods/group-name` (OK or Enter, Cancel or Esc; an
+  empty name is refused), which answers with `tree-sidebar.group-named:<json>`.
+- **Move a space.** The space menu's "Move to group ›" opens a second popup (term-menu `group-pick`): the groups of the
+  space's own machine, "Ungrouped" and "New group…" (names the group, then moves the space into it). Or drag the
+  space onto a group header (it lights up; headers of another machine's section do not). A space moves with its whole
+  family: its root and every worktree nested under it keep their nesting and land together as the group's last spaces.
+  Only a root's group is read: a worktree space follows its root, and the one tree-sidebar makes for a worktree
+  joins its parent's group with no `group` entry of its own.
+- **Move an agent.** Drag an agent row onto a group header (this computer only). Its whole tab goes to the group's
+  space for the agent's folder, as that space's last tab. When the group has no space for that folder, one is made
+  there (`space.new`, not focused), joins the group, takes the tab, and its own shell tab is closed.
+- **Handlers for menus** (`tree-sidebar.<cmd>:<arg>`): `new-group:<machine>` (empty: this computer),
+  `new-group-for:<space id>` (new group, then move the space in), `rename-group:<group id>`, `delete-group:<group id>`,
+  `move-to-group:<space id>:<group id>` (empty group id: Ungrouped), `toggle-group-minimize:<group id>`,
+  `group-named:<json>`.
+- **Commands** (bind in `keys.json`, none are bound by default). They act on the focused space (an agent's space
+  counts): `tree-sidebar.new-group` (on the space's machine), `move-space-to-group` (opens "Move to group ›"),
+  `toggle-group-collapse` and `toggle-group-minimize` (its group's; nothing in Ungrouped).
+
 ## Keys
 
 The bindings live in `.local/keys.json` (shared into the installed home as `~/.config/herdr-app/keys.json`).
@@ -181,7 +221,7 @@ A mod command is `tree-sidebar.<name>`.
 | `alt-1` ... `alt-9` | `tab.select:1` ... `9` |
 | `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers; its agents lose their numbers too) |
 | `ctrl-b a` | `tree-sidebar.toggle-subagents` |
-| unbound | `next-entry`, `prev-entry` (step over spaces and agents), `move-up`, `move-down` (reorder), `toggle-history` |
+| unbound | `next-entry`, `prev-entry` (step over spaces and agents), `move-up`, `move-down` (reorder), `toggle-history`, `new-group`, `move-space-to-group`, `toggle-group-collapse`, `toggle-group-minimize` |
 
 `ctrl-b` as a prefix is a two-keystroke binding, so a program in the terminal no longer receives a plain `ctrl-b`
 (tmux, readline). The shipped `ctrl-1..9` space jumps and `cmd-1..9` stay as in the defaults except `ctrl-1..9`,
@@ -190,7 +230,7 @@ which now focus agents.
 ## Files
 
 `main.js` (view, commands, activity wiring), `props.js` (defaults, validation), `tokens.js`, `tree.js`,
-`numbering.js`, `commands.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
+`numbering.js`, `commands.js`, `groups.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
 `reader.js`, `doc.js`, `peek.js`, `lineage.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
 
 ## Review progress

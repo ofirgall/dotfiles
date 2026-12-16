@@ -15,6 +15,7 @@ import { agentClick } from "./zoom-keep.js";
 import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows, nestSpaces } from "./tree.js";
 import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting } from "./worktree-spaces.js";
+import { groupsOf, groupOf, familyOf, withFamilyGroup, newGroupId, orderByGroups, withGroup, withNewGroup, withRenamedGroup, withoutGroup, withGroupHeaders, withGroupMinimized } from "./groups.js";
 import { jumpNumbers, agentLabels } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
@@ -32,7 +33,8 @@ import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
 import { motion, publish } from "./easymotion.js";
-import { cardGroups, reviewsBySpace, foldMinimized, minimizedIds, reorderAgents, reorderIndex } from "./cards-model.js";
+import { alpha, cardGroups, reviewsBySpace, foldMinimized, foldMinimizedGroups, minimizedIds, reorderAgents, reorderIndex, initial } from "./cards-model.js";
+import { groupHeader, groupsMoreRow } from "./render/group-header.js";
 import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
@@ -48,6 +50,11 @@ const NEST_ZONE = 2 / 3;
 const PEEK_OPEN_MS = 300;
 const MINIMIZE_FADE_MS = 180; // render/cards.js FADE: a minimized space fades out, then folds
 const PEEK_SWITCH_MS = 120;
+// A jump into a collapsed group focuses its first space; the peek ends once the focus is outside the
+// group, but not before herdr has had this long to move it in.
+const PEEK_GRACE_MS = 1200;
+// A group's "+" waits this long for the space it makes to appear.
+const PENDING_GROUP_MS = 5000;
 const PEEK_CLOSE_MS = 80;
 
 function find(node, id) {
@@ -181,6 +188,12 @@ export default class TreeSidebar extends View {
     if (!this.expanded || typeof this.expanded !== "object" || Array.isArray(this.expanded)) this.expanded = {};
     this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
     this.minimized = new Set(); // space ids folded into their list's "+N more" (doc ofir.space-meta)
+    this.groups = []; // the doc's groups in drawn order (groups.js)
+    this.numTree = []; // the tree with group headers, collapsed and minimized groups folded: space numbers count over it
+    this.peeked = null; // id of the collapsed group a jump opened (memory only; groups.js withGroupHeaders' peeked)
+    this.peekAt = 0;
+    this.pendingGroup = null; // { machine, group, known: Set<space id>, at, folder? }: the next new space on machine (with that folder, when given) joins group
+    this.groupOver = null; // id of the group header a space or agent is dragged over
     this.moreOpen = new Set(); // "+N more" folds shown open (cards-model.js foldMinimized keys)
     this.numberSkip = new Set(); // skip plus what minimize hides: left out of space and agent numbers
     this.leaving = new Set(); // spaces fading out before their minimize is written
@@ -218,6 +231,8 @@ export default class TreeSidebar extends View {
       for (const state of Object.values(this.reconnecting)) state.busy = false;
     } catch { this.reconnecting = {}; }
     try { this.folded = new Set(JSON.parse(localStorage.getItem("machines.folded") ?? "[]")); } catch { this.folded = new Set(); }
+    // Collapsed group ids, per window like the machine folds.
+    try { this.groupsCollapsed = new Set(JSON.parse(localStorage.getItem("groups.collapsed") ?? "[]")); } catch { this.groupsCollapsed = new Set(); }
     if (!checking()) this.refreshMachines(cx);
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
@@ -623,6 +638,7 @@ export default class TreeSidebar extends View {
     const due = this.due(now, sp, panes());
     if (due.size) this.refreshGit(due, cx);
     this.autoWorktrees(cx);
+    this.assignPendingGroup(sp);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
   }
 
@@ -890,7 +906,9 @@ export default class TreeSidebar extends View {
     if (!compact) { this.ordering = null; return sp.filter((w) => this.shown.has(w.id)).map((w, i) => ({ w, i })); }
     const list = sp.map((w, i) => ({ w, i, g: this.git[where(w, ps, this.folders)] ?? null }));
     // Worktrees under their repo's main space, worktree spaces under the space they came from.
-    const out = nestSpaces(list, { idOf: (r) => r.w.id, gitOf: (r) => r.g, parentOf: (r) => this.parents[r.w.id] ?? null })
+    const nested = nestSpaces(list, { idOf: (r) => r.w.id, gitOf: (r) => r.g, parentOf: (r) => this.parents[r.w.id] ?? null });
+    // Then the families group by group (stable: herdr's order holds inside a group).
+    const out = orderByGroups(nested, this.meta, { idOf: (e) => e.item.w.id, machineOf: (e) => e.item.w.machine ?? null })
       .map(({ item, depth, last }) => ({ ...item, tree: depth ? (last ? "└─" : "├─") : null }));
     // Simulate the batch so later indexes include earlier moves. An attempted
     // write can lose a sync conflict: allow the echo to settle before retrying.
@@ -947,6 +965,9 @@ export default class TreeSidebar extends View {
     this.minimized = new Set(Object.entries(spacesMeta).filter(([, v]) => v && v.minimized).map(([id]) => id));
     // term-menu's space menu offers Minimize or Restore from this.
     setShared("tree-sidebar.minimized", [...this.minimized]);
+    // The groups, in drawn order; term-menu lists them for "Move to group".
+    this.groups = groupsOf(this.meta);
+    setShared("tree-sidebar.groups", this.groups);
     this.parents = parentsOf(this.meta);
     this.folders = foldersOf(this.meta);
     this.metaLoaded = true;
@@ -1032,6 +1053,216 @@ export default class TreeSidebar extends View {
       local(!restore);
       cx.notify();
       if (!(await this.updateFlag(id, "minimized", !restore))) { local(restore); cx.notify(); }
+    });
+  }
+
+  // Group header or chevron click: collapse or open. A peeked group opens for good.
+  toggleGroupCollapse(gid, cx) {
+    if (this.peeked === gid) { this.peeked = null; this.groupsCollapsed.delete(gid); }
+    else this.toggleIn(this.groupsCollapsed, gid);
+    // Ids of deleted groups are dropped on the way.
+    const known = new Set(this.groups.map((g) => g.id));
+    if (this.metaLoaded) this.groupsCollapsed = new Set([...this.groupsCollapsed].filter((id) => known.has(id)));
+    localStorage.setItem("groups.collapsed", JSON.stringify([...this.groupsCollapsed]));
+    cx.notify();
+  }
+
+  // A jump to a collapsed group's number: open it, and focus its first space. render() ends the peek
+  // when the focus is outside the group.
+  peekGroup(gid, cx) {
+    this.peeked = gid;
+    this.peekAt = Date.now();
+    const first = this.tree.find((n) => groupOf(this.meta, this.tree, n.id) === gid);
+    if (first) run("space.select", { id: first.id });
+    cx.spawn(async (cx) => { await this.sleep(PEEK_GRACE_MS + 100, cx); cx.notify(); });
+    cx.notify();
+  }
+
+  // The group's "+": a space on its machine, which joins the group when it appears.
+  newSpaceIn(group, cx) {
+    const machine = group.machine ?? null;
+    if (group.id) this.pendingGroup = { machine, group: group.id, known: new Set(spaces().map((s) => s.id)), at: Date.now() };
+    run("space.new", { machine: machine ?? "" });
+    cx.notify();
+  }
+
+  // The first space never seen before on the pending machine takes its group (local meta first, so
+  // ordering doesn't leave it behind while the doc write is on its way).
+  assignPendingGroup(sp) {
+    const p = this.pendingGroup;
+    if (!p) return;
+    if (Date.now() - p.at > PENDING_GROUP_MS) { this.pendingGroup = null; return; }
+    // An agent dropped on the group asked for a space on its folder: only that one joins.
+    const made = sp.find((s) => !p.known.has(s.id) && (s.machine ?? null) === p.machine
+      && (!p.folder || s.folder === p.folder || place(s, panes()) === p.folder));
+    if (!made) return;
+    this.pendingGroup = null;
+    this.setMeta(withGroup(this.meta, [made.id], p.group));
+    this.doc.update(META_DOC, (v) => withGroup(v, [made.id], p.group)).then((v) => this.setMeta(v))
+      .catch((e) => this.warn(`group ${p.group} for ${made.id} failed: ${e.message ?? e}`));
+  }
+
+  // Group minimize, as toggleMinimized: fade the header and its spaces out, fold locally, write the
+  // doc, roll back when it fails. Restoring needs no fade.
+  toggleGroupMinimized(gid, cx) {
+    const key = `group:${gid}`;
+    if (this.leaving.has(key) || !this.groups.some((g) => g.id === gid)) return;
+    const restore = this.groups.find((g) => g.id === gid).minimized;
+    cx.spawn(async (cx) => {
+      if (!restore) {
+        this.leaving.add(key);
+        cx.notify();
+        await this.sleep(MINIMIZE_FADE_MS, cx);
+        this.leaving.delete(key);
+      }
+      this.setMeta(withGroupMinimized(this.meta, gid, !restore));
+      cx.notify();
+      try { this.setMeta(await this.doc.update(META_DOC, (v) => withGroupMinimized(v, gid, !restore))); }
+      catch (e) {
+        this.warn(`group minimize ${gid} failed: ${e.message ?? e}`);
+        this.setMeta(withGroupMinimized(this.meta, gid, restore));
+      }
+      cx.notify();
+    });
+  }
+
+  // ---- group menus, naming, moving ---------------------------------------------------
+
+  // A group header's right-click: its menu (term-menu "group"); Ungrouped's offers New group only.
+  groupMenu(n, cx) {
+    cx?.stop_propagation();
+    openOverlay({ mod: "term-menu", kind: "popup", width: 200, height: 200, props: { tab: "group", target: { id: n.group.id, machine: n.machine ?? null } } });
+  }
+
+  // The space menu's "Move to group ›" for `id` (term-menu "group-pick"); the move-space-to-group command too.
+  groupPick(id) {
+    openOverlay({ mod: "term-menu", kind: "popup", width: 220, height: 300, props: { tab: "group-pick", target: { id } } });
+  }
+
+  // The naming dialog (mods/group-name); it comes back as tree-sidebar.group-named:<json>. With `space`,
+  // the new group takes that space's family.
+  newGroup(machine, space = null) {
+    openOverlay({ mod: "group-name", kind: "dialog", width: 360, height: 170, props: { mode: "new", machine: machine ?? null, ...(space ? { space } : {}) } });
+  }
+
+  renameGroup(gid) {
+    const g = this.groups.find((x) => x.id === gid);
+    if (g) openOverlay({ mod: "group-name", kind: "dialog", width: 360, height: 170, props: { mode: "rename", id: gid, machine: g.machine, name: g.name } });
+  }
+
+  // The dialog's answer: { mode: "new" | "rename", id?, machine, space?, name }.
+  groupNamed(p, cx) {
+    const name = String(p?.name ?? "").trim();
+    if (!name) return;
+    if (p.mode === "rename") { this.writeMeta((v) => withRenamedGroup(v, p.id, name), `rename group ${p.id}`, cx); return; }
+    // The id is made once, so a replay of the doc update after a conflict makes the same group.
+    const id = newGroupId();
+    const family = p.space ? familyOf(this.tree, p.space) : [];
+    this.writeMeta((v) => {
+      const made = withNewGroup(v, { id, name, machine: p.machine ?? null });
+      return family.length ? withFamilyGroup(made, family, id) : made;
+    }, `new group ${name}`, cx);
+  }
+
+  // Deleting a group sends its spaces to Ungrouped; nothing is closed.
+  deleteGroup(gid, cx) {
+    this.writeMeta((v) => withoutGroup(v, gid), `delete group ${gid}`, cx);
+  }
+
+  // A space (with its whole family: root and worktrees) into group `gid` (null: Ungrouped), a group of
+  // its own machine only. The meta changes here first, so ordering doesn't pull it back while the doc
+  // write is on its way; ordered() then places it at the end of the group.
+  moveSpaceToGroup(spaceId, gid, cx) {
+    const sp = spaces().find((x) => x.id === spaceId);
+    const g = gid ? this.groups.find((x) => x.id === gid) : null;
+    if (!sp || (gid && (!g || (g.machine ?? null) !== (sp.machine ?? null)))) return;
+    const family = familyOf(this.tree ?? [], spaceId);
+    if ((groupOf(this.meta, this.tree ?? [], spaceId) ?? null) === (gid || null)) return;
+    this.writeMeta((v) => withFamilyGroup(v, family, gid || null), `group ${gid || "none"} for ${spaceId}`, cx);
+  }
+
+  // A change to the meta doc: local first, then written; a failed write is logged (the next read of the doc puts things right).
+  writeMeta(update, what, cx) {
+    this.setMeta(update(this.meta));
+    cx.notify();
+    cx.spawn(async (cx) => {
+      try { this.setMeta(await this.doc.update(META_DOC, update)); }
+      catch (e) { this.warn(`${what} failed: ${e.message ?? e}`); }
+      cx.notify();
+    });
+  }
+
+  // What dropping the dragged thing on group header `n` would do: "space" (a space of the header's
+  // machine), "agent" (an agent's tab, this computer only, not on Ungrouped), else null.
+  groupDrop(n) {
+    const g = n.group;
+    if (this.dragTab) {
+      const from = spaces().find((x) => x.id === this.dragTab.space);
+      return from && !from.machine && !n.machine && !g.ungrouped ? "agent" : null;
+    }
+    if (this.pressed !== null) {
+      const from = spaces().find((x) => x.id === this.pressed);
+      return from && (from.machine ?? null) === (n.machine ?? null) ? "space" : null;
+    }
+    return null;
+  }
+
+  // Dragging over group header `n`: it lights up when it would take the drop; the row or card the
+  // drag came from stops showing its own drop mark.
+  hoverGroup(n, cx) {
+    if (this.pressed === null && !this.dragTab) return;
+    const next = this.groupDrop(n) ? n.id : null;
+    if (this.groupOver !== next || this.over !== null || this.tabOver !== null) {
+      this.groupOver = next;
+      this.over = null; this.under = false;
+      this.tabOver = null; this.overSlot = null;
+      cx.notify();
+    }
+  }
+
+  // The press ended on group header `n`: a space (with its family) joins the group, an agent's tab goes to its space there.
+  dropOnGroup(n, cx) {
+    const kind = this.groupDrop(n);
+    if (!kind) return;
+    const from = this.pressed, d = this.dragTab;
+    this.pressed = null; this.over = null; this.under = false; this.groupOver = null;
+    this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null;
+    if (kind === "space") this.moveSpaceToGroup(from, n.group.id, cx);
+    else this.dropAgentOnGroup(d, n.group.id, cx);
+    cx.notify();
+  }
+
+  // An agent's tab dropped on group `gid`: into the group's space for the agent's folder, as its last
+  // tab; without one, a space for that folder is made (space.new, not focused) and joins the group
+  // through pendingGroup (matched by folder), then the tab moves in and the space's own shell tab goes.
+  dropAgentOnGroup(d, gid, cx) {
+    if (this.movingTab || this.movingWorktree || !this.metaLoaded) return;
+    const ps = panes(), sp = spaces();
+    const spaceById = new Map(sp.map((s) => [s.id, s]));
+    const a = agents().find((x) => x.address === d.address);
+    const key = a && spaceById.get(a.space) && !spaceById.get(a.space).machine ? agentWhere(a, ps, spaceById, this.fg) : null;
+    const folder = key ? JSON.parse(key)[1] : null;
+    if (!folder) { this.warn(`agent ${d.address} dropped on a group: its folder is unknown`); return; }
+    const inGroup = sp.find((s) => !s.machine && place(s, ps, this.folders) === folder && groupOf(this.meta, this.tree, s.id) === gid);
+    if (inGroup) {
+      // Already its space: nothing to move.
+      if (inGroup.id !== d.space) this.dropTab(d, inGroup.id, null, cx);
+      return;
+    }
+    this.movingWorktree = true; // auto worktree moves wait
+    const known = new Set(sp.map((s) => s.id));
+    this.pendingGroup = { machine: null, group: gid, known, at: Date.now(), folder };
+    run("space.new", { name: base(folder), folder, focus: false });
+    cx.spawn(async (cx) => {
+      try {
+        if (!await this.until(cx, () => spaces().some((s) => !known.has(s.id) && (s.folder === folder || place(s, panes()) === folder)), PENDING_GROUP_MS)) throw new Error("its new space did not show up");
+        const made = spaces().find((s) => !known.has(s.id) && (s.folder === folder || place(s, panes()) === folder));
+        this.assignPendingGroup(spaces());
+        this.moveTab(d.tab, made.id);
+        for (const t of made.tabs ?? []) run("tab.close", { id: t.id });
+      } catch (e) { this.warn(`space for ${d.address} in group ${gid}: ${e.message ?? e}`); }
+      this.movingWorktree = false;
+      cx.notify();
     });
   }
 
@@ -1161,11 +1392,37 @@ export default class TreeSidebar extends View {
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
     if (name.startsWith("toggle-minimize:")) { this.toggleMinimized(name.slice("toggle-minimize:".length), cx); return; }
+    if (name.startsWith("toggle-group-minimize:")) { this.toggleGroupMinimized(name.slice("toggle-group-minimize:".length), cx); return; }
+    if (name.startsWith("new-group:")) { this.newGroup(name.slice("new-group:".length) || null); return; }
+    if (name.startsWith("new-group-for:")) {
+      const id = name.slice("new-group-for:".length);
+      this.newGroup(spaces().find((s) => s.id === id)?.machine ?? null, id);
+      return;
+    }
+    if (name.startsWith("rename-group:")) { this.renameGroup(name.slice("rename-group:".length)); return; }
+    if (name.startsWith("delete-group:")) { this.deleteGroup(name.slice("delete-group:".length), cx); return; }
+    if (name.startsWith("move-to-group:")) {
+      // <space id>:<group id>, the group empty for Ungrouped.
+      const rest = name.slice("move-to-group:".length), at = rest.lastIndexOf(":");
+      if (at > 0) this.moveSpaceToGroup(rest.slice(0, at), rest.slice(at + 1) || null, cx);
+      return;
+    }
+    if (name.startsWith("group-named:")) {
+      let p = null;
+      try { p = JSON.parse(name.slice("group-named:".length)); } catch (e) { this.warn(`group-named: ${e.message}`); }
+      if (p) this.groupNamed(p, cx);
+      return;
+    }
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
-    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip })) {
+    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta })) {
       if (action.run) run(action.run[0], action.run[1]);
+      else if (action.peekGroup) this.peekGroup(action.peekGroup, cx);
+      else if ("newGroup" in action) this.newGroup(action.newGroup);
+      else if (action.moveSpaceToGroup) this.groupPick(action.moveSpaceToGroup);
+      else if (action.toggleGroupCollapse) this.toggleGroupCollapse(action.toggleGroupCollapse, cx);
+      else if (action.toggleGroupMinimize) this.toggleGroupMinimized(action.toggleGroupMinimize, cx);
       else if (action.reveal) this.reveal = action.reveal;
       else if (action.toggleSkip) this.toggleSkip(action.toggleSkip, cx);
       else if (action.toggleMinimize) this.toggleMinimized(action.toggleMinimize, cx);
@@ -1284,7 +1541,7 @@ export default class TreeSidebar extends View {
 
   // The cards style: one element per space group (render/cards.js); its key list holds the
   // space, worktree and agent row keys, so reveal and scrolling find them.
-  drawCards(nodes, { t, cfg, jumps, numbers }) {
+  drawCards(nodes, { t, cfg, jumps, numbers, scope = "" }) {
     const programs = new Map(terminals().map((x) => [x.address, x.program ?? null]));
     const ps = panes();
     const spaceById = new Map(spaces().map((s) => [s.id, s]));
@@ -1422,13 +1679,13 @@ export default class TreeSidebar extends View {
     // All the cards in one slide list, in drawn order, indented by depth: a card moved into or out
     // of a nesting slides there too, not only one moved within its list.
     // Minimized spaces fold into a "+N more" row ending their sibling list.
-    nodes = foldMinimized(nodes, this.minimized, this.moreOpen);
+    nodes = foldMinimized(nodes, this.minimized, this.moreOpen, scope);
     for (const n of nodes) {
       this.nowDrawn.add(n.id);
       if (this.drawnCards && !this.drawnCards.has(n.id)) this.entering.add(n.id);
     }
     const groups = cardGroups(nodes);
-    ctx.cardsKey = `cards:${nodes[0]?.machine ?? ""}`;
+    ctx.cardsKey = `cards:${nodes[0]?.machine ?? ""}${scope}`;
     this.flip.list(ctx.cardsKey, nodes.map((n) => n.id), CARD_GAP, new Map(nodes.map((n) => [n.id, n.depth * CARD_INDENT])));
     return groups.map((g) => {
       const keys = [g.main, ...g.worktrees].filter((n) => !n.more).flatMap((n) => [`space:${n.id}`, ...(n.expanded ? n.agents.map((a) => `agent:${a.address}`) : [])]);
@@ -1441,16 +1698,48 @@ export default class TreeSidebar extends View {
     const rows = this.ordered(cfg.compact_tree);
     const shownSpaces = rows.map((r) => r.w);
     const tree = this.buildTree(cfg, shownSpaces);
+    // The peek ends once the focused space is outside the peeked group.
+    const here = this.peeked && tree.find((n) => n.active);
+    if (here && Date.now() - this.peekAt > PEEK_GRACE_MS && groupOf(this.meta, tree, here.id) !== this.peeked) this.peeked = null;
     this.tree = tree;
-    // A minimized space, and what it hides, gives up its number and its agents' numbers.
-    this.numberSkip = new Set([...this.skip, ...minimizedIds(tree, this.minimized)]);
-    const jumps = jumpNumbers(tree, this.numberSkip);
+    // Group headers go in per machine, collapsed groups drop their spaces, minimized groups fold into
+    // a "+N more groups" row: space numbers count over what is left.
+    const headed = withGroupHeaders(tree, this.meta, { collapsed: this.groupsCollapsed, peeked: this.peeked });
+    const shown = foldMinimizedGroups(headed);
+    this.numTree = shown;
+    const inView = new Set(shown.map((n) => n.id));
+    // A minimized space, and what it hides, gives up its number and its agents' numbers; so does a space hidden by its group.
+    this.numberSkip = new Set([...this.skip, ...minimizedIds(tree, this.minimized), ...tree.filter((n) => !inView.has(n.id)).map((n) => n.id)]);
+    const jumps = jumpNumbers(shown, this.numberSkip);
     const numbers = agentLabels(tree, this.numberSkip);
-    const drawNodes = (nodes) => (collapsed
+    const drawRun = (nodes, scope = "") => (collapsed
       ? nodes.map((n) => [this.compact(n, jumps, t), `space:${n.id}`])
       : cfg.style === "cards"
-        ? this.drawCards(nodes, { t, cfg, jumps, numbers })
+        ? this.drawCards(nodes, { t, cfg, jumps, numbers, scope })
         : this.drawNodes(nodes, { t, cfg, jumps, numbers }));
+    // With groups: the header of each, then its run of spaces drawn as without; a leaving group fades.
+    const drawNodes = (nodes) => {
+      if (!nodes.some((n) => n.group || n.moreGroups)) return drawRun(nodes);
+      const out = [];
+      let batch = [], scope = "", leaving = false;
+      const fade = (pairs, i) => pairs.map(([el, key], k) => [collapsed ? el : div().id(`group-fade-${i}-${k}`).min_w(0).opacity(leaving ? 0 : 1).transition("opacity", { duration: 140, easing: "ease-out" }).child(el), key]);
+      const flush = () => { if (batch.length) out.push(...fade(drawRun(batch, scope), scope)); batch = []; };
+      for (const n of nodes) {
+        if (n.group) {
+          flush();
+          scope = `:${n.id}`;
+          leaving = this.leaving.has(n.id);
+          out.push(...fade([[this.groupHeader(t, cfg, n, jumps, collapsed), n.id]], n.id));
+        } else if (n.moreGroups) {
+          flush();
+          out.push([collapsed ? this.groupsMoreCell(n, t) : groupsMoreRow(t, cfg, n, {
+            hover: this.hover, restore: (id, cx) => this.toggleGroupMinimized(id, cx), closeCard: () => this.hover.close(),
+          }), n.id]);
+        } else batch.push(n);
+      }
+      flush();
+      return out;
+    };
     const loading = m => {
       const layout = machines().find(k => k.name === m)?.layout;
       return layout === "loading" || (!layout && this.machines.some(k => k.name === m && k.state === "connected"))
@@ -1460,11 +1749,11 @@ export default class TreeSidebar extends View {
     const remote = [...new Set([...tree.map(n => n.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])].sort();
     if (!remote.length) {
       if (loading(null) && !tree.length) return [[loadingRow(null), null]];
-      return drawNodes(tree);
+      return drawNodes(shown);
     }
     const machineNames = [null, ...remote];
     return machineNames.flatMap((m) => {
-      const mine = tree.filter((n) => (n.machine ?? null) === m);
+      const mine = shown.filter((n) => (n.machine ?? null) === m);
       const repair = this.reconnecting[m];
       const machine = this.machines.find(k => k.name === m) ?? repair?.machine;
       const connected = !m || machine?.state === "connected";
@@ -1520,6 +1809,43 @@ export default class TreeSidebar extends View {
       const items = [[cell(head), null], ...guidance.map((g) => [g, null]), ...(folded ? [] : mine.length ? drawNodes(mine) : [[loading(m) ? loadingRow(m) : cell(empty), null]])];
       return items;
     });
+  }
+
+  // A group's header: the full row, or a cell of the rail (its number when collapsed, else its initial).
+  groupHeader(t, cfg, n, jumps, collapsed) {
+    const g = n.group;
+    const toggle = (cx) => this.toggleGroupCollapse(g.id ?? n.id, cx);
+    const open = !g.collapsed || g.peeked;
+    // Ungrouped has no collapse state of its own: its header only labels.
+    const click = g.ungrouped ? () => {} : toggle;
+    // A dragged space or agent lights the header when it would take the drop.
+    const drag = {
+      lit: this.groupOver === n.id && Boolean(this.groupDrop(n)),
+      move: (_e, cx) => this.hoverGroup(n, cx),
+      leave: (cx) => { if (this.groupOver === n.id) { this.groupOver = null; cx.notify(); } },
+      up: (_e, cx) => this.dropOnGroup(n, cx),
+      menu: (cx) => this.groupMenu(n, cx),
+    };
+    if (collapsed) {
+      return railCell(h_flex().id(`group-${n.id}`).w(RAIL_CELL).h(22).mt(4).rounded(6).justify_center().items_center()
+        .text_size(11).text_color(t.dim).cursor_pointer().hover((s) => s.bg(t.hover))
+        .tooltip(`${g.name}${open ? "" : " · collapsed"}`)
+        .on_click((_e, cx) => click(cx))
+        .on_mouse_move(drag.move).on_hover((h, cx) => { if (!h) drag.leave(cx); }).on_mouse_up("left", drag.up).on_mouse_down("right", (_e, cx) => drag.menu(cx))
+        .when(drag.lit, (el) => el.bg(alpha(t.accent || t.foreground, 0.28)))
+        .child(jumps.get(n.id) ?? initial(g.name)));
+    }
+    return groupHeader(t, cfg, n, {
+      number: jumps.get(n.id) ?? null, toggle: click, color: cfg.colors.space_title, ...drag,
+      add: (cx) => this.newSpaceIn({ id: g.id, machine: n.machine }, cx),
+    });
+  }
+
+  // The rail's stand-in for the "+N more groups" row.
+  groupsMoreCell(n, t) {
+    const names = n.moreGroups.groups.map((g) => g.name).join(", ");
+    return railCell(h_flex().id(`group-more-${n.moreGroups.key}`).w(RAIL_CELL).h(22).rounded(6).justify_center().items_center()
+      .text_size(10).text_color(t.dim).tooltip(`${n.moreGroups.count} minimized groups: ${names}`).child(`+${n.moreGroups.count}`));
   }
 
   compact(n, jumps, t) {
@@ -1621,7 +1947,7 @@ export default class TreeSidebar extends View {
       .child(v_flex().id("tree-sidebar-list").flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
-        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
+        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.groupOver = null; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
         // A tab drag released outside the list (no release reaches it): drop the drag on the next move.
         .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); } })
         .children(list));

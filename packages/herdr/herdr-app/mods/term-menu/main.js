@@ -2,10 +2,13 @@
 // "terminal_menu": "term-menu", and a personal menu replaces the whole one) plus "Copy terminal id".
 // tree-sidebar opens it too, on an agent row's or a space's right-click. Keep the rest in step with
 // ~/.config/herdr-app/mods/menu/main.js when Herdr updates it.
-// Opened as a popup with props { tab: "pane" | "tab" | "space" | "global", target }.
+// Opened as a popup with props { tab: "pane" | "tab" | "space" | "global" | "group" | "group-pick", target }.
+// "group" is a sidebar group header's menu (target { id, machine }; id null: Ungrouped); "group-pick" is the
+// space menu's "Move to group ›" list (target { id: the space }), which sends tree-sidebar.move-to-group:<space>:<group>.
 // A pane whose tab tree-sidebar would move to its worktree's space also gets "Move to <space>".
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
-// a command "worktree" opens the worktree dialog (mods/ez-worktree, ez sessions as worktrees) instead, "copy" puts args.text on the clipboard.
+// a command "worktree" opens the worktree dialog (mods/ez-worktree, ez sessions as worktrees) instead, "copy" puts args.text on the clipboard,
+// "group-pick" opens the group list for args.space.
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
@@ -88,10 +91,33 @@ function items(p, git) {
         ["New tab", `new-tab.here:${tg.id}`, {}],
         ["Close", "tab.close", { id: tg.id }],
       ];
+    case "group": {
+      // The group list is tree-sidebar's (setShared); Ungrouped has no group to rename or delete.
+      const g = (shared("tree-sidebar.groups") ?? []).find((x) => x.id === tg.id);
+      return [
+        ["New group", `tree-sidebar.new-group:${tg.machine ?? ""}`, {}],
+        ...(g ? [
+          ["Rename", `tree-sidebar.rename-group:${g.id}`, {}],
+          [g.minimized ? "Restore" : "Minimize", `tree-sidebar.toggle-group-minimize:${g.id}`, {}],
+          ["Delete", `tree-sidebar.delete-group:${g.id}`, {}],
+        ] : []),
+      ];
+    }
+    case "group-pick": {
+      // Only the space's own machine's groups: a space never leaves its machine's section.
+      const on = spaces().find((s) => s.id === tg.id)?.machine ?? null;
+      const here = (shared("tree-sidebar.groups") ?? []).filter((g) => (g.machine ?? null) === on);
+      return [
+        ...here.map((g) => [g.name, `tree-sidebar.move-to-group:${tg.id}:${g.id}`, {}]),
+        ["Ungrouped", `tree-sidebar.move-to-group:${tg.id}:`, {}],
+        ["New group…", `tree-sidebar.new-group-for:${tg.id}`, {}],
+      ];
+    }
     case "space":
       return [
         ["Rename", "space.rename", { id: tg.id }],
         [(shared("tree-sidebar.minimized") ?? []).includes(tg.id) ? "Restore" : "Minimize", `tree-sidebar.toggle-minimize:${tg.id}`, {}],
+        ["Move to group ›", "group-pick", { space: tg.id }],
         ...(git ? [["New worktree", "worktree", { space: tg.id, action: "new" }], ["Open worktree", "worktree", { space: tg.id, action: "open" }]] : []),
         ...(git === "linked" ? [["Remove worktree", "worktree", { space: tg.id, action: "remove" }]] : []),
         ["Close", "space.close", { id: tg.id }],
@@ -110,6 +136,8 @@ function items(p, git) {
 
 function menuIcon(command, args) {
   if (command === "copy") return "mods/term-menu/copy.svg";
+  const group = command === "group-pick" || command.startsWith("tree-sidebar.move-to-group") ? "folder" : command.startsWith("tree-sidebar.new-group") ? "folder-plus" : command.startsWith("tree-sidebar.rename-group") ? "square-pen" : command.startsWith("tree-sidebar.delete-group") ? "x" : command.startsWith("tree-sidebar.toggle-group-minimize") ? "minus" : null;
+  if (group) return `mods/workspace-chrome/${group}.svg`;
   const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") || command.startsWith("new-tab.here") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
@@ -145,7 +173,8 @@ export default class Menu extends View {
     if (it[1] === "copy") {
       cx.write_to_clipboard(it[2].text);
       notify({ title: `Copied ${it[2].text}`, level: "success", timeout: 1500 });
-    } else if (it[1] === "worktree") openOverlay({ mod: "ez-worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
+    } else if (it[1] === "group-pick") openOverlay({ mod: "term-menu", kind: "popup", width: 220, height: 300, props: { tab: "group-pick", target: { id: it[2].space } } });
+    else if (it[1] === "worktree") openOverlay({ mod: "ez-worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
     else {
       if (String(it[1]).startsWith("fork.")) console.log(`fork: term-menu runs ${it[1]}`);
       run(it[1], it[2]);
@@ -174,7 +203,7 @@ export default class Menu extends View {
       .children(
         list.map((it, i) =>
           v_flex()
-            .when(i > 0 && (it[1].endsWith(".close") || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.child(div().mx(7).my(4).h(1).bg(t.border)))
+            .when(i > 0 && (it[1].endsWith(".close") || it[1].startsWith("tree-sidebar.delete-group") || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.child(div().mx(7).my(4).h(1).bg(t.border)))
             .child(h_flex()
             .id(`mi-${i}`)
             .h(31)

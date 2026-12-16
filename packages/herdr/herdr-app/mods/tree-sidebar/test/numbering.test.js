@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree } from "../tree.js";
 import { agentLabels, agentNumbers, currentEntry, entries, jumpNumbers, moveAction, spaceForJump, step } from "../numbering.js";
+import { withGroupHeaders } from "../groups.js";
+import { foldMinimizedGroups } from "../cards-model.js";
 import { agent, gitInfo, space } from "./tree-fixtures.js";
 
 const ids = (n) => Array.from({ length: n }, (_, i) => space(`s${i + 1}`));
@@ -206,5 +208,42 @@ describe("moveAction", () => {
     expect(after(t, moveAction(t, { kind: "space", id: "scale" }, -1))).toEqual(["drift", "scale", "idp", "lsw", "dr", "graf", "dots"]);
     expect(after(t, moveAction(t, { kind: "space", id: "graf" }, -1))).toEqual(["drift", "lsw", "dr", "graf", "scale", "idp", "dots"]);
     expect(moveAction(t, { kind: "space", id: "dr" }, 1)).toBeNull();
+  });
+});
+
+describe("group slots", () => {
+  const meta = {
+    v: 1,
+    groups: [{ id: "w", name: "work", machine: null }, { id: "p", name: "personal", machine: null }],
+    spaces: { api: { group: "w" }, web: { group: "w" }, p1: { group: "p" }, p2: { group: "p" }, p3: { group: "p" } },
+  };
+  const tree = buildTree({ spaces: ["api", "web", "p1", "p2", "p3", "rest"].map((id) => space(id)) });
+  const numbered = (opts) => {
+    const shown = withGroupHeaders(tree, meta, opts);
+    const gone = new Set(tree.filter((n) => !shown.some((x) => x.id === n.id)).map((n) => n.id));
+    return { shown, nums: obj(jumpNumbers(shown, gone)), gone };
+  };
+  test("Collapsed group takes one slot", () => {
+    const { shown, nums } = numbered({ collapsed: new Set(["p"]) });
+    expect(nums).toEqual({ api: "1", web: "2", "group:p": "3", rest: "4" });
+    expect(spaceForJump(shown, [], 3)).toEqual({ kind: "group", id: "p" });
+    expect(spaceForJump(shown, [], 4)).toBe("rest");
+  });
+  test("open groups and Ungrouped take no slot", () => {
+    const { nums } = numbered({});
+    expect(nums).toEqual({ api: "1", web: "2", p1: "3", p2: "4", p3: "5", rest: "6" });
+  });
+  test("a peeked group is open: its spaces take the numbers", () => {
+    const { nums } = numbered({ collapsed: new Set(["p"]), peeked: "p" });
+    expect(nums).toEqual({ api: "1", web: "2", p1: "3", p2: "4", p3: "5", rest: "6" });
+  });
+  test("a minimized group takes no slot", () => {
+    const m = { ...meta, groups: [meta.groups[0], { ...meta.groups[1], minimized: true }] };
+    const shown = foldMinimizedGroups(withGroupHeaders(tree, m, { collapsed: new Set(["p"]) }));
+    const gone = new Set(tree.filter((n) => !shown.some((x) => x.id === n.id)).map((n) => n.id));
+    expect(obj(jumpNumbers(shown, gone))).toEqual({ api: "1", web: "2", rest: "3" });
+  });
+  test("without groups nothing changes", () => {
+    expect(spaceForJump(tree, [], 1)).toBe("api");
   });
 });

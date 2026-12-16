@@ -1,11 +1,13 @@
 // Mod commands (keys.json "tree-sidebar.<name>") turned into actions. Pure.
 import { agentKey, spaceKey } from "./tree.js";
+import { groupOf } from "./groups.js";
 import { agentNumbers, currentEntry, entries, moveAction, spaceForJump, step, visibleAgents } from "./numbering.js";
 
 const SIMPLE = new Set([
   "next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down",
   "move-space-up", "move-space-down",
   "toggle-skip", "toggle-minimize", "toggle-subagents", "toggle-history",
+  "new-group", "move-space-to-group", "toggle-group-collapse", "toggle-group-minimize",
 ]);
 
 /** "space-3" -> { type: "space", n: 3 }, "next-entry" -> { type: "next-entry" }, else null. */
@@ -25,8 +27,11 @@ const select = (e) => (e.kind === "space"
 
 /**
  * planCommand(cmd, model) -> Action[]
- * model = { tree, skip: Set|array of space ids, focused?: { agent, space } }
- * Action = { run: [name, args] } | { toggleSkip: spaceId } | { toggleMinimize: spaceId } | { toggleSubagents: address }
+ * model = { tree, skip: Set|array of space ids, focused?: { agent, space }, jumpTree?: the tree with
+ *          group nodes, as drawn, that space numbers are counted over (default: tree), meta?: the
+ *          space-meta doc (the group commands read the focused space's group from it) }
+ * Action = { run: [name, args] } | { peekGroup: groupId } | { newGroup: machine|null } | { moveSpaceToGroup: spaceId }
+ *        | { toggleGroupCollapse: groupId } | { toggleGroupMinimize: groupId } | { toggleSkip: spaceId } | { toggleMinimize: spaceId } | { toggleSubagents: address }
  *        | { toggleHistory: address } | { reveal: rowKey }
  */
 export function planCommand(cmd, model) {
@@ -37,7 +42,9 @@ export function planCommand(cmd, model) {
   const focusedAgent = current && current.kind === "agent" ? current.address : null;
   switch (cmd.type) {
     case "space": {
-      const id = spaceForJump(tree, skip, cmd.n);
+      // A collapsed group holds a slot too: jumping there peeks into the group.
+      const id = spaceForJump(model.jumpTree ?? tree, skip, cmd.n);
+      if (id && typeof id === "object") return [{ peekGroup: id.id }];
       return id ? select({ kind: "space", id }) : [];
     }
     case "agent": {
@@ -74,6 +81,21 @@ export function planCommand(cmd, model) {
     case "toggle-minimize": {
       const id = current ? (current.kind === "space" ? current.id : current.space) : tree.find((s) => s.active)?.id;
       return id ? [{ toggleMinimize: id }] : [];
+    }
+    case "new-group":
+    case "move-space-to-group":
+    case "toggle-group-collapse":
+    case "toggle-group-minimize": {
+      // The focused space (when an agent is focused, its space), else the active one.
+      const id = current ? (current.kind === "space" ? current.id : current.space) : tree.find((s) => s.active)?.id;
+      const node = id && tree.find((s) => s.id === id);
+      if (!node) return [];
+      if (cmd.type === "new-group") return [{ newGroup: node.machine ?? null }];
+      if (cmd.type === "move-space-to-group") return [{ moveSpaceToGroup: id }];
+      // Ungrouped has no collapse or minimize state: nothing to toggle.
+      const gid = groupOf(model.meta, tree, id);
+      if (!gid) return [];
+      return [cmd.type === "toggle-group-collapse" ? { toggleGroupCollapse: gid } : { toggleGroupMinimize: gid }];
     }
     case "toggle-subagents":
       return focusedAgent ? [{ toggleSubagents: focusedAgent }] : [];

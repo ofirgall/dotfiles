@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree } from "../tree.js";
 import { parseCommand, planCommand } from "../commands.js";
+import { withGroupHeaders } from "../groups.js";
 import { agent, gitInfo, space } from "./tree-fixtures.js";
 
 describe("parseCommand", () => {
@@ -11,7 +12,7 @@ describe("parseCommand", () => {
     expect(parseCommand("agent-0")).toEqual({ type: "agent", n: 10 });
   });
   test("named commands", () => {
-    for (const c of ["next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down", "move-space-up", "move-space-down", "toggle-skip", "toggle-subagents", "toggle-history"]) {
+    for (const c of ["next-agent", "prev-agent", "next-entry", "prev-entry", "move-up", "move-down", "move-space-up", "move-space-down", "toggle-skip", "toggle-subagents", "toggle-history", "new-group", "move-space-to-group", "toggle-group-collapse", "toggle-group-minimize"]) {
       expect(parseCommand(c)).toEqual({ type: c });
     }
   });
@@ -88,5 +89,43 @@ describe("planCommand", () => {
     expect(planCommand(null, model())).toEqual([]);
     expect(planCommand({ type: "move-up" }, null)).toEqual([]);
     expect(planCommand({ type: "bogus" }, model())).toEqual([]);
+  });
+  test("a group's number peeks the group; spaces still select", () => {
+    const tree = buildTree({ spaces: ["a", "b", "c"].map((id) => space(id)) });
+    const meta = { v: 1, groups: [{ id: "g", name: "G", machine: null }], spaces: { b: { group: "g" }, c: { group: "g" } } };
+    const jumpTree = withGroupHeaders(tree, meta, { collapsed: new Set(["g"]) });
+    const skip = new Set(["b", "c"]);
+    // Ungrouped "a" comes after the collapsed group G (which holds slot 1).
+    expect(planCommand({ type: "space", n: 1 }, { tree, skip, jumpTree })).toEqual([{ peekGroup: "g" }]);
+    expect(planCommand({ type: "space", n: 2 }, { tree, skip, jumpTree })).toEqual([{ run: ["space.select", { id: "a" }] }, { reveal: "space:a" }]);
+  });
+  describe("group commands", () => {
+    const meta = { v: 1, groups: [{ id: "g", name: "G", machine: null }], spaces: { s1: { group: "g" }, s2: { parent: "s1" } } };
+    const m = (over = {}) => model({ meta, ...over });
+    test("they act on the focused space's group (an agent's space counts)", () => {
+      // The default model focuses agent b, in s1 (group g).
+      expect(run("toggle-group-collapse", m())).toEqual([{ toggleGroupCollapse: "g" }]);
+      expect(run("toggle-group-minimize", m())).toEqual([{ toggleGroupMinimize: "g" }]);
+      expect(run("move-space-to-group", m())).toEqual([{ moveSpaceToGroup: "s1" }]);
+      expect(run("new-group", m())).toEqual([{ newGroup: null }]);
+    });
+    test("a worktree space reads its root's group", () => {
+      const tree = buildTree({ spaces: [space("s1"), space("s2", { active: true })], agents: [], parents: { s2: "s1" } });
+      expect(planCommand({ type: "toggle-group-collapse" }, { tree, skip: new Set(), meta })).toEqual([{ toggleGroupCollapse: "g" }]);
+    });
+    test("toggles do nothing in Ungrouped; the others still apply", () => {
+      const none = m({ focused: { agent: null, space: "s3" } });
+      expect(run("toggle-group-collapse", none)).toEqual([]);
+      expect(run("toggle-group-minimize", none)).toEqual([]);
+      expect(run("move-space-to-group", none)).toEqual([{ moveSpaceToGroup: "s3" }]);
+      expect(run("new-group", none)).toEqual([{ newGroup: null }]);
+    });
+    test("new-group names the focused space's machine", () => {
+      const tree = buildTree({ spaces: [space("r1", { machine: "vps", active: true })], agents: [] });
+      expect(planCommand({ type: "new-group" }, { tree, skip: new Set(), meta })).toEqual([{ newGroup: "vps" }]);
+    });
+    test("no meta means no group", () => {
+      expect(run("toggle-group-collapse", model())).toEqual([]);
+    });
   });
 });
