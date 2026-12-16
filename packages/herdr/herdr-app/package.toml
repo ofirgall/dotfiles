@@ -4,7 +4,7 @@ description = "Herdr 2 desktop app config: settings, keys, ofirkai theme, ofir l
 # macOS, Windows and desktop Linux (gui: not the docker or remote profiles). The app home is
 # ~/.config/herdr-app on every OS, Windows included (mods.rs: $HERDR_APP_HOME, else $XDG_CONFIG_HOME, else ~/.config).
 when = 'gui'
-requires = ["git", "rustup", "herdr-zig", "herdr-core"]
+requires = ["git", "rustup", "herdr-zig", "herdr-core", "node"]
 
 # Built from our fork's working clone. dots pulls master only when the clone is clean and on master, otherwise
 # builds it as it is; `make install` (fork-only) inits vendor/ghostty and runs scripts/install-macos (macOS) or
@@ -16,15 +16,25 @@ dst    = "~/workspace/personal/herdr-app"
 branch = "master"
 min_rev = "f8b294c"
 pin_on_commit = true
-build  = "make install"
-check  = "test -x $HOME/Applications/Herdr.app/Contents/MacOS/Herdr"
+# After the desktop app: the phone app's host (mobile-web/, see its README). npm ci for its three
+# packages, build the app it serves, then `herdr-mobile start --service`, which installs the login
+# service (launchd dev.herdr.mobile, systemd herdr-mobile.service) or restarts it on the new code.
+# A failed service start (no Tailscale yet, say) only warns: the desktop app is installed either way.
+build  = '''
+make install
+cd mobile-web
+for p in relay app host; do (cd "$p" && npm ci --no-audit --no-fund --loglevel=error); done
+(cd app && npm run build --silent)
+(cd host && npx tsx src/cli.ts start --service) || echo "herdr-mobile: the login service did not start; run \`just mobile-host start --service\` in the clone to see why" >&2
+'''
+check  = "test -x $HOME/Applications/Herdr.app/Contents/MacOS/Herdr && test -f $HOME/workspace/personal/herdr-app/mobile-web/app/dist/index.html"
 
 # Linux: the build needs X11/Wayland/Vulkan dev packages (the fork's CI list) and a Vulkan driver at runtime.
 [platform.linux]
-requires = ["git", "rustup", "herdr-zig", "herdr-core", "herdr-app-linux-deps"]
+requires = ["git", "rustup", "herdr-zig", "herdr-core", "herdr-app-linux-deps", "node"]
 
 [platform.linux.providers.git]
-check = "test -x $HOME/.local/bin/herdr-app"
+check = "test -x $HOME/.local/bin/herdr-app && test -f $HOME/workspace/personal/herdr-app/mobile-web/app/dist/index.html"
 
 # Windows: `make install` picks install-linux there, so run the fork's install-windows.ps1 directly. It builds
 # with $ZIG and $LIBCLANG_PATH (llvm), copies herdr-app.exe to %LOCALAPPDATA%\Programs\herdr-app (renaming the
