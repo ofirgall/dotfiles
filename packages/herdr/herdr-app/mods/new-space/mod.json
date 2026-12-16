@@ -1,0 +1,2 @@
+{ "place": "none", "title": "New Space", "overlay": { "kind": "dialog", "width": 760, "height": 600 },
+  "palette": [{ "title": "New space…", "command": "mod.open", "args": { "name": "new-space" }, "words": "project folder branch agent" }] }

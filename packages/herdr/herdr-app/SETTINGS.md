@@ -14,6 +14,11 @@ anywhere (it's not in `package.toml`).
   sidebar). resume and ez-worktree's "first tab" pass their own `argv`, and
   remote spaces start a plain shell. Empty or unset: a plain shell. Needs herdr-app
   d61a364 or later; an older build ignores the key.
+- The New space dialog (mods/new-space: the sidebar's +, a machine's + and its
+  "New space there" row) shows this as its default tile, "AI". With an empty
+  "What should it do?" box it still runs on_new_space (no `argv`); with text it
+  runs programs.json's `ai` entry (`kv --ai --prompt`) with the text as `task`.
+  ⌘N and the rail's small + stay a plain `space.new`.
 
 ## Wheel speed in programs that take the wheel
 

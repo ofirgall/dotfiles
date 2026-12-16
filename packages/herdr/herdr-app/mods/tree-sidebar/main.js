@@ -122,6 +122,16 @@ const writeJson = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 };
 
+// The New space dialog (mods/new-space) on machine `m` (null: this computer); a plain space.new
+// there where that mod isn't installed, so the + keeps working before it is deployed.
+function newSpaceDialog(m) {
+  const plain = () => run("space.new", { machine: m ?? "" });
+  readTextFile(`${appHome()}/mods/new-space/mod.json`).then(
+    (f) => (f ? openOverlay({ mod: "new-space", kind: "dialog", width: 760, height: 600, props: { machine: m ?? "" } }) : plain()),
+    plain,
+  );
+}
+
 // settings.json's on_new_space ("" without one): settings() doesn't carry it, so read the file.
 async function readOnNewSpace() {
   try {
@@ -1486,11 +1496,13 @@ export default class TreeSidebar extends View {
               .on_click((_e, cx) => { cx.stop_propagation(); this.reconnect(machine, cx); })
               .child(repair?.busy ? "Connecting…" : "Connect"))))
           .when(connected, el => el.child(div().id(`machine-add-${m ?? "local"}`).flex_none().px(4).rounded(4).hover(s => s.bg(t.hover).text_color(t.foreground))
-            .on_click((_e, cx) => { cx.stop_propagation(); run("space.new", { machine: m ?? "" }); }).child("+")))
+            .tooltip(`New space on ${m ?? "this computer"}…`)
+            .on_click((_e, cx) => { cx.stop_propagation(); newSpaceDialog(m); }).child("+")))
           .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none()));
       const empty = h_flex().id(`machine-new-${m ?? "local"}`).h(28).flex_none().px(collapsed ? 0 : 8).gap(7).items_center().rounded(7)
         .text_size(12).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
-        .on_click(() => run("space.new", { machine: m ?? "" }))
+        // The rail's small + stays a plain space.new; the full row opens the New space dialog.
+        .on_click(() => (collapsed ? run("space.new", { machine: m ?? "" }) : newSpaceDialog(m)))
         .when(collapsed, el => el.w(RAIL_CELL).rounded(6).justify_center().tooltip(`New space on ${m ?? "this computer"}`)
           .child(h_flex().size(18).rounded(5).border_1().border_color(t.dim).items_center().justify_center()
             .child(svg("mods/workspace-chrome/plus.svg").size(10))))

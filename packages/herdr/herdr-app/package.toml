@@ -197,6 +197,12 @@ src = "mods/resume"
 dst = "~/.config/herdr-app/mods/resume"
 poke = true
 
+# The "New space" dialog (the sidebar's + and each machine's +): what to run, where, a branch; ez lists the projects.
+[[files]]
+src = "mods/new-space"
+dst = "~/.config/herdr-app/mods/new-space"
+poke = true
+
 # cmd-t: a new tab in the worktree the agent works in; its own mod so it works with the sidebar hidden.
 [[files]]
 src = "mods/new-tab"

@@ -1,5 +1,6 @@
 // Worktree dialog: { space, action: "new" | "open" | "remove" } or
-// { folder, machine } for a repo without a space; optional { branch, tab, argv }. New with a
+// { folder, machine } for a repo without a space; optional { branch, tab, argv, task } (task: the
+// agent's first message, with argv; the New space dialog hands a branch over with it). New with a
 // branch some checkout has shows that checkout's space; a branch on origin is fetched and tracked.
 //
 // A copy of the shipped `worktree` mod that goes through ez (koala-monorepo/ez-workspaces)
@@ -247,7 +248,7 @@ export default class Worktree extends View {
     if (have) {
       const s = spaceOf(have.path, list, this.on, spaces(), panes());
       if (s) run("space.select", { id: s.id });
-      else run("space.new", { folder: have.path, machine: this.on ?? "", tab: p.tab, argv: p.argv });
+      else run("space.new", { folder: have.path, machine: this.on ?? "", tab: p.tab, argv: p.argv, task: p.task });
       return "";
     }
     // A branch on origin (a pull request's, say): fetch it, so the worktree tracks it instead of
@@ -269,7 +270,7 @@ export default class Worktree extends View {
       const r = await ez(this.repo.main, ["session", "new", branch, "-r", this.repo.main, "--json"], this.on, this.userHome, 600_000);
       if (!r.ok) return ezError(r, "ez session new");
       const made = JSON.parse(r.out);
-      run("space.new", { folder: made.path ?? made.repo?.path ?? this.repo.main, machine: this.on ?? "", tab: p.tab, argv: p.argv });
+      run("space.new", { folder: made.path ?? made.repo?.path ?? this.repo.main, machine: this.on ?? "", tab: p.tab, argv: p.argv, task: p.task });
       return "";
     }
     const path = `${this.root}/${this.repo.name}/${slug(branch)}`;
@@ -280,7 +281,7 @@ export default class Worktree extends View {
     const r = await git(this.repo.top, add, this.on, 600_000);
     if (!r.ok) return r.err || "git worktree add failed.";
     // Leave spaces unnamed so they follow the checkout folder and nest under the repo.
-    run("space.new", { folder: path, machine: this.on ?? "", tab: p.tab, argv: p.argv });
+    run("space.new", { folder: path, machine: this.on ?? "", tab: p.tab, argv: p.argv, task: p.task });
     return "";
   }
 

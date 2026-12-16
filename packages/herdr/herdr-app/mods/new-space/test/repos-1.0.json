@@ -1,0 +1,38 @@
+[
+ {
+  "default_branch": "master",
+  "id": "ofirg-dotfiles",
+  "is_git": true,
+  "labels": [],
+  "name": "dotfiles",
+  "path": "/Users/ofirg/dotfiles",
+  "remote_url": "git@github.com:ofirgall/dotfiles.git"
+ },
+ {
+  "default_branch": "main",
+  "id": "ofirg-agents-status",
+  "is_git": true,
+  "labels": [],
+  "name": "agents-status",
+  "path": "/Users/ofirg/agents-status",
+  "remote_url": "git@github.com:KoalaVim/agents-status.git"
+ },
+ {
+  "default_branch": "main",
+  "id": "work-atlas",
+  "is_git": true,
+  "labels": [],
+  "name": "atlas",
+  "path": "/Users/ofirg/workspace/work/atlas",
+  "remote_url": "git@github.com:example/atlas.git"
+ },
+ {
+  "default_branch": "main",
+  "id": "personal-koala-monorepo",
+  "is_git": true,
+  "labels": [],
+  "name": "koala-monorepo",
+  "path": "/Users/ofirg/workspace/personal/koala-monorepo",
+  "remote_url": "git@github.com:KoalaVim/monorepo.git"
+ }
+]

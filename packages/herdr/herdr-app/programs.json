@@ -1,5 +1,6 @@
 {
   "programs": {
-    "kv": { "name": "KoalaVim", "icon": "ofir-icons/kv.svg", "tint": true, "tile": "#57a143", "color": "#ffffff" }
+    "kv": { "name": "KoalaVim", "icon": "ofir-icons/kv.svg", "tint": true, "tile": "#57a143", "color": "#ffffff" },
+    "ai": { "name": "AI", "icon": "ofir-icons/kv.svg", "tint": true, "tile": "#57a143", "color": "#ffffff", "run": ["kv", "--ai", "--prompt"] }
   }
 }
