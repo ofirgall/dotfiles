@@ -94,3 +94,24 @@ describe("makeEzJobs", () => {
     expect(tried).toEqual(["ez", "/h/.cargo/bin/ez"]);
   });
 });
+
+describe("makeEzJobs watch failures", () => {
+  test("a watch that fails waits for the sleep instead of spinning", async () => {
+    let loads = 0, sleeps = 0, wake;
+    const exec = async () => { loads++; return { code: 0, stdout: JSON.stringify({ dir: "/missing", jobs: [] }) }; };
+    const ez = makeEzJobs({
+      exec, watchFolder: () => Promise.reject(new Error("no such folder")), notify: () => {}, home: "/h",
+      sleep: () => { sleeps++; return new Promise((r) => { wake = r; }); },
+      shared: () => [], setShared: () => {}, changed: () => {},
+    });
+    ez.run();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    // Only the first load ran; the pass is parked on its one sleep.
+    expect(loads).toBe(1);
+    expect(sleeps).toBe(1);
+    wake();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(loads).toBe(2);
+    expect(sleeps).toBe(2);
+  });
+});

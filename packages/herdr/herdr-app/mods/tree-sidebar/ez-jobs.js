@@ -92,9 +92,14 @@ export function makeEzJobs({ exec, watchFolder, notify, home, sleep, shared, set
       // The first time ever, what's already finished is old news; after that SEEN_KEY knows.
       apply(first, shared(SEEN_KEY) === undefined || shared(SEEN_KEY) === null);
       for (;;) {
+        // One sleep per pass. A watch that fails (jobs/ not made yet: ez never ran a job) waits the
+        // full minute instead of ending the pass, else the loop spins and floods the host task limit.
+        const tick = sleep(60_000);
         let watch = null;
         try { watch = watchFolder(first.dir); } catch {}
-        await Promise.race([watch ?? sleep(60_000), sleep(60_000)].map((p) => Promise.resolve(p).catch(() => {})));
+        const changedOrFailed = watch ? Promise.resolve(watch).then(() => true, () => false) : Promise.resolve(false);
+        const fired = await Promise.race([changedOrFailed, tick.then(() => null, () => null)]);
+        if (fired === false) await Promise.resolve(tick).catch(() => {});
         watch?.cancel?.();
         apply(await load(), false);
       }
