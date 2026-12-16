@@ -241,7 +241,7 @@ function reviewRow(t, cfg, a, ctx, corner = 0) {
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
     // A press may start dragging its tab onto another space's card (main.js pressAgent).
-    .on_mouse_down("left", () => ctx.pressAgent?.(a))
+    .on_mouse_down("left", (_e, cx) => ctx.pressAgent?.(a, cx))
     .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
     .child(focusFill(a, cfg.colors.focused_row || alpha(focusColor, 0.1), cfg.focused_row_style === "fade", cfg.focused_row_fade, corner))
     .child(head);
@@ -313,7 +313,7 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .on_click(() => ctx.focusAgent(a.address))
     .on_mouse_down("right", (_e, cx) => ctx.agentMenu(a, cx))
     // A press may start dragging its tab onto another space's card (main.js pressAgent).
-    .on_mouse_down("left", () => ctx.pressAgent?.(a))
+    .on_mouse_down("left", (_e, cx) => ctx.pressAgent?.(a, cx))
     // Dragged over, its tab's place among the space's tabs (main.js hoverAgent): the rows reorder.
     .on_mouse_move((e, cx) => ctx.moveAgent?.(a, e, cx))
     .when(!a.ghost && ctx.draggedTab != null && ctx.draggedTab === a.tab, (el) => el.opacity(0.45))
@@ -364,11 +364,11 @@ function prLinked(t, cfg, pr, p) {
     sub: spaceName(a.space),
     status: statusColor(t, cfg.colors, a.status),
     mark: statusMark(t, cfg, a.status, 11, `pr-card-${a.address}`, cfg.text_sizes.check),
-    onClick: () => p.focusAgent(a.address),
+    onClick: (cx) => p.focusAgent(a.address, cx),
   }));
   if (rows.length) return rows;
   return entry.spaces.map((id) => p.spaces.find((s) => s.id === id)).filter(Boolean).map((s) => ({
-    label: s.name, sub: null, status: null, onClick: () => p.focusSpace(s.id),
+    label: s.name, sub: null, status: null, onClick: (cx) => p.focusSpace(s.id, cx),
   }));
 }
 

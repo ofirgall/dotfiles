@@ -9,7 +9,7 @@ import { spaces, agents, theme, props, exec, window, notify, checking, run, shar
 import { makeDoc } from "./doc.js";
 import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
 import { fitHeight } from "./fit.js";
-import { makeHover } from "./hover.js";
+import { makeHover, keyDismiss } from "./hover.js";
 import { statusMark, STATUS_LOOK_KEY } from "./status-mark.js";
 import { slugFromRemote } from "./repos.js";
 import { prCard } from "./pr-card.js";
@@ -89,7 +89,9 @@ export default class PullRequests extends View {
     this.value = null; // the doc, as last read
     this.open = new Set(); // PR urls whose checks are listed (not persisted)
     this.scroll = ScrollHandle.new();
-    this.hover = makeHover({ sleep: (ms, cx) => cx.sleep(ms) });
+    this.hover = makeHover({ sleep: (ms, cx) => cx.sleep(ms), onEnter: (cx) => this.keyDismiss.arm(cx) });
+    // Any key press closes the open card (host call nextKeyPress, absent on an older app): asked for when the pointer enters a row.
+    this.keyDismiss = keyDismiss({ nextKey: () => herdr.nextKeyPress?.(), close: () => this.hover.close(), open: () => Boolean(this.hover.shown) });
     this.me = "pr-" + Math.random().toString(36).slice(2, 10);
     if (checking()) return;
     this.doc = makeDoc({ exec });
@@ -213,13 +215,13 @@ export default class PullRequests extends View {
         sub: a.space_name || "",
         status: shared(STATUS_LOOK_KEY)?.colors?.[a.status] || t[a.status] || t.unknown,
         mark: agentMark(t, a),
-        onClick: () => run("agent.focus", { terminal: address }),
+        onClick: (cx) => { this.hover.close(); cx?.notify(); run("agent.focus", { terminal: address }); },
       });
     }
     if (out.length) return out;
     for (const id of entry?.spaces ?? []) {
       const s = spaces().find((x) => x.id === id);
-      if (s) out.push({ label: s.name, sub: "", status: t.idle, onClick: () => run("space.select", { id }) });
+      if (s) out.push({ label: s.name, sub: "", status: t.idle, onClick: (cx) => { this.hover.close(); cx?.notify(); run("space.select", { id }); } });
     }
     if (out.length || !pr.branch || pr.merged_at) return out;
     // Nobody works on the branch: a workspace on it (ez-worktree shows the checkout that has it,
@@ -263,6 +265,7 @@ export default class PullRequests extends View {
     const row = h_flex().id("pr-" + slug + "#" + pr.number).h(22).flex_none().pl(18).pr(8).gap(6).items_center().text_size(12)
       .cursor_pointer().hover((s) => s.bg(t.hover)).rounded(5)
       .on_mouse_down("left", () => this.hover.close())
+      .on_mouse_down("right", () => this.hover.close())
       .on_click((_e, cx) => cx.open_url(pr.url))
       .child(div().flex_none().text_color(dim ? t.dim : c.id).child((pr.draft ? GLYPHS.draft : "") + "#" + pr.number))
       .child(div().flex_1().min_w(0).truncate().text_color(dim ? t.dim : t.muted).child(pr.branch || pr.title))
@@ -371,7 +374,9 @@ export default class PullRequests extends View {
         .child("Pull requests")
         .when(collapsed && slugs.length > 0, (el) => el.child(div().flex_none().text_color(t.dim)
           .child(String(slugs.reduce((n, s) => n + repos[s].open.length, 0))))))
-      .when(!collapsed, (el) => el.child(v_flex().flex_1().min_h(0).px(8).overflow_y_scrollbar().mode(this.overflow ? "always" : "scrolling").track_scroll(this.scroll)
+      // Named: an unnamed scroll list is numbered by draw order, so a card opening or closing renamed it,
+      // every row in it lost its state, and a press that closed a card never became a click.
+      .when(!collapsed, (el) => el.child(v_flex().id(`${this.me}-list`).flex_1().min_h(0).px(8).overflow_y_scrollbar().mode(this.overflow ? "always" : "scrolling").track_scroll(this.scroll)
         // Measured at its natural height, even when the block is smaller and it scrolls.
         .child(v_flex().id("pr-content").flex_none().pb(10)
           .on_size_change((size, cx) => {

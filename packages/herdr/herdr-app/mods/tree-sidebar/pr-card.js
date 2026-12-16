@@ -261,6 +261,7 @@ export function prCard(t, c, pr, opts) {
     .w(armed ? WIDTH : 0).opacity(armed ? 1 : 0)
     .transition("width", UNROLL).transition("opacity", FADE)
     .on_hover((hovered, cx) => hover("card", hovered, cx))
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation()) // a press on the card is not a press on the row under it
     .child(body(t, c, pr, opts).flex_none());
   // The side popup sits beside the card, top-aligned, and unrolls from the card's edge the way the
   // card does from its trigger. Not a popup of its own: a nested popup counted in the card's

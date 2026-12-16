@@ -131,6 +131,17 @@ latest unresolved review comment; and the agents on the PR's branch. Click an ag
 but a space on that branch, the space is listed and a click selects it. Sections the data lacks are left out.
 The card and the agent card share one hover controller, so at most one is open; a press closes it.
 
+### Dismissing hover cards
+
+Every hover card (agent, space, PR, "+N more" and its inner agent cards) closes on: a left or right press on a row,
+space or PR (on mouse down, `closeCards()` in `main.js`); choosing an agent, space, tab or forked chat inside a card;
+and any key press in the app, shortcuts included, a lone modifier excepted. Copy rows and "Last turn" keep the card
+open (the card swallows a left press, so it never reaches the row under it). `hover.js` remembers every row under
+the pointer then (a PR's `#N` lies inside its space's or agent's row): each stays closed until the pointer leaves
+it and comes back, so a nudge of the mouse while typing does not reopen a card. Keys come from the fork's `herdr.nextKeyPress?.()` (a one-shot promise,
+asked for when the pointer enters a row, one wait per mod, `keyDismiss` in `hover.js`); on an older app it is absent
+and only the click half works.
+
 Data: the `ofir.pull-requests` doc the pull-requests mod writes (body, diff size, reviewers and comment come from
 its details poll, so a PR may lack them until its next details fetch). Colors follow the layout's pull-requests
 block `colors`. Who works on a branch is built from the git checks and also published as the shared value

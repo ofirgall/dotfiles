@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { makeHover } from "../hover.js";
+import { makeHover, keyDismiss } from "../hover.js";
 
 // A fake clock: sleep(ms) resolves when advance() passes its due time.
 function rig(opts = {}) {
@@ -158,5 +158,141 @@ describe("makeHover", () => {
       expect(hover.shown).toBeNull();
       expect(hover.detail).toBeNull();
     });
+  });
+});
+
+describe("dismissal", () => {
+  const open = async (hover, cx, advance, key = "a") => { hover.over(key, "row", true, cx); await advance(300); };
+
+  test("a repeated entered after close() stays closed; leaving and returning opens", async () => {
+    const { hover, cx, advance } = rig();
+    await open(hover, cx, advance);
+    hover.close();
+    hover.close(); // press, then its click: the dismissed row survives
+    hover.over("a", "row", true, cx);
+    await advance(1000);
+    expect(hover.shown).toBeNull();
+    hover.over("a", "row", false, cx);
+    hover.over("a", "row", true, cx);
+    await advance(300);
+    expect(hover.shown).toBe("a");
+  });
+
+  test("a press inside the card: the next row opens its own card, not the closed one", async () => {
+    const { hover, cx, advance } = rig();
+    await open(hover, cx, advance);
+    hover.over("a", "row", false, cx);
+    hover.over("a", "card", true, cx);
+    hover.close();
+    hover.over("a", "card", false, cx);
+    hover.over("b", "row", true, cx);
+    await advance(300);
+    expect(hover.shown).toBe("b");
+  });
+
+  test("nested rows (a PR token in its space's row) are dismissed together, whichever re-enters first", async () => {
+    for (const order of [["space", "pr"], ["pr", "space"]]) {
+      const { hover, cx, advance } = rig();
+      hover.over("space", "row", true, cx);
+      await open(hover, cx, advance, "pr");
+      expect(hover.shown).toBe("pr");
+      hover.close();
+      for (const key of order) hover.over(key, "row", true, cx);
+      await advance(1000);
+      expect(hover.shown).toBeNull();
+      // Off the token and back on it, still inside the space's row: the token's card opens.
+      hover.over("pr", "row", false, cx);
+      hover.over("pr", "row", true, cx);
+      await advance(300);
+      expect(hover.shown).toBe("pr");
+    }
+  });
+
+  test("another row opens its card while the first stays dismissed until left", async () => {
+    const { hover, cx, advance } = rig();
+    await open(hover, cx, advance);
+    hover.close();
+    await open(hover, cx, advance, "b");
+    expect(hover.shown).toBe("b");
+  });
+
+  test("close() before the card opens keeps it closed", async () => {
+    const { hover, cx, advance } = rig();
+    hover.over("a", "row", true, cx);
+    await advance(100);
+    hover.close();
+    await advance(1000);
+    expect(hover.shown).toBeNull();
+    hover.over("a", "row", true, cx);
+    await advance(1000);
+    expect(hover.shown).toBeNull();
+  });
+});
+
+describe("keyDismiss", () => {
+  // A host whose nextKey() resolves all outstanding waits on press().
+  function host(opts = {}) {
+    let waits = [];
+    let calls = 0;
+    const nextKey = () => { calls++; return new Promise((res, rej) => waits.push({ res, rej })); };
+    const { hover, cx, advance } = rig({ onEnter: (cx) => keys.arm(cx) });
+    const keys = keyDismiss({ nextKey: opts.absent ? undefined : nextKey, close: () => hover.close(), open: () => Boolean(hover.shown) });
+    const press = async () => { const w = waits; waits = []; w.forEach((x) => x.res(null)); await advance(0); };
+    return { hover, cx, advance, press, calls: () => calls, reject: async () => { waits.forEach((x) => x.rej(new Error("cancelled"))); waits = []; await advance(0); } };
+  }
+
+  test("a key closes the open card, redrawing once; a burst is one close and one wait", async () => {
+    const h = host();
+    h.hover.over("a", "row", true, h.cx);
+    h.hover.over("a", "row", false, h.cx);
+    h.hover.over("a", "row", true, h.cx);
+    h.hover.over("b", "row", true, h.cx);
+    expect(h.calls()).toBe(1);
+    await h.advance(300);
+    expect(h.hover.shown).toBe("b");
+    const n = h.cx.notified;
+    for (let i = 0; i < 10; i++) await h.press();
+    expect(h.hover.shown).toBeNull();
+    expect(h.cx.notified).toBe(n + 1);
+    expect(h.calls()).toBe(1);
+    // the dismissed row's re-entry does not arm again, and stays closed
+    h.hover.over("b", "row", true, h.cx);
+    await h.advance(1000);
+    expect(h.calls()).toBe(1);
+    expect(h.hover.shown).toBeNull();
+  });
+
+  test("a key cancels a card that is only pending, with no redraw", async () => {
+    const h = host();
+    h.hover.over("a", "row", true, h.cx);
+    await h.advance(100);
+    const n = h.cx.notified;
+    await h.press();
+    await h.advance(1000);
+    expect(h.hover.shown).toBeNull();
+    expect(h.cx.notified).toBe(n);
+  });
+
+  test("entering a row after a key arms a new wait", async () => {
+    const h = host();
+    h.hover.over("a", "row", true, h.cx);
+    await h.press();
+    h.hover.over("b", "row", true, h.cx);
+    expect(h.calls()).toBe(2);
+  });
+
+  test("a rejected wait neither throws nor sticks", async () => {
+    const h = host();
+    h.hover.over("a", "row", true, h.cx);
+    await h.reject();
+    h.hover.over("b", "row", true, h.cx);
+    expect(h.calls()).toBe(2);
+  });
+
+  test("an app without the call is a no-op", async () => {
+    const h = host({ absent: true });
+    h.hover.over("a", "row", true, h.cx);
+    await h.advance(300);
+    expect(h.hover.shown).toBe("a");
   });
 });

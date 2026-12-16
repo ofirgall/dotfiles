@@ -9,12 +9,19 @@
 // of the card ("spot") to open it (or switch to it), cross onto the popup ("panel") to keep it;
 // it closes `detailCloseMs` after the pointer left both, time enough to cross the card. The popup lies
 // outside the card, so being on it counts as being on the card ("side").
+//
+// close() (a press or key) dismisses the rows under the pointer: each stays closed until the pointer
+// leaves it. Rows, as a PR's token lies inside its space's or agent's row. The host drops a hover exit made by a press or key while the pointer is still
+// inside, so a second "entered" for the same row means nothing, and a pointer moved a little must
+// not reopen the card. `onEnter(cx)` (optional) runs when the pointer enters a row that may open.
 
-export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, detailMs = 150, detailCloseMs = 350, blocked = () => false }) {
+export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, detailMs = 150, detailCloseMs = 350, blocked = () => false, onEnter }) {
   const over = { row: null, card: null, side: null };
   const on = { spot: null, panel: null };
   let timer = 0;
   let dtimer = 0;
+  const rows = new Set(); // every row the pointer is on (they nest; over.row is the last entered)
+  const dismissed = new Set(); // those of them close() closed
   const h = {
     shown: null, // the open card's key
     armed: false, // a frame after opening: the card's width/opacity transitions run
@@ -23,8 +30,17 @@ export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, d
 
     // The pointer entered or left `key`'s trigger ("row") or its open card ("card").
     over(key, part, hovered, cx) {
-      if (hovered) over[part] = key;
-      else if (over[part] === key) over[part] = null;
+      if (hovered) {
+        if (part === "row") {
+          rows.add(key);
+          if (dismissed.has(key)) return;
+        }
+        over[part] = key;
+        if (part === "row") onEnter?.(cx);
+      } else {
+        if (part === "row") { rows.delete(key); dismissed.delete(key); }
+        if (over[part] === key) over[part] = null;
+      }
       const want = over.side ?? over.card ?? over.row;
       const mine = ++timer;
       // `fn` gets the timer's own cx: the hover's is no longer valid by then.
@@ -78,8 +94,12 @@ export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, d
       });
     },
 
-    // A press: close now and cancel any pending open or close.
+    // A press or key: close now, cancel any pending open or close, and keep the rows under
+    // the pointer closed until it leaves them.
     close() {
+      for (const key of rows) dismissed.add(key);
+      over.row = over.card = over.side = null;
+      on.spot = on.panel = null;
       h.shown = null;
       h.armed = false;
       h.detail = null;
@@ -89,4 +109,28 @@ export function makeHover({ sleep, openMs = 300, switchMs = 120, closeMs = 80, d
     },
   };
   return h;
+}
+
+// Close on the next key press (the host's one-shot `nextKey()`, a promise; absent on an older app).
+// `arm(cx)` asks for it unless a wait is outstanding; `open()`: whether a card is shown; the
+// redraw only follows a card that was. One per mod, shared by its controllers.
+export function keyDismiss({ nextKey, close, open }) {
+  let waiting = false;
+  return {
+    arm(cx) {
+      if (waiting) return;
+      let p;
+      try { p = nextKey?.(); } catch { return; }
+      if (typeof p?.then !== "function") return;
+      waiting = true;
+      try {
+        cx.spawn(async (cx) => {
+          try { await p; } catch { return; } finally { waiting = false; }
+          const was = open();
+          close();
+          if (was) cx.notify();
+        });
+      } catch { waiting = false; }
+    },
+  };
 }

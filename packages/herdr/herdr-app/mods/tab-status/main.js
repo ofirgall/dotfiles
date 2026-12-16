@@ -135,18 +135,47 @@ export default class Tabs extends View {
 
   // The tab preview opens after the pointer rests on a tab, and closes a moment after it leaves
   // both the tab and the card. While it's open, web panes hide: their pages draw above the app.
+  // A key press or a press on the tab closes it (dismissPreview), and it stays closed until the pointer leaves the tab.
   hoverTabChanged(id, on, cx) {
     if (on) {
+      if (this.dismissedTab === id) return; // the pointer moved a little, it never left
+      this.dismissedTab = null;
       this.overTab = id;
+      this.armKey(cx);
       if (this.previewTab) { this.showPreview(id, cx); return; }
       cx.spawn(async (acx) => {
         await acx.sleep(PREVIEW_OPEN_MS);
         if (this.overTab === id) this.showPreview(id, acx);
       });
-    } else if (this.overTab === id) {
+    } else {
+      if (this.dismissedTab === id) this.dismissedTab = null;
+      if (this.overTab !== id) return;
       this.overTab = null;
       this.closeSoon(cx);
     }
+  }
+
+  // Waits for the next key press (our fork's nextKeyPress; absent on an older app), one wait at a
+  // time: as tree-sidebar/hover.js's keyDismiss.
+  armKey(cx) {
+    if (this.waitingKey) return;
+    const key = herdr.nextKeyPress?.();
+    if (!key) return;
+    this.waitingKey = true;
+    cx.spawn(async (acx) => {
+      try { await key; } catch { return; } finally { this.waitingKey = false; }
+      this.dismissPreview(acx);
+    });
+  }
+
+  dismissPreview(cx) {
+    if (this.overTab) this.dismissedTab = this.overTab;
+    this.overTab = null;
+    this.overCard = false;
+    if (!this.previewTab) return;
+    this.previewTab = null;
+    herdr.setWebCovered?.(false);
+    cx.notify();
   }
 
   showPreview(id, cx) {
@@ -225,20 +254,20 @@ export default class Tabs extends View {
         .on_hover((on, cx) => this.hoverTabChanged(c.id, on, cx))
         // First, so it paints under the tab's content.
         .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
+        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
         .on_mouse_up("left", () => {
           const from = this.pressed; this.pressed = null;
           if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
           else run("tab.select", { id: c.id });
         })
         // Middle click closes the tab, like a browser: on release over the tab it was pressed on.
-        .on_mouse_down("middle", (_e, cx) => { cx.stop_propagation(); this.middle = c.id; })
+        .on_mouse_down("middle", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); this.middle = c.id; })
         .on_mouse_up("middle", (_e, cx) => {
           cx.stop_propagation();
           const from = this.middle; this.middle = null;
           if (from === c.id) run("tab.close", { id: c.id });
         })
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         // The tab's position in its space, like the TUI's "1|" prefix.
         .child(em.keycap(`tab:${c.id}`, `em-tab-${c.id}`) ?? div().flex_none().text_color(c.active ? t.accent : t.dim).when(c.active, el => el.font_bold()).child(String(i + 1)))
         // A codediff review takes the program icon's place.

@@ -24,7 +24,7 @@ import { PR_DOC, prsByBranch, agentPrBranch, branchAgents } from "./pr-tokens.js
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
 import { parsePeek, tailCommand } from "./peek.js";
-import { makeHover } from "./hover.js";
+import { makeHover, keyDismiss } from "./hover.js";
 import { STATUS_LOOK_KEY } from "./status-mark.js";
 import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
@@ -191,10 +191,13 @@ export default class TreeSidebar extends View {
     this.peeks = new Map(); // agent address -> { key, peek, loading }: its hover card's transcript facts
     this.peekOpen = new Set(); // agent addresses whose hover card shows the last turn under the recap
     // The open hover card, agent (`agent:<address>`) or pull request (`pr:<id>`): one at a time.
-    this.hover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS, blocked: () => Boolean(this.dragTab) });
+    this.hover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS, blocked: () => Boolean(this.dragTab), onEnter: (cx) => this.keyDismiss.arm(cx) });
     // The agent hover cards inside the "+N more" card (a second sidebar): their own open state, so
     // opening one keeps that card open (this.hover holds it); being on one counts as being on it.
-    this.innerHover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS });
+    this.innerHover = makeHover({ sleep: (ms, cx) => this.sleep(ms, cx), openMs: PEEK_OPEN_MS, switchMs: PEEK_SWITCH_MS, closeMs: PEEK_CLOSE_MS, onEnter: (cx) => this.keyDismiss.arm(cx) });
+    // Any key press closes the open card (host call nextKeyPress, absent on an older app): asked for
+    // when the pointer enters a row, one wait for both controllers.
+    this.keyDismiss = keyDismiss({ nextKey: () => herdr.nextKeyPress?.(), close: () => this.closeCards(), open: () => Boolean(this.hover.shown || this.innerHover.shown) });
     this.branchKey = null; // the last published tree-sidebar.branch-agents, as JSON
     this.doc = makeDoc({ exec });
     this.machines = [];
@@ -416,11 +419,19 @@ export default class TreeSidebar extends View {
     run(name, args);
   }
 
-  pressAgent(a) {
+  // A press or a choice closes every open hover card (both controllers) and keeps the row under the pointer closed.
+  closeCards(cx) {
+    const open = Boolean(this.hover.shown || this.innerHover.shown);
+    this.hover.close();
+    this.innerHover.close();
+    if (open) cx?.notify();
+  }
+
+  pressAgent(a, cx) {
     this.dragTab = a.tab ? { tab: a.tab, address: a.address, space: a.space } : null;
     this.tabOver = null; this.tabSlot = null; this.overSlot = null; this.swapLock = null; this.lastDragLog = null; this.dragY = null;
     if (this.dragTab) this.dragLog(`press on ${a.paneName} (tab ${a.tab}) in space ${a.space}`);
-    this.hover.close(); // a press closes the hover card (a drag would carry it along)
+    this.closeCards(cx); // a press closes the hover card (a drag would carry it along)
     if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
   }
 
@@ -818,7 +829,8 @@ export default class TreeSidebar extends View {
     });
   }
 
-  menu(w) {
+  menu(w, cx) {
+    this.closeCards(cx);
     // A popup is as tall as its items; height is only the most.
     // term-menu: its worktree items go through ez (mods/ez-worktree).
     openOverlay({ mod: "term-menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: w.id } } });
@@ -827,6 +839,7 @@ export default class TreeSidebar extends View {
   // An agent row's right-click: the terminal menu (mods/term-menu), as right-clicking its pane would.
   agentMenu(a, cx) {
     cx?.stop_propagation();
+    this.closeCards(cx);
     openOverlay({ mod: "term-menu", kind: "popup", width: 270, height: 300, props: { tab: "pane", target: { pane: a.pane, terminal: a.address } } });
   }
 
@@ -954,7 +967,7 @@ export default class TreeSidebar extends View {
   // source, so through the person's shell; the tab's shell stays when it ends). A space on another
   // machine, or no on_new_space, gets a plain shell tab.
   newAgent(s, cx) {
-    this.hover.close();
+    this.closeCards();
     cx.spawn(async (cx) => {
       // Read again on each click: settings.json may have changed since.
       const line = (this.onNewSpace = await readOnNewSpace());
@@ -1186,7 +1199,7 @@ export default class TreeSidebar extends View {
           drop: this.tabOver === s.id ? "nest" : this.dropMark(s, fromIndex),
           toggle: cfg.agent_children !== "off" && s.agents.length > 0 ? { expanded: s.expanded } : null,
           on: {
-            down: () => { this.pressed = s.id; this.over = s.id; this.under = false; this.dragTab = null; this.tabOver = null; },
+            down: (_e, cx) => { this.closeCards(cx); this.pressed = s.id; this.over = s.id; this.under = false; this.dragTab = null; this.tabOver = null; },
             move: null,
             up: (_e, cx) => {
               if (this.dragTab) { this.releaseTab(s, cx); return; }
@@ -1196,7 +1209,7 @@ export default class TreeSidebar extends View {
               else if (from === s.id) run("space.select", { id: s.id });
               cx.notify();
             },
-            menu: () => this.menu(s),
+            menu: (_e, cx) => this.menu(s, cx),
             toggle: (_e, cx) => this.toggleExpanded(s, cx),
           },
         }).on_mouse_move((e, cx) => (this.dragTab ? this.hoverTab(s, cx, e) : this.hoverSpace(s, e, cx))), row.key]);
@@ -1226,7 +1239,7 @@ export default class TreeSidebar extends View {
         faded: this.tabOver !== null && this.dragTab?.tab === a.tab,
         drop: space && this.tabOver === space.id ? "nest" : null,
         on: {
-          down: () => this.pressAgent(a),
+          down: (_e, cx) => this.pressAgent(a, cx),
           up: (_e, cx) => { if (this.dragTab && space) this.releaseTab(space, cx); },
           click: () => this.focusAgent(a.address), menu: (_e, cx) => this.agentMenu(a, cx),
         },
@@ -1284,7 +1297,7 @@ export default class TreeSidebar extends View {
       watched: ((set) => (id) => set.has(id))(watchedSpaces(shared(NOTIFY_KEY), panes(), spaces())),
       focusAgent: (address) => this.focusAgent(address),
       agentMenu: (a, cx) => this.agentMenu(a, cx),
-      pressAgent: (a) => this.pressAgent(a),
+      pressAgent: (a, cx) => this.pressAgent(a, cx),
       moveAgent: (a, e, cx) => this.hoverAgent(a, e, cx),
       // The tab being dragged (reordered in its space, or over another space): its rows outlined,
       // where they are drawn now (the rows arriving in the other space, not those leaving).
@@ -1295,8 +1308,8 @@ export default class TreeSidebar extends View {
         hover: this.hover,
         branches: this.branchMap(),
         agents: agents(), spaces: spaces(), terminals: terminals(),
-        focusAgent: (address) => run("agent.focus", { terminal: address }),
-        focusSpace: (id) => run("space.select", { id }),
+        focusAgent: (address, cx) => { this.closeCards(cx); run("agent.focus", { terminal: address }); },
+        focusSpace: (id, cx) => { this.closeCards(cx); run("space.select", { id }); },
       },
       // The header +'s tooltip: what it runs (settings.json's on_new_space).
       newAgentTip: this.onNewSpace ? `New agent: ${this.onNewSpace}` : "New tab",
@@ -1305,7 +1318,7 @@ export default class TreeSidebar extends View {
         of: (n) => ({
           armed: this.hover.armed, home: home(), copy, tabs: plainTabs(n),
           parent: n.depth > 0 && n.parent ? spaceById.get(n.parent)?.name ?? null : null,
-          selectTab: (id) => { this.hover.close(); run("space.select", { id: n.id }); run("tab.select", { id }); },
+          selectTab: (id, cx) => { this.closeCards(cx); run("space.select", { id: n.id }); run("tab.select", { id }); },
         }),
         isOpen: (n) => this.hover.shown === `space:${n.id}`,
         hover: (n, part, hovered, cx) => this.hover.over(`space:${n.id}`, part, hovered, cx),
@@ -1334,7 +1347,7 @@ export default class TreeSidebar extends View {
           drop: this.dropMark(s, fromIndex),
           tabDrop: this.tabOver === s.id,
           // An agent row's press (pressAgent) reaches the card too: it starts a tab drag, not a space drag.
-          down: () => { if (this.dragTab) return; this.pressed = s.id; this.over = s.id; this.under = false; },
+          down: (_e, cx) => { this.closeCards(cx); if (this.dragTab) return; this.pressed = s.id; this.over = s.id; this.under = false; },
           move: (e, cx) => (this.dragTab ? this.hoverTab(s, cx, e) : this.hoverSpace(s, e, cx)),
           up: (_e, cx) => {
             if (this.dragTab) { this.releaseTab(s, cx); return; }
@@ -1344,7 +1357,7 @@ export default class TreeSidebar extends View {
             else if (from === s.id) run("space.select", { id: s.id });
             cx.notify();
           },
-          menu: () => this.menu(s),
+          menu: (_e, cx) => this.menu(s, cx),
           toggle: (_e, cx) => this.toggleExpanded(s, cx),
           minimize: (_e, cx) => this.toggleMinimized(s.id, cx),
           newAgent: (_e, cx) => this.newAgent(s, cx),
@@ -1566,7 +1579,9 @@ export default class TreeSidebar extends View {
       .when(collapsed, el => el.child(h_flex().h(22).flex_none().items_center().justify_center().text_size(11).text_color(t.dim)
         .child(div().id("space-new").size(20).flex_none().flex().items_center().justify_center().rounded(5).hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new")).child(svg("mods/workspace-chrome/plus.svg").size(12)))))
-      .child(v_flex().flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      // Named: an unnamed scroll list is numbered by draw order, so a card opening or closing renamed it,
+      // every row in it lost its state, and a press that closed a card never became a click.
+      .child(v_flex().id("tree-sidebar-list").flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
