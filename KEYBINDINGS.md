@@ -28,7 +28,8 @@ All keybindings are **Linux/Hyprland-native** — macOS achieves parity via a Ka
 | Super+p | Sticky window toggle |
 | Super+, / Super+. | Previous / next workspace |
 | Super+\` | Last workspace |
-| Super+Enter | Open terminal |
+| Super+Enter | New Herdr window (macOS) |
+| Super+Shift+Enter | Open terminal (Ghostty) |
 | Super+b | Open browser |
 | Super+r | App launcher (Raycast on macOS) |
 | Super+s | Screenshot region to clipboard |

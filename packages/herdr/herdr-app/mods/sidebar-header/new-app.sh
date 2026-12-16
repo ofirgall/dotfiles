@@ -14,6 +14,9 @@ bin="$app/Contents/MacOS/Herdr"
 # A home is taken while an app answers on its socket.
 running() { HERDR_APP_HOME="$1" "$bin" status >/dev/null 2>&1; }
 
+# The main app isn't open: that is the new window (AeroSpace's cmd-enter runs this script).
+running "$main" || exec open -a "$app"
+
 n=2
 while running "$main-$n"; do n=$((n + 1)); done
 home="$main-$n"

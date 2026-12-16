@@ -128,8 +128,10 @@ cmd-ctrl-0 = 'exec-and-forget ~/.local/bin/aerospace-scripts move-to-group 10'
 # Move ALL windows (from all workspaces) to workspace 10 (Super+F12)
 cmd-f12 = 'exec-and-forget ~/.local/bin/aerospace-scripts move-all-windows-to-group 10'
 
-# Open terminal (Super+Enter)
-cmd-enter = "exec-and-forget osascript -e 'tell application \"Ghostty\" to new window'"
+# New Herdr window on the same terminals (Super+Enter): the main app, or one more (Herdr 2, 3, ...)
+# when it is already open. Ghostty terminal (Super+Shift+Enter).
+cmd-enter = 'exec-and-forget sh ~/.config/herdr-app/mods/sidebar-header/new-app.sh'
+cmd-shift-enter = "exec-and-forget osascript -e 'tell application \"Ghostty\" to new window'"
 
 # Open browser (Super+b: Default, Super+Shift+b: Profile 1, Super+Alt+b: Profile 2 → YouTube)
 # Saves mouse workspace before launch so move-to-cursor-monitor uses it instead of
