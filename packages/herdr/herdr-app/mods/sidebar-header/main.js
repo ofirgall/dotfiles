@@ -2,7 +2,7 @@
 // keybinds button and a button that opens one more Herdr app on the same terminals, between search and the toggle.
 import { View, div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { theme, run, window, shared, setShared, layout, exec, appHome, notify } from "herdr";
+import { theme, run, window, shared, setShared, layout, exec, appHome, home, notify, setWindowTitle, openOverlay, readTextFile } from "herdr";
 
 const ICONS = "mods/workspace-chrome";
 const OWN = "mods/sidebar-header";
@@ -16,6 +16,17 @@ function find(node, id) {
   return null;
 }
 
+// Any home but the main one names its window, so Raycast's window switcher, Mission Control and the
+// header tell the apps apart: ~/.config/herdr-app-2 is "Herdr 2", a sandbox's /var/tmp/herdr-app-em/home
+// is "Herdr em" (a folder named home goes by its parent's name). The main home stays "Herdr".
+const norm = (p) => p.replace(/\\/g, "/").replace(/\/+$/, "");
+const homeDir = norm(appHome());
+const parts = homeDir.split("/");
+const folder = parts.at(-1) === "home" ? parts.at(-2) : parts.at(-1);
+const suffix = homeDir === `${norm(home())}/.config/herdr-app` ? null : folder.replace(/^herdr-app-?/, "") || folder;
+const NAME = suffix ? `Herdr ${suffix}` : "Herdr";
+let titled = false;
+
 // The sidebar's rail goes by its width, as in workspace-chrome.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
@@ -25,6 +36,16 @@ function toggleSidebar() {
   if (!narrow()) setShared("sidebar.width", width);
   setShared("sidebar.collapsed", !narrow());
   run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+}
+
+// The New space dialog (mods/new-space) on the shown space's machine; a plain space.new where that
+// mod isn't installed, so the + keeps working before it is deployed.
+function newSpace() {
+  const plain = () => run("space.new");
+  readTextFile(`${appHome()}/mods/new-space/mod.json`).then(
+    (f) => (f ? openOverlay({ mod: "new-space", kind: "dialog", width: 760, height: 600 }) : plain()),
+    plain,
+  );
 }
 
 function openAnotherApp() {
@@ -41,12 +62,13 @@ export default class SidebarHeader extends View {
       .tooltip(tip).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
   render() {
+    if (!titled && suffix) { setWindowTitle(NAME); titled = true; }
     const t = theme();
     const collapsed = narrow();
     return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(2).items_center().text_size(12.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !window()?.buttons_hidden && !collapsed, el => el.pl(76))
-      .when(!collapsed, el => el.child(h_flex().flex_1().gap(7).items_center().child(image("frame/welcome/herdr.png").size(16).rounded(4)).child(div().font_semibold().text_color(t.foreground).child("Herdr"))))
-      .when(!collapsed, el => el.child(this.button("space-new", "New space", svg(`${ICONS}/plus.svg`).size(12), () => run("space.new"))))
+      .when(!collapsed, el => el.child(h_flex().flex_1().gap(7).items_center().child(image("frame/welcome/herdr.png").size(16).rounded(4)).child(div().font_semibold().text_color(t.foreground).child(NAME))))
+      .when(!collapsed, el => el.child(this.button("space-new", "New space… (⌘N makes one at once)", svg(`${ICONS}/plus.svg`).size(12), newSpace)))
       .when(!collapsed, el => el.child(this.button("search", "Search", svg(`${ICONS}/search.svg`).size(13), () => run("mod.open", { name: "picker" }))))
       .when(!collapsed, el => el.child(this.button("keybinds", "Keybinds (Alt-F1)", svg(`${OWN}/icons/help.svg`).size(13), () => run("mod.open", { name: "keybinds" }))))
       .when(!collapsed, el => el.child(this.button("new-app", "Open another Herdr window on these terminals", svg(`${OWN}/icons/window-plus.svg`).size(13), openAnotherApp)))
