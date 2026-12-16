@@ -398,6 +398,16 @@
           }
         },
         {
+          "id": "new-tab",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "new-tab"
+          }
+        },
+        {
           "id": "copy-mode",
           "type": "block",
           "size": {

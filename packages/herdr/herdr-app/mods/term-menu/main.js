@@ -77,7 +77,7 @@ function items(p, git) {
     case "tab":
       return [
         ["Rename", "tab.rename", { id: tg.id }],
-        ["New tab", `tree-sidebar.new-tab:${tg.id}`, {}],
+        ["New tab", `new-tab.here:${tg.id}`, {}],
         ["Close", "tab.close", { id: tg.id }],
       ];
     case "space":
@@ -102,7 +102,7 @@ function items(p, git) {
 
 function menuIcon(command, args) {
   if (command === "copy") return "mods/term-menu/copy.svg";
-  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") || command.startsWith("tree-sidebar.new-tab") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
+  const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") || command.startsWith("new-tab.here") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
   return `mods/workspace-chrome/${name}.svg`;
 }
 

@@ -14,7 +14,7 @@ import { resolveProps } from "./props.js";
 import { agentClick } from "./zoom-keep.js";
 import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows, nestSpaces } from "./tree.js";
-import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting, newTabPlan, newTabFolder } from "./worktree-spaces.js";
+import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting } from "./worktree-spaces.js";
 import { jumpNumbers, agentLabels } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
@@ -302,34 +302,6 @@ export default class TreeSidebar extends View {
     }
     const key = JSON.stringify(out);
     if (key !== this.detectedKey) { this.detectedKey = key; setShared(DETECTED_KEY, out); }
-  }
-
-  // tree-sidebar.new-tab[:<tab>] (cmd-t, the tab menu's "New tab"): tab.new beside `tab` (default:
-  // the focused one), opened in the worktree its agent works in when that isn't the worktree of
-  // the folder plain tab.new would inherit (Claude's EnterWorktree leaves its process behind).
-  newTab(tabId, cx) {
-    const f = focused();
-    const tab = tabId ?? f?.tab ?? null;
-    const space = spaces().find((s) => (s.tabs ?? []).some((t) => t.id === tab)) ?? null;
-    const args = space ? { space: space.id } : {};
-    const plan = newTabPlan({ tab, pane: tab === f?.tab ? f?.pane : null, agents: agents(), panes: panes() });
-    if (!plan) { run("tab.new", args); return; }
-    cx.spawn(async () => {
-      let folder = null;
-      try {
-        const on = space?.machine ?? null;
-        const top = async (cwd) => {
-          if (!cwd) return null;
-          const r = await exec("git", ["rev-parse", "--show-toplevel"], { cwd, on, timeout: 3000 });
-          return r.code === 0 ? r.stdout.trim() || null : null;
-        };
-        const r = await hc(["get", plan.address, "--json"]);
-        const own = r.code === 0 ? programFolder(JSON.parse(r.stdout)) : "";
-        const [agentTop, paneTop] = await Promise.all([top(own), top(plan.cwd)]);
-        folder = newTabFolder(agentTop, paneTop);
-      } catch (e) { this.warn(`new tab: ${e.message ?? e}`); }
-      run("tab.new", folder ? { ...args, folder } : args);
-    });
   }
 
   // The menu's "Move to <space>": that tab's detected move, made now (auto mode or not).
@@ -1141,7 +1113,6 @@ export default class TreeSidebar extends View {
 
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
-    if (name === "new-tab" || name.startsWith("new-tab:")) { this.newTab(name.slice("new-tab:".length) || null, cx); return; }
     if (name.startsWith("toggle-minimize:")) { this.toggleMinimized(name.slice("toggle-minimize:".length), cx); return; }
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);

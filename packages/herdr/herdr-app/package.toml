@@ -187,6 +187,12 @@ src = "mods/resume"
 dst = "~/.config/herdr-app/mods/resume"
 poke = true
 
+# cmd-t: a new tab in the worktree the agent works in; its own mod so it works with the sidebar hidden.
+[[files]]
+src = "mods/new-tab"
+dst = "~/.config/herdr-app/mods/new-tab"
+poke = true
+
 [[files]]
 src = "mods/auto-rename"
 dst = "~/.config/herdr-app/mods/auto-rename"
