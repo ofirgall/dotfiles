@@ -67,6 +67,14 @@ function items(p, git) {
                 : ["Send right-clicks to pane", "terminal.right_click", { terminal: term.address, to: "program" }],
             ]
           : []),
+        // A Claude chat forks (mods/fork): into a new tab of its space, or a split beside it.
+        ...((() => { console.log(`fork: term-menu for ${tg.terminal}: ${term ? (term.labels?.["claude.transcript"] ? "a Claude chat, fork items shown" : "no claude.transcript label, no fork items") : "terminal not found"}`); return []; })()),
+        ...(term?.labels?.["claude.transcript"] && !term.address.includes("/")
+          ? [
+              ["Fork chat", `fork.tab:${term.address}`, {}],
+              ["Fork chat → split", `fork.split:${term.address}`, {}],
+            ]
+          : []),
         // The 4th entry colors part of the label: the target's name, in the sidebar's worktree blue.
         ...(detected?.label ? [[`Move to ${detected.label}`, `tree-sidebar.move-detected:${tabId}`, {}, { tail: detected.name ?? null }]] : []),
         ...(term ? [["Copy terminal id", "copy", { text: term.address }]] : []),
@@ -138,7 +146,10 @@ export default class Menu extends View {
       cx.write_to_clipboard(it[2].text);
       notify({ title: `Copied ${it[2].text}`, level: "success", timeout: 1500 });
     } else if (it[1] === "worktree") openOverlay({ mod: "ez-worktree", kind: "dialog", ...(it[2].action === "open" ? { width: 560, height: 480 } : { width: 440, height: 260 }), props: it[2] });
-    else run(it[1], it[2]);
+    else {
+      if (String(it[1]).startsWith("fork.")) console.log(`fork: term-menu runs ${it[1]}`);
+      run(it[1], it[2]);
+    }
   }
 
   render(cx) {

@@ -203,6 +203,13 @@ src = "mods/new-tab"
 dst = "~/.config/herdr-app/mods/new-tab"
 poke = true
 
+# Fork Claude chats (ctrl-b f, the agent menu, the fork-msg skill): launches forks and resumes
+# their linked chats; the lineage is herdr-transcript.sh's claude-forks.tsv.
+[[files]]
+src = "mods/fork"
+dst = "~/.config/herdr-app/mods/fork"
+poke = true
+
 [[files]]
 src = "mods/auto-rename"
 dst = "~/.config/herdr-app/mods/auto-rename"
@@ -233,6 +240,20 @@ poke = true
 src = "bin/ofir-link"
 dst = "~/.local/bin/ofir-link"
 when = 'not(os = "windows")'    # a bash script; Windows has no ofir-link yet
+
+# `herdr-fork [message]`: forks the calling Claude chat into a new tab (mods/fork); the fork-msg skill runs it.
+[[files]]
+src = "bin/herdr-fork"
+dst = "~/.local/bin/herdr-fork"
+when = 'not(os = "windows")'    # a bash script
+
+# /fork-msg <message>: fork this chat with a first message. Every Claude account's skills dir links to
+# ~/.claude/skills, so one link covers them all.
+# TODO(dots-migration): ship it with the package's [[skills]] once dotrobot has it (dotrobot change in progress).
+[[files]]
+src = "skill/fork-msg"
+dst = "~/.claude/skills/fork-msg"
+when = 'not(os = "windows")'    # herdr-fork is bash
 
 # Claude SessionStart, SubagentStart, Stop and PostToolUse(EnterWorktree|ExitWorktree) hook (registered in
 # agents/claude/claude/settings.json): publishes the transcript path and claude.cwd as

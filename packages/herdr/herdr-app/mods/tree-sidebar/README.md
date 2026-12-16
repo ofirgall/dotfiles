@@ -121,6 +121,12 @@ status and for how long, the model and context size, and the branch and folder. 
 status changes (`peek.js`, `render/peek-card.js`). An agent without a transcript, or on another machine, gets
 the title and the footer only. The card replaces the row's plain tooltip.
 
+A forked chat's card (forked by mods/fork: "Fork chat" on the agent menu, `ctrl-b f`, or the `/fork-msg` skill)
+shows "⑂ Forked from" with the chat it was forked from. A chat that has forks lists them under "⑂ N forks"
+(newest first, at most 8). A green dot marks a chat that is running. Click a link to focus that chat's terminal.
+If no terminal runs it, a new space opens in its folder and resumes it (`fork.open`). The lineage comes from
+`~/.local/state/herdr-app/claude-forks.tsv`, which the fork's SessionStart hook writes (`lineage.js`).
+
 ### PR hover card (cards style)
 
 Rest the pointer on a PR's `#N` token (on a space header or an agent row) for 300 ms to open the pull
@@ -185,7 +191,7 @@ which now focus agents.
 
 `main.js` (view, commands, activity wiring), `props.js` (defaults, validation), `tokens.js`, `tree.js`,
 `numbering.js`, `commands.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
-`reader.js`, `doc.js`, `peek.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
+`reader.js`, `doc.js`, `peek.js`, `lineage.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
 
 ## Review progress
 

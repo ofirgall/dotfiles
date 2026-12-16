@@ -165,6 +165,8 @@
     "ctrl-b ctrl-shift-e": "popup.read",
     "ctrl-b shift-r": "popup.reload",
     "ctrl-b r": "mod.open:resume",
+    "ctrl-b f": "fork.tab",
+    "ctrl-b shift-f": "fork.split",
     "ctrl-b d": "app.hide",
     "ctrl-space": "nvim-aware.extrakto",
     "ctrl-shift-space": "extrakto.open",

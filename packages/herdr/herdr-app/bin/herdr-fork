@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# herdr-fork [message...]: fork the calling Claude chat into a new tab of its herdr-app space, the
+# message (optional) as the fork's first prompt. Run by the fork-msg skill from inside the chat.
+# The chat is the caller's own session (CLAUDE_CODE_SESSION_ID under CLAUDE_CONFIG_DIR), handed to
+# mods/fork through fork-requests/<terminal>.json; it prints the fork's session id and terminal.
+set -euo pipefail
+
+# Steps also go to fork.log, beside the hook's and next to herdr-app.log's "fork:" lines.
+fork_log() { mkdir -p "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app"; printf '%s herdr-fork[%s]: %s\n' "$(date '+%F %T')" "${HC_TERMINAL_ID:-}" "$*" >> "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/fork.log"; }
+die() { fork_log "error: $*"; echo "herdr-fork: $*" >&2; exit 1; }
+
+[ -n "${HC_TERMINAL_ID:-}" ] || die "not in a herdr terminal: forking needs herdr-app"
+command -v herdr-app >/dev/null || die "herdr-app is not on PATH"
+command -v jq >/dev/null || die "jq is not on PATH"
+[ -n "${CLAUDE_CODE_SESSION_ID:-}" ] || die "not run from a Claude Code chat (no CLAUDE_CODE_SESSION_ID)"
+
+config=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+transcript=$(ls -t "$config"/projects/*/"$CLAUDE_CODE_SESSION_ID".jsonl 2>/dev/null | head -1 || true)
+[ -n "$transcript" ] || die "no transcript for session $CLAUDE_CODE_SESSION_ID under $config/projects"
+
+session=$(uuidgen | tr 'A-Z' 'a-z')
+fork_log "parent session $CLAUDE_CODE_SESSION_ID ($transcript), fork session $session, message: $*"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app"
+mkdir -p "$state/fork-requests"
+jq -n --arg m "$*" --arg s "$session" --arg t "$transcript" '{message: $m, session: $s, transcript: $t}' \
+  > "$state/fork-requests/$HC_TERMINAL_ID.json"
+
+live() { hc ls --json | jq -r '.terminals[] | select(.state == "live") | .address' | sort; }
+before=$(live)
+out=$(herdr-app do "fork.tab:$HC_TERMINAL_ID" 2>&1) || { rm -f "$state/fork-requests/$HC_TERMINAL_ID.json"; die "$out"; }
+fork_log "herdr-app do fork.tab:$HC_TERMINAL_ID: $(printf '%s' "$out" | tr -d '\n ')"
+
+# The fork's SessionStart hook labels its terminal with its transcript: look among the new terminals.
+terminal=""
+for _ in $(seq 1 40); do
+  for a in $(comm -13 <(printf '%s\n' "$before") <(live)); do
+    if hc get "$a" --json 2>/dev/null | jq -e --arg s "$session.jsonl" '(.labels["claude.transcript"] // "") | endswith($s)' >/dev/null; then
+      terminal=$a; break 2
+    fi
+  done
+  sleep 0.5
+done
+[ -n "$terminal" ] || die "the fork ($session) did not start within 20 s: look at the new tab"
+fork_log "fork running in $terminal"
+echo "forked: session $session, terminal $terminal (a new tab in this space)"

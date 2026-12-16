@@ -45,6 +45,29 @@ if [ "$event" = SessionStart ] && [ -n "$session" ]; then
   fi
 fi
 
+# A fork (mods/fork launches `claude --resume P --fork-session --session-id U` with these in its
+# env): record child, parent, time and both transcripts once, for the hover card's lineage. Only
+# the fork's own session counts: a /clear in it, or a claude started from its shell, inherits the
+# env with another session id.
+forked_from=""
+# Fork steps go to fork.log (stderr is closed above): why a fork was or was not recorded.
+fork_log() { printf '%s hook[%s]: %s\n' "$(date '+%F %T')" "${HC_TERMINAL_ID:-}" "$*" >> "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/fork.log" 2>/dev/null || true; }
+if [ -n "${HERDR_FORKED_FROM:-}" ]; then
+  fork_log "event=$event source=$source session=$session fork_session=${HERDR_FORK_SESSION:-} parent=$HERDR_FORKED_FROM transcript=$path"
+  [ "$session" = "${HERDR_FORK_SESSION:-}" ] || fork_log "not the fork's own session: no lineage row"
+fi
+if [ "$event" = SessionStart ] && [ -n "$session" ] && [ -n "${HERDR_FORKED_FROM:-}" ] && [ "$session" = "${HERDR_FORK_SESSION:-}" ]; then
+  forked_from=$HERDR_FORKED_FROM
+  state="${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app"
+  mkdir -p "$state" && touch "$state/claude-forks.tsv"
+  if ! grep -q "^$session	" "$state/claude-forks.tsv"; then
+    printf '%s\t%s\t%s000\t%s\t%s\n' "$session" "$forked_from" "$(date +%s)" "$path" "${HERDR_FORKED_FROM_TRANSCRIPT:-}" >> "$state/claude-forks.tsv"
+    fork_log "lineage row written: $session <- $forked_from"
+  else
+    fork_log "lineage row already there for $session"
+  fi
+fi
+
 run() {
   if command -v timeout >/dev/null 2>&1; then timeout 5 "$@"; else "$@"; fi
 }
@@ -52,6 +75,7 @@ run() {
 # A subagent's payload speaks for the subagent; the session's folder comes from the other events.
 set -- "claude.transcript=$path"
 [ -n "$cwd" ] && [ "$event" != SubagentStart ] && set -- "$@" "claude.cwd=$cwd"
+[ -n "$forked_from" ] && set -- "$@" "claude.forked_from=$forked_from"
 case "$source" in
   startup|resume|clear) set -- "$@" "claude.started=$(date +%s)000" ;;
 esac
