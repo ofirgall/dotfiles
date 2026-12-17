@@ -210,6 +210,51 @@ Inside a machine's section, spaces can be kept in named groups (kept in the `her
   counts): `tree-sidebar.new-group` (on the space's machine), `move-space-to-group` (opens "Move to group ›"),
   `toggle-group-collapse` and `toggle-group-minimize` (its group's; nothing in Ungrouped).
 
+## Chats
+
+The sidebar header's switch (Spaces | Chats, `sidebar-header`) sets the shared value `tree-sidebar.mode`
+(`"spaces"` default, `"chats"`); tree-sidebar reads it each render and keeps it in its own store, so the choice
+survives a restart. `tree-sidebar.toggle-mode` switches it from the keyboard (`cmd-shift-c` in `keys.json`).
+The narrow rail always shows Spaces.
+
+Chats mode lists conversations, not spaces, from the shared model (`agent-model/conversations.js` `build()`):
+running agents joined to fr's closed sessions (last 14 days, 10 per group, "Show N more" goes further back)
+by the terminal's `session`. One card per machine group, drawn like a space card: Pinned (`pins`), a card per
+repo (`repo`), your groups (`mine`), Archived (`fr`), and the cards of a machine that is away greyed (`offline`).
+A header band has the name and kind tag; a folded card (minimized group, Archived) reads "2 running · 3 closed";
+rows have a filled status mark and their ctrl+N number when running, a hollow dimmed mark and no number when
+closed; forks and nested chats hang on elbows.
+
+- **Numbers.** Running chats are numbered 1–10 in list order; `ctrl-N` (`tree-sidebar.agent-N`) and `agent.next`
+  follow them while Chats is shown.
+- **Click** a running chat to focus it; a closed one resumes: a new tab in the open space for its folder, else a new
+  space (`resume.js` `plan()`). When its worktree folder is gone, a dialog (`chat-dialog`) asks where the branch
+  should point (`worktreePlan()`), recreates the worktree and resumes in a new space under the repo's space.
+- **Hover card.** Rest on a row: title, number, status, machine, space and tab (the row does not show them), branch,
+  folder, model, messages, fork origin, the last prompt and reply (running local Claude chats), and the actions Open
+  or Resume, Pin, Rename, Move…, Archive.
+- **Menus.** Right-click a row (term-menu `chat`: the same actions, Move to group ›) or a card header (`chat-group`:
+  New group, Rename, Minimize/Restore, Move up/down, Delete). Renaming an automatic repo group makes it yours.
+- **Drag** a row: onto the right third of another row to nest it, onto the rest of a row to take its place (or unnest),
+  onto a card header to move it into that group. Across machines, or from a chat with no session, nothing drops.
+  The drag state is `drag.js`, shared with Spaces (`targets()` and the drop are the mode's).
+- **Archive.** Writes the mark, then closes the pane (a tab's last pane closes the tab, a space's last tab the
+  space); while the agent is working or blocked a dialog asks "Archive and close" first. A running chat always shows in
+  its group even when marked archived, and resuming one clears the mark.
+- **+** in a card starts an agent in the card's repo (a group of several repos asks which folder); the header's +
+  does so in the focused chat's repo. The header's search opens the resume dialog (fr across machines).
+- **Data.** fr per machine once a minute while Chats is shown (a refresh, then `date:<14d`), the fork lineage and the
+  `herdr.conversations` document (`docs/documents.md`) through that machine's core; the last answers are kept
+  per machine for when it is away. Every write is a compare-and-set of the `conversations-doc.js` writers.
+- **Pins.** The first Chats run on each machine moves `herdr.pinned` terminal labels into the document
+  (`migrated.pins`), once; the labels stay and are no longer read here.
+- **Handlers** (`tree-sidebar.<cmd>`): `toggle-mode`, `new-chat`, `fold-machine:<name>`,
+  `chat-action:<json>` (`{ a: "open" | "resume" | "pin" | "unpin" | "rename" | "move" | "archive" | "unarchive" | ..., r: row id, c: card id }`,
+  what the menus and dialogs send).
+
+Files: `chats-view.js` (the view's Chats methods), `chats-model.js`, `chats-data.js`, `chats-drag.js`, `drag.js`,
+`render/chat-card.js`. Tests are in `test/`: `bun test`.
+
 ## Keys
 
 The bindings live in `.local/keys.json` (shared into the installed home as `~/.config/herdr-app/keys.json`).
@@ -218,7 +263,8 @@ A mod command is `tree-sidebar.<name>`.
 | Key | Action |
 |---|---|
 | `ctrl-alt-1` ... `ctrl-alt-9`, `ctrl-alt-0` | `tree-sidebar.space-1` ... `space-9`, `space-0` (the tenth space), following the displayed jump numbers |
-| `ctrl-1` ... `ctrl-9` | `tree-sidebar.agent-1` ... `agent-9` (the numbered agents in the tree) |
+| `ctrl-1` ... `ctrl-9`, `ctrl-0` | `tree-sidebar.agent-1` ... `agent-9`, `agent-0` (the numbered agents in the tree; in Chats mode the numbered running chats, see Chats) |
+| `cmd-shift-c` | `tree-sidebar.toggle-mode` (Spaces / Chats) |
 | `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped) |
 | `ctrl-alt-.` / `ctrl-alt-,` | `space.next` / `space.prev` |
 | `ctrl-shift-.` / `ctrl-shift-,` | `tree-sidebar.move-space-down` / `move-space-up` (the focused space and its worktree group, even from one of its agents) |
@@ -233,7 +279,7 @@ which now focus agents.
 
 ## Files
 
-`main.js` (view, commands, activity wiring), `props.js` (defaults, validation), `tokens.js`, `tree.js`,
+`main.js` (view, commands, activity wiring), `chats-view.js`, `chats-model.js`, `chats-data.js`, `chats-drag.js`, `drag.js`, `props.js` (defaults, validation), `tokens.js`, `tree.js`,
 `numbering.js`, `commands.js`, `groups.js`, `glyphs.js` (shared with tab-status), `claude.js`, `shells.js`, `activity.js`,
 `reader.js`, `doc.js`, `peek.js`, `lineage.js`, `render/`. See `UPSTREAM.md`. Tests: `make test-mods`.
 

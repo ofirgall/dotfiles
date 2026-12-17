@@ -29,6 +29,7 @@ All keybindings are **Linux/Hyprland-native** — macOS achieves parity via a Ka
 | Super+, / Super+. | Previous / next workspace |
 | Super+\` | Last workspace |
 | Super+Enter | New Herdr window (macOS) |
+| Super+Shift+c | Herdr sidebar: toggle Spaces / Chats (`tree-sidebar.toggle-mode`) |
 | Super+Shift+Enter | Open terminal (Ghostty) |
 | Super+b | Open browser |
 | Super+r | App launcher (Raycast on macOS) |

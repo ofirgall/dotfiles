@@ -88,6 +88,7 @@
     "ctrl-alt-,": "space.prev",
     "ctrl->": "tree-sidebar.move-space-down",
     "ctrl-<": "tree-sidebar.move-space-up",
+    "cmd-shift-c": "tree-sidebar.toggle-mode",
     "ctrl-b -": "tree-sidebar.toggle-skip",
     "ctrl-b a": "tree-sidebar.toggle-subagents",
     "alt-shift-e": "pane.split:right",
