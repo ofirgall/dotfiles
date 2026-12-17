@@ -4,6 +4,7 @@
 # An empty url clears the link (a legacy ofir.link.<token> label too). Only http/https urls are accepted.
 # herdr.space-meta not written yet starts from the legacy ofir.space-meta (the create-only write is the
 # migration of agent-model/docs.js, so a racing window leads to a retry, not a lost copy).
+# A document whose v is higher than 1 is not written (exit 1). Unknown fields are kept.
 # ofir-link is a wrapper around this, kept for scripts that call the old name.
 usage() { echo "usage: herdr-link [--space <space-id>] <token> <url>" >&2; exit 2; }
 HC=${HC:-hc}
@@ -48,8 +49,15 @@ if not res["version"]:
         legacy = None
     if isinstance(legacy, dict):
         v = legacy
-if not isinstance(v, dict) or not isinstance(v.get("spaces"), dict):
+if not isinstance(v, dict):
     v = {"v": 1, "spaces": {}}
+# A document written by a newer version (higher v) is left alone.
+if isinstance(v.get("v"), (int, float)) and not isinstance(v.get("v"), bool) and v["v"] > 1:
+    sys.stderr.write("herdr-link: herdr.space-meta has v %s, newer than this herdr-link knows (1): not writing it\n" % v["v"])
+    sys.exit(3)
+if not isinstance(v.get("spaces"), dict):
+    v["spaces"] = {}  # other fields stay
+v.setdefault("v", 1)
 ent = v["spaces"].get(space)
 if not isinstance(ent, dict):
     ent = {}

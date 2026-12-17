@@ -25,6 +25,7 @@ import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks } from "./agent-model/links.js";
 import { makeDoc } from "./agent-model/hc-doc.js";
+import { guardDoc } from "./doc-guard.js";
 import { makeTools } from "./agent-model/tools.js";
 import { DOCS, pick, migrate } from "./agent-model/docs.js";
 import { prsByBranch, agentPrBranch, branchAgents } from "./agent-model/pull-requests.js";
@@ -1003,7 +1004,9 @@ export default class TreeSidebar extends View {
   // Every write of the shared space-meta.
   async updateMeta(fn) {
     await this.ensureMigrated();
-    return this.doc.update(META_DOC, fn);
+    // A document written by a newer version is left alone: the write is skipped and logged once.
+    this.guarded ??= guardDoc(this.doc, (name, v) => this.warn(`${name} has v ${v}, newer than this tree-sidebar knows: not writing it`));
+    return this.guarded.update(META_DOC, fn);
   }
 
   // Skip flags live in the shared doc: read it, then read again at each change anyone makes.

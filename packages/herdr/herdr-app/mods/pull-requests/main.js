@@ -7,6 +7,7 @@ import * as herdr from "herdr";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings, openOverlay } from "herdr";
 import { makeDoc } from "./agent-model/hc-doc.js";
+import { guardDoc } from "./doc-guard.js";
 import { makePoller, pollIntervalMs, slugFromRemote } from "./agent-model/pr-poller.js";
 import { fitHeight } from "./agent-model/pull-requests.js";
 import { DOCS, pick } from "./agent-model/docs.js";
@@ -103,7 +104,12 @@ export default class PullRequests extends View {
     this.me = "pr-" + Math.random().toString(36).slice(2, 10);
     if (checking()) return;
     this.doc = makeDoc({ exec });
-    this.poller = makePoller({ exec, doc: this.doc, now: () => Date.now() });
+    // A document written by a newer version is left alone: the poller's writes are skipped, logged once.
+    let refused = false;
+    const guarded = guardDoc(this.doc, (name, v) => {
+      if (!refused) { refused = true; console.warn(`pull-requests: ${name} has v ${v}, newer than this mod knows: not writing it`); }
+    }, { knownKeys: ["v", "lease", "polled_at", "rate", "error", "repos", "details_full_at"] });
+    this.poller = makePoller({ exec, doc: guarded, now: () => Date.now() });
     cx.spawn((cx) => this.pollLoop(cx));
     cx.spawn((cx) => this.followLoop(cx));
   }
