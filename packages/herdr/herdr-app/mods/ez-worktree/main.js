@@ -15,6 +15,10 @@ import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile, notify } from "herdr";
 import { worktreeListArgs, lastCommitArgs, checkouts as checkoutsOf, place as placeIn, spaceOf } from "./agent-model/worktrees.js";
 import { ezError as ezErrorText } from "./agent-model/ez.js";
+import { makeTools } from "./agent-model/tools.js";
+
+// ez and its version, found per machine (agent-model/tools.js): PATH, then ~/.cargo/bin there.
+const tools = makeTools({ exec, home: (on) => (on ? undefined : home()) });
 
 // Where a space is now: its first terminal's live folder, else where it was made (agent-model/worktrees.js).
 const place = (s, all = panes()) => placeIn(s, all);
@@ -57,20 +61,25 @@ async function checkouts(repo, on) {
   return checkoutsOf(list.out, refs.out);
 }
 
-// ez as the app finds it, else where `cargo install` puts it (the app's PATH may lack ~/.cargo/bin).
+// ez as agent-model/tools.js finds it on the machine; without a usable ez the answer is its hint.
 // Through env(1), so `vars` ("K=V") reach it and the background jobs it starts.
-async function ez(cwd, args, on, userHome, timeout, vars = []) {
+async function ez(cwd, args, on, timeout, vars = []) {
   const opts = { cwd, on, ...(timeout === undefined ? {} : { timeout }) };
+  const found = await tools.get("ez", on);
+  if (found.state !== "available") return { ok: false, out: "", err: found.hint ?? "ez is not available." };
   let r = null;
-  try { r = await exec("env", [...vars, "ez", "--no-color", ...args], opts); } catch {}
-  if (!r || r.code === 127) r = await exec("env", [...vars, `${userHome}/.cargo/bin/ez`, "--no-color", ...args], opts);
+  try { r = await exec("env", [...vars, found.path, "--no-color", ...args], opts); } catch {}
+  if (!r || r.code === 127) {
+    tools.invalidate("ez", on);
+    return { ok: false, out: "", err: "ez could not be started." };
+  }
   return { ok: r.code === 0, out: (r.stdout ?? "").trim(), err: (r.stderr ?? r.stdout ?? "").trim() };
 }
 
 // The repo's ez sessions (`session list --json`), or null when ez is missing or doesn't know the repo.
-async function ezSessions(repo, on, userHome) {
+async function ezSessions(repo, on) {
   try {
-    const r = await ez(repo.main, ["session", "list", "-r", repo.main, "--json"], on, userHome);
+    const r = await ez(repo.main, ["session", "list", "-r", repo.main, "--json"], on);
     return r.ok ? JSON.parse(r.out) : null;
   } catch { return null; }
 }
@@ -172,7 +181,7 @@ export default class Worktree extends View {
         }
         if (repo && this.opening) this.list = await checkouts(repo, this.on);
         // null: ez is missing or doesn't know this repo, so New and Remove use git.
-        if (repo && !this.opening) this.sessions = await ezSessions(repo, this.on, this.userHome);
+        if (repo && !this.opening) this.sessions = await ezSessions(repo, this.on);
         this.repo = repo;
         cx.notify();
         // The list (and with it the filter input) only mounts once loading is
@@ -239,14 +248,14 @@ export default class Worktree extends View {
       // (the herdr plugin, told to use this app, not a running TUI) opens the space when the
       // worktree is ready. Prompts take their defaults.
       const r = await ez(this.repo.main, ["--on-create", "herdr", "session", "new", branch, "-r", this.repo.main, "--json", "--background"],
-        this.on, this.userHome, 60_000, ["EZ_HERDR_BACKEND=app"]);
+        this.on, 60_000, ["EZ_HERDR_BACKEND=app"]);
       if (!r.ok) return ezError(r, "ez session new");
       notify({ title: `Creating ${branch}`, body: "Its space opens when the worktree is ready.", level: "info", timeout: 4000 });
       return "";
     }
     if (this.sessions) {
       // A first tab to start (props tab/argv): made here, in the foreground, so space.new can carry it.
-      const r = await ez(this.repo.main, ["session", "new", branch, "-r", this.repo.main, "--json"], this.on, this.userHome, 600_000);
+      const r = await ez(this.repo.main, ["session", "new", branch, "-r", this.repo.main, "--json"], this.on, 600_000);
       if (!r.ok) return ezError(r, "ez session new");
       const made = JSON.parse(r.out);
       run("space.new", { folder: made.path ?? made.repo?.path ?? this.repo.main, machine: this.on ?? "", tab: p.tab, argv: p.argv, task: p.task });
@@ -296,7 +305,7 @@ export default class Worktree extends View {
     const lock = checkout?.find((field) => field === "locked" || field.startsWith("locked "));
     if (lock) return lock === "locked" ? "This worktree is locked." : `This worktree is locked: ${lock.slice(7)}`;
     // An ez session's worktree goes through ez, so its record, notes and plugins go with it.
-    const sessions = await ezSessions(this.repo, this.on, this.userHome);
+    const sessions = await ezSessions(this.repo, this.on);
     const session = this.ezSession(sessions);
     if (session) {
       const kids = sessions.filter((x) => x.parent_id === session.id).map((x) => x.name);
@@ -316,7 +325,7 @@ export default class Worktree extends View {
     }
     if (session) {
       // --force: this dialog already showed the changes at risk, and ez can't ask here.
-      const r = await ez(this.repo.main, ["session", "delete", session.name, "-r", this.repo.main, "--force"], this.on, this.userHome, 600_000, ["EZ_HERDR_BACKEND=app"]);
+      const r = await ez(this.repo.main, ["session", "delete", session.name, "-r", this.repo.main, "--force"], this.on, 600_000, ["EZ_HERDR_BACKEND=app"]);
       return r.ok ? "" : ezError(r, "ez session delete");
     }
     const force = this.dirty || mods.length > 0;

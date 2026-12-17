@@ -1,10 +1,9 @@
 // The notify mod's watch mark on a space row (the TUI's $notify token). Pure.
 
-export const NOTIFY_KEY = "notify.watched";
 export const NOTIFY_GLYPH = "\u{EB7C}";
 export const NOTIFY_COLOR = "#f8921a";
 
-/** Ids of the spaces with a watched terminal. watched: shared("notify.watched"). */
+/** Ids of the spaces with a watched terminal. watched: the addresses of the terminals labeled herdr.watch. */
 export function watchedSpaces(watched, paneList, spaceList) {
   const set = new Set(Array.isArray(watched) ? watched : []);
   const out = new Set();

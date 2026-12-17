@@ -1,5 +1,5 @@
 // Pull requests: repos' open and recently merged PRs of the spaces' GitHub remotes.
-// One window polls GitHub (the holder of the lease in the doc `ofir.pull-requests`);
+// One window polls GitHub (the holder of the lease in the doc `herdr.pull-requests`);
 // every window follows the doc and draws it. Look follows the fork's
 // src/client/shell/pull_request_sidebar.rs.
 import { View, div, svg } from "gpui-kit";
@@ -9,14 +9,19 @@ import { spaces, agents, theme, props, exec, window, notify, checking, run, shar
 import { makeDoc } from "./agent-model/hc-doc.js";
 import { makePoller, pollIntervalMs, slugFromRemote } from "./agent-model/pr-poller.js";
 import { fitHeight } from "./agent-model/pull-requests.js";
-import { DOCS } from "./agent-model/docs.js";
+import { DOCS, pick } from "./agent-model/docs.js";
 import { makeHover, keyDismiss } from "./hover.js";
 import { statusMark, STATUS_LOOK_KEY } from "./status-mark.js";
 import { prCard } from "./pr-card.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
 
-// The vendored poller writes this document; the panel reads it (the legacy ofir.pull-requests fallback comes with the names switch).
+// The poller writes herdr.pull-requests. Until its first poll lands, the panel shows the frozen legacy
+// ofir.pull-requests (agent-model/docs.js pick); the legacy lease is ignored.
 const DOC_NAME = DOCS.pullRequests.name;
+async function readDoc(doc) {
+  const current = await doc.get(DOC_NAME);
+  return pick(current, current.version > 0 ? null : await doc.get(DOCS.pullRequests.legacy)).value;
+}
 
 // Theme key each color defaults to (fork palette: red, green, blue, yellow, peach, mauve, overlay1).
 const DEFAULT_COLOR = {
@@ -105,7 +110,7 @@ export default class PullRequests extends View {
 
   async reload(cx) {
     try {
-      const { value } = await this.doc.get(DOC_NAME);
+      const value = await readDoc(this.doc);
       this.value = value;
       cx.notify();
     } catch (_) {

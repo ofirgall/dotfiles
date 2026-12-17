@@ -6,7 +6,7 @@ repository. Port of the fork's pull request sidebar section.
 - Repositories come from the `origin` remote of every space's folder (worktrees
   of one repo count once), or from the `repos` prop.
 - One window polls GitHub with `gh api graphql` (a lease in the shared doc
-  `ofir.pull-requests` keeps it to one); every window follows the doc and redraws.
+  `herdr.pull-requests` keeps it to one); every window follows the doc and redraws.
 - A listing runs every poll (one request for all repos); a details request runs
   only for open PRs that changed, plus a full refresh every 15 minutes. Polling
   waits out a low rate budget (under 500 points left) and backs off on failures.

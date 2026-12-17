@@ -246,11 +246,17 @@ src = "mods/sizes"
 dst = "~/.config/herdr-app/mods/sizes"
 poke = true
 
-# `ofir-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links).
+# `herdr-link <token> <url>`: clickable sidebar tokens (tree-sidebar token links); writes herdr.link.* labels
+# and herdr.space-meta. `ofir-link` is its old name, a wrapper for scripts that still call it.
+[[files]]
+src = "bin/herdr-link"
+dst = "~/.local/bin/herdr-link"
+when = 'not(os = "windows")'    # a bash script; Windows has no herdr-link yet
+
 [[files]]
 src = "bin/ofir-link"
 dst = "~/.local/bin/ofir-link"
-when = 'not(os = "windows")'    # a bash script; Windows has no ofir-link yet
+when = 'not(os = "windows")'    # wrapper of herdr-link
 
 # `herdr-fork [message]`: forks the calling Claude chat into a new tab (mods/fork); the fork-msg skill runs it.
 [[files]]

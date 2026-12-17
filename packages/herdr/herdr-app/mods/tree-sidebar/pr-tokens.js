@@ -1,7 +1,4 @@
-// The PR section's colors for a space's PR tokens, and the doc name the sidebar reads PRs from
-// (the tokens themselves are agent-model/pull-requests.js). Pure.
-
-export const PR_DOC = "ofir.pull-requests";
+// The PR section's colors for a space's PR tokens (the tokens themselves are agent-model/pull-requests.js). Pure.
 
 // The pull-requests mod's color key of each token, and the theme key it defaults to there
 // (pull-requests/main.js DEFAULT_COLOR), so a space's PR tokens look like the PR section's.

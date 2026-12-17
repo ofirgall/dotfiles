@@ -10,6 +10,7 @@ import { v_flex, h_flex, InputState, Input, ScrollHandle, VirtualListScrollHandl
 import { run, exec, home, theme, props, closeOverlay, terminals, readTextFile, notify } from "herdr";
 import { searchArgs, refreshArgs, allArgs, parseSessions, parseTotal, facets, sessionAccount, cycle, ago, tilde, turns, terms, hits, shortDirectories, AGENT_COLOR, AGENT_ICON } from "./agent-model/fr.js";
 import { parseModes, runningTerminal, plan } from "./agent-model/resume.js";
+import { makeTools } from "./agent-model/tools.js";
 
 const ROW = 46;
 // fr answers a search in ~30ms, so a short pause is enough to skip keys typed in a burst.
@@ -21,7 +22,17 @@ const PREFETCH = 3;
 let cache = { sessions: [], total: null, facets: { accounts: [], agents: [] } };
 
 const rowKey = (s) => `${s.agent}:${s.id}`;
-const fr = () => `${home()}/.cargo/bin/fr`;
+// fr as agent-model/tools.js finds it (PATH, then ~/.cargo/bin; at least the minimum version).
+const tools = makeTools({ exec, home: (on) => (on ? undefined : home()) });
+// Runs fr. Without a usable fr it throws the install hint (callers show it as their error); a
+// start that fails asks tools to look again.
+async function fr(args, opts) {
+  const found = await tools.get("fr");
+  if (found.state !== "available") throw new Error(found.hint ?? "fr is not available.");
+  const r = await exec(found.path, args, opts);
+  if (r.code === 127) tools.invalidate("fr");
+  return r;
+}
 
 export default class Resume extends View {
   init(_props, cx) {
@@ -53,7 +64,7 @@ export default class Resume extends View {
     this.loadFacets(cx);
     // Serve the index as it is first, then scan for new sessions once and search again.
     cx.spawn(async (cx) => {
-      const r = await exec(fr(), refreshArgs(), { timeout: 60000 }).catch(() => null);
+      const r = await fr(refreshArgs(), { timeout: 60000 }).catch(() => null);
       if (r?.code === 0) {
         this.previews.clear();
         this.done?.clear();
@@ -66,7 +77,7 @@ export default class Resume extends View {
   // The chips: every account and agent fr has a session of, not just those ranked on top.
   loadFacets(cx) {
     cx.spawn(async (cx) => {
-      const r = await exec(fr(), allArgs(), { timeout: 20000 }).catch(() => null);
+      const r = await fr(allArgs(), { timeout: 20000 }).catch(() => null);
       if (r?.code !== 0) return;
       cache.facets = this.facets = facets(parseSessions(r.stdout));
       cx.notify();
@@ -85,7 +96,7 @@ export default class Resume extends View {
       if (seq !== this.seq) return;
       // The top row's preview is fetched alongside the list, not after it.
       this.fetchPreview(cx, 0);
-      const r = await exec(fr(), args, { timeout: 20000 }).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
+      const r = await fr(args, { timeout: 20000 }).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
       if (seq !== this.seq) return;
       this.loading = false;
       this.error = r.code === 0 ? null : (r.stderr || r.stdout || `fr exited ${r.code}`).trim().split("\n").pop();
@@ -107,7 +118,7 @@ export default class Resume extends View {
     const key = `${this.key()}\u0000${at}`;
     if (this.previews.has(key)) return this.previews.get(key);
     const args = searchArgs(this.text, { account: this.account, agent: this.agent, offset: at, limit: 1, snippet: true });
-    const p = exec(fr(), args, { timeout: 20000 })
+    const p = fr(args, { timeout: 20000 })
       .catch(() => null)
       .then((r) => {
         const got = parseSessions(r?.stdout ?? "")[0];

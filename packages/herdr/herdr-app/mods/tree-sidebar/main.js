@@ -25,9 +25,11 @@ import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
 import { agentLinks } from "./agent-model/links.js";
 import { makeDoc } from "./agent-model/hc-doc.js";
-import { PR_DOC } from "./pr-tokens.js";
+import { makeTools } from "./agent-model/tools.js";
+import { DOCS, pick, migrate } from "./agent-model/docs.js";
 import { prsByBranch, agentPrBranch, branchAgents } from "./agent-model/pull-requests.js";
-import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
+import { NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
+import { isWatched } from "./agent-model/notify.js";
 import { makeActivity } from "./activity.js";
 import { parsePeek, tailCommand } from "./agent-model/peek.js";
 import { parseForks, lineageOf, linkLabel } from "./agent-model/lineage.js";
@@ -44,7 +46,18 @@ import { activityRows } from "./render/activity-rows.js";
 
 // Subagent and `$` shell rows under agents whose terminal carries a claude.transcript label.
 const ACTIVITY_ENABLED = true;
-const META_DOC = "ofir.space-meta";
+// The addresses of the terminals labeled herdr.watch (the notify mod sets it).
+const watchedTerminals = () => terminals().filter((t) => isWatched(t.labels)).map((t) => t.address);
+
+const META_DOC = DOCS.spaceMeta.name;
+const PR_DOC = DOCS.pullRequests.name;
+
+// A shared document's value by agent-model/docs.js: the herdr.* one once it has ever been written, else
+// the legacy ofir.* one while it holds a value.
+async function readDoc(doc, key) {
+  const current = await doc.get(DOCS[key].name);
+  return pick(current, current.version > 0 ? null : await doc.get(DOCS[key].legacy)).value;
+}
 // Per tab id, the space its worktree detection would move it to ({ into, label }): the right-click
 // menu (term-menu) reads it for "Move to <space>", which runs tree-sidebar.move-detected:<tab>.
 const DETECTED_KEY = "tree-sidebar.detected";
@@ -191,8 +204,8 @@ export default class TreeSidebar extends View {
     this.warned = new Set();
     this.expanded = readJson("tree.expanded", {}); // space id -> expanded override
     if (!this.expanded || typeof this.expanded !== "object" || Array.isArray(this.expanded)) this.expanded = {};
-    this.skip = new Set(); // space ids left out of the jump numbers (doc ofir.space-meta)
-    this.minimized = new Set(); // space ids folded into their list's "+N more" (doc ofir.space-meta)
+    this.skip = new Set(); // space ids left out of the jump numbers (doc herdr.space-meta)
+    this.minimized = new Set(); // space ids folded into their list's "+N more" (doc herdr.space-meta)
     this.groups = []; // the doc's groups in drawn order (groups.js)
     this.numTree = []; // the tree with group headers, collapsed and minimized groups folded: space numbers count over it
     this.peeked = null; // id of the collapsed group a jump opened (memory only; groups.js withGroupHeaders' peeked)
@@ -207,11 +220,11 @@ export default class TreeSidebar extends View {
     this.entering = new Set();
     this.meta = null;
     this.metaLoaded = false; // the meta doc was read once: worktree spaces wait for it
-    this.parents = {}; // space id -> the space it hangs under (doc ofir.space-meta)
-    this.folders = {}; // space id -> the worktree folder it was made for (doc ofir.space-meta)
+    this.parents = {}; // space id -> the space it hangs under (doc herdr.space-meta)
+    this.folders = {}; // space id -> the worktree folder it was made for (doc herdr.space-meta)
     this.worktreeDone = new Set(readJson("worktree.moved", [])); // moves tried once (worktree-spaces.js moveKey)
     this.movingWorktree = false;
-    this.prs = new Map(); // open pull requests by head branch (doc ofir.pull-requests)
+    this.prs = new Map(); // open pull requests by head branch (doc herdr.pull-requests)
     this.fg = {}; // agent address -> its program's folder (hc get's foreground.cwd), "" when unknown
     this.fgChecked = {}; // agent address -> when that was last asked
     this.fgStatus = {}; // agent address -> its status at the last look (a turn's end asks again)
@@ -229,6 +242,7 @@ export default class TreeSidebar extends View {
     this.keyDismiss = keyDismiss({ nextKey: () => herdr.nextKeyPress?.(), close: () => this.closeCards(), open: () => Boolean(this.hover.shown || this.innerHover.shown) });
     this.branchKey = null; // the last published tree-sidebar.branch-agents, as JSON
     this.doc = makeDoc({ exec });
+    this.tools = makeTools({ exec, home: (on) => (on ? undefined : home()) });
     this.machines = [];
     try {
       this.reconnecting = JSON.parse(localStorage.getItem("machines.reconnecting") ?? "{}");
@@ -247,7 +261,7 @@ export default class TreeSidebar extends View {
       this.followPrs(cx);
       this.startCommands(cx);
       // ez background creates: "creating" cards, new spaces drawn green, failures toasted (ez-jobs.js).
-      this.ezJobs = makeEzJobs({ exec, watchFolder, notify, home: home(), sleep: (ms) => this.sleep(ms, cx), shared, setShared, changed: () => cx.notify() });
+      this.ezJobs = makeEzJobs({ exec, tools: this.tools, watchFolder, notify, sleep: (ms) => this.sleep(ms, cx), shared, setShared, changed: () => cx.notify() });
       cx.spawn(async () => { try { await this.ezJobs.run(); } catch {} });
       // ACTIVITY HOOK: per-agent subagent/shell tracking, kept in step with the terminals' labels.
       if (ACTIVITY_ENABLED) {
@@ -363,7 +377,7 @@ export default class TreeSidebar extends View {
           if (!await this.until(cx, () => spaces().some((s) => !before.has(s.id)), 3000)) throw new Error("its new space did not show up");
           const made = spaces().find((s) => !before.has(s.id));
           id = made.id;
-          this.setMeta(await this.doc.update(META_DOC, (v) => withWorktreeSpace(v, id, m.parent, m.top)));
+          this.setMeta(await this.updateMeta( (v) => withWorktreeSpace(v, id, m.parent, m.top)));
           this.moveTab(m.tab, id);
           for (const t of made.tabs ?? []) run("tab.close", { id: t.id });
         } else this.moveTab(m.tab, id);
@@ -979,12 +993,27 @@ export default class TreeSidebar extends View {
     this.metaLoaded = true;
   }
 
+  // The legacy ofir.space-meta is copied into herdr.space-meta once before the first write (create-only: two
+  // windows starting together write it once); a failed attempt is tried again at the next write.
+  ensureMigrated() {
+    this.migration ??= migrate(this.doc, "spaceMeta").catch((e) => { this.migration = null; throw e; });
+    return this.migration;
+  }
+
+  // Every write of the shared space-meta.
+  async updateMeta(fn) {
+    await this.ensureMigrated();
+    return this.doc.update(META_DOC, fn);
+  }
+
   // Skip flags live in the shared doc: read it, then read again at each change anyone makes.
   followMeta(cx) {
     cx.spawn(async (cx) => {
+      // The first start copies a legacy ofir.space-meta into herdr.space-meta (before any write of ours).
+      await this.ensureMigrated().catch((e) => this.warn(`${META_DOC} migration: ${e.message ?? e}`));
       for (;;) {
         try {
-          const { value } = await this.doc.get(META_DOC);
+          const value = await readDoc(this.doc, "spaceMeta");
           this.setMeta(value);
           cx.notify();
         } catch (e) {
@@ -1005,7 +1034,7 @@ export default class TreeSidebar extends View {
     cx.spawn(async (cx) => {
       for (;;) {
         try {
-          const { value } = await this.doc.get(PR_DOC);
+          const value = await readDoc(this.doc, "pullRequests");
           this.prs = prsByBranch(value);
           cx.notify();
         } catch {
@@ -1104,7 +1133,7 @@ export default class TreeSidebar extends View {
     if (!made) return;
     this.pendingGroup = null;
     this.setMeta(withGroup(this.meta, [made.id], p.group));
-    this.doc.update(META_DOC, (v) => withGroup(v, [made.id], p.group)).then((v) => this.setMeta(v))
+    this.updateMeta( (v) => withGroup(v, [made.id], p.group)).then((v) => this.setMeta(v))
       .catch((e) => this.warn(`group ${p.group} for ${made.id} failed: ${e.message ?? e}`));
   }
 
@@ -1123,7 +1152,7 @@ export default class TreeSidebar extends View {
       }
       this.setMeta(withGroupMinimized(this.meta, gid, !restore));
       cx.notify();
-      try { this.setMeta(await this.doc.update(META_DOC, (v) => withGroupMinimized(v, gid, !restore))); }
+      try { this.setMeta(await this.updateMeta( (v) => withGroupMinimized(v, gid, !restore))); }
       catch (e) {
         this.warn(`group minimize ${gid} failed: ${e.message ?? e}`);
         this.setMeta(withGroupMinimized(this.meta, gid, restore));
@@ -1192,7 +1221,7 @@ export default class TreeSidebar extends View {
     this.setMeta(update(this.meta));
     cx.notify();
     cx.spawn(async (cx) => {
-      try { this.setMeta(await this.doc.update(META_DOC, update)); }
+      try { this.setMeta(await this.updateMeta( update)); }
       catch (e) { this.warn(`${what} failed: ${e.message ?? e}`); }
       cx.notify();
     });
@@ -1283,7 +1312,7 @@ export default class TreeSidebar extends View {
   // Sets the flag (on: true/false), or flips it (on: undefined). True when the doc took it.
   async updateFlag(id, flag, on) {
     try {
-      const next = await this.doc.update(META_DOC, (v) => {
+      const next = await this.updateMeta( (v) => {
         const meta = v && typeof v === "object" && !Array.isArray(v) ? v : { v: 1, spaces: {} };
         meta.v ??= 1;
         meta.spaces = meta.spaces && typeof meta.spaces === "object" ? meta.spaces : {};
@@ -1310,7 +1339,7 @@ export default class TreeSidebar extends View {
     if (nest) {
       this.setMeta(withNesting(this.meta, from, nest.parent));
       cx.spawn(async (cx) => {
-        try { this.setMeta(await this.doc.update(META_DOC, (v) => withNesting(v, from, nest.parent))); }
+        try { this.setMeta(await this.updateMeta( (v) => withNesting(v, from, nest.parent))); }
         catch (e) { this.warn(`nesting ${from} under ${nest.parent || "the top"} failed: ${e.message ?? e}`); }
         cx.notify();
       });
@@ -1477,7 +1506,7 @@ export default class TreeSidebar extends View {
     const out = [];
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
     const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
-    const watched = watchedSpaces(shared(NOTIFY_KEY), panes(), spaces());
+    const watched = watchedSpaces(watchedTerminals(), panes(), spaces());
     for (const row of flattenRows(nodes, cfg)) {
       if (row.kind === "gap") { out.push([gapRow(row), row.key]); continue; }
       if (row.kind === "space") {
@@ -1620,7 +1649,7 @@ export default class TreeSidebar extends View {
         const branch = k ? agentPrBranch(this.git[k], space.git) : null;
         return branch ? { branch, pr: this.prs.get(branch) ?? null } : null;
       },
-      watched: ((set) => (id) => set.has(id))(watchedSpaces(shared(NOTIFY_KEY), panes(), spaces())),
+      watched: ((set) => (id) => set.has(id))(watchedSpaces(watchedTerminals(), panes(), spaces())),
       focusAgent: (address) => this.focusAgent(address),
       agentMenu: (a, cx) => this.agentMenu(a, cx),
       pressAgent: (a, cx) => this.pressAgent(a, cx),

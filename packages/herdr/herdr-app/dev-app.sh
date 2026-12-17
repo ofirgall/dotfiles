@@ -2,7 +2,7 @@
 # Opens a sandbox Herdr app running this checkout's herdr-app files (mods, keys, layouts, themes,
 # settings): for trying a branch or a worktree without `dots apply` and without touching the real
 # app. It runs its own herdr-core session, home and state under /var/tmp/hd-<checkout>,
-# so spaces, docs (ofir.space-meta) and space order there are its own.
+# so spaces, docs (herdr.space-meta) and space order there are its own.
 # Files are COPIED from this checkout (copies hot-reload, links don't): run it again to pick up
 # edits; a running sandbox gets the fresh copies live. Each file the main home links is copied
 # from this checkout when the checkout has it, else from where the link points (rendered files).

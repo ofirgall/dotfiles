@@ -8,7 +8,7 @@
 // Jobs already finished or failed when this first ran aren't reported: ez's picker reports those.
 // Records are never touched, so ez's picker still reports and clears them as before.
 
-import { newFailures, newDone, running } from "./agent-model/ez.js";
+import { newFailures, newDone, running, jobListArgs } from "./agent-model/ez.js";
 
 /** Shared-state key: folders of spaces made by an ez background create, not shown yet. */
 export const FRESH_KEY = "tree-sidebar.ez-fresh";
@@ -30,26 +30,28 @@ export function seenFolder(fresh, shownFolder) {
   return shownFolder && fresh.includes(shownFolder) ? fresh.filter((f) => f !== shownFolder) : null;
 }
 
-// ez as the app finds it, else where `cargo install` puts it (the app's PATH may lack ~/.cargo/bin).
-async function ezJson(exec, userHome, args) {
+// ez as agent-model/tools.js finds it (PATH, then ~/.cargo/bin; at least the minimum version);
+// null without a usable ez. A call that fails to start asks tools to look again.
+async function ezJson(exec, tools, args) {
+  const found = await tools.get("ez").catch(() => null);
+  if (found?.state !== "available") return null;
   let r = null;
-  try { r = await exec("ez", ["--no-color", ...args], {}); } catch {}
-  if ((!r || r.code === 127) && userHome) {
-    try { r = await exec(`${userHome}/.cargo/bin/ez`, ["--no-color", ...args], {}); } catch { r = null; }
-  }
-  if (!r || r.code !== 0) return null;
+  try { r = await exec(found.path, ["--no-color", ...args], {}); } catch { r = null; }
+  if (!r || r.code === 127) { tools.invalidate("ez"); return null; }
+  if (r.code !== 0) return null;
   try { return JSON.parse(r.stdout); } catch { return null; }
 }
 
 const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
 
 /**
- * deps: { exec, watchFolder, notify, home, sleep(ms), shared(key), setShared(key, value), changed() }.
+ * deps: { exec, tools ({ get, invalidate } of agent-model/tools.js), watchFolder, notify, sleep(ms),
+ * shared(key), setShared(key, value), changed() }.
  * run() loops for the sidebar's life; creating() is the running creates for render.
  */
-export function makeEzJobs({ exec, watchFolder, notify, home, sleep, shared, setShared, changed }) {
+export function makeEzJobs({ exec, tools, watchFolder, notify, sleep, shared, setShared, changed }) {
   let creating = [];
-  const load = () => ezJson(exec, home, ["job", "list", "--json"]);
+  const load = () => ezJson(exec, tools, jobListArgs());
   const apply = (now, first) => {
     const jobs = now?.jobs ?? [];
     const seen = new Set(list(shared(SEEN_KEY)));

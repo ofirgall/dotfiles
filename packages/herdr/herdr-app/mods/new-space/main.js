@@ -20,6 +20,10 @@ import {
 import {
   mergeProjects, workspaceCards, rank, tiles, keepTile, branchError, suggestBranch, spaceAt, plan, typedPath, tilde, inside, moveCard,
 } from "./agent-model/new-space.js";
+import { makeTools } from "./agent-model/tools.js";
+
+// ez and its version, found per machine (agent-model/tools.js): PATH, then that machine's ~/.cargo/bin.
+const tools = makeTools({ exec, home: (on) => (on ? undefined : home()) });
 
 const W = "mods/workspace-chrome";
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -30,7 +34,7 @@ const GAP = 8;
 
 // Per machine ("" here): what ez and the machine last answered, so a reopened dialog is full at once.
 const cache = {};
-const memo = (m) => (cache[m ?? ""] ??= { repos: null, ez: null, home: null, workspace: null, branches: {}, git: {}, dirs: {} });
+const memo = (m) => (cache[m ?? ""] ??= { repos: null, ez: null, ezHint: null, home: null, workspace: null, branches: {}, git: {}, dirs: {} });
 
 // #rrggbb[aa] at `a` times its own opacity.
 function alpha(color, a) {
@@ -154,18 +158,19 @@ export default class NewSpace extends View {
 
   get m() { return memo(this.machine); }
 
-  // ez as the machine finds it, else where `cargo install` puts it (the app's PATH may lack it).
-  // `missing`: neither ran (ez is not installed there).
+  // ez as agent-model/tools.js finds it on the machine (PATH, then ~/.cargo/bin there, minimum version).
+  // `missing`: no usable ez there (not installed, too old or broken); `err` is then the install hint.
   async ez(args, { cwd, timeout = 20000, vars = [] } = {}) {
     const on = this.machine;
     const opts = { on, timeout, ...(cwd ? { cwd } : {}) };
+    const found = await tools.get("ez", on);
+    if (found.state !== "available") return { ok: false, missing: true, out: "", err: found.hint ?? "ez is not available here." };
     let r = null;
-    try { r = await exec("env", [...vars, "ez", "--no-color", ...args], opts); } catch {}
+    try { r = await exec("env", [...vars, found.path, "--no-color", ...args], opts); } catch {}
     if (!r || r.code === 127) {
-      const h = this.m.home ?? (on ? null : home());
-      if (h) try { r = await exec("env", [...vars, `${h}/.cargo/bin/ez`, "--no-color", ...args], opts); } catch {}
+      tools.invalidate("ez", on);
+      return { ok: false, missing: true, out: "", err: "ez could not be started." };
     }
-    if (!r || r.code === 127) return { ok: false, missing: true, out: "", err: "ez is not installed here." };
     return { ok: r.code === 0, missing: false, out: (r.stdout ?? "").trim(), err: (r.stderr || r.stdout || "").trim() };
   }
 
@@ -185,6 +190,7 @@ export default class NewSpace extends View {
       let r = await this.ez(repoArgs(true));
       // An ez before `--sort`: its own order.
       if (!r.ok && !r.missing) r = await this.ez(repoArgs(false));
+      m.ezHint = r.missing ? r.err : null;
       // The parser answers [] plus an error for output it cannot read; an unreadable answer means no ez here.
       const parsed = r.ok ? parseRepos(r.out) : null;
       const repos = parsed && parseError(parsed) === null ? parsed : null;
@@ -702,7 +708,7 @@ export default class NewSpace extends View {
     const where = this.machine ? `Where on ${this.machine}?` : "Where?";
     const createLabel = branchOn ? (known?.checkout ? "Open branch in a space" : "Create branch and space") : "Create space";
     const canCreate = !!card && !this.busy && !(branchOn && branchError(value));
-    const note = m.repos === null ? "Loading your projects…" : m.ez === false ? "ez is not installed here: showing open and recent spaces." : this.agentsFailed ? "Could not check installed agents." : "";
+    const note = m.repos === null ? "Loading your projects…" : m.ez === false ? `${m.ezHint ?? "ez is not installed here."} Showing open and recent spaces.` : this.agentsFailed ? "Could not check installed agents." : "";
 
     return v_flex().id("new-space").track_focus(this.handle).size_full().min_h(0).px(20).py(16).gap(10).bg(t.popover).text_size(13)
       .on_key_down((ev, cx) => {

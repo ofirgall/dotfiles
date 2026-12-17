@@ -24,6 +24,9 @@ describe("failureToast", () => {
   });
 });
 
+// A usable ez for makeEzJobs (agent-model/tools.js detects it for real).
+const ezTools = (state = "available") => ({ get: async () => ({ tool: "ez", state, path: "ez" }), invalidate: () => {} });
+
 // Runs makeEzJobs over a scripted series of `ez job list` answers; resolves once they're used up.
 async function drive(lists, state = {}) {
   let calls = 0, stop;
@@ -35,7 +38,7 @@ async function drive(lists, state = {}) {
   };
   const toasts = [];
   const ez = makeEzJobs({
-    exec, watchFolder: () => Promise.resolve(["/jobs/x.json"]), notify: (t) => toasts.push(t.title), home: "/h",
+    exec, tools: ezTools(), watchFolder: () => Promise.resolve(["/jobs/x.json"]), notify: (t) => toasts.push(t.title),
     sleep: () => new Promise(() => {}), shared: (k) => state[k], setShared: (k, v) => { state[k] = v; },
     changed: () => snapshots.push(ez.creating().map((c) => c.name)),
   });
@@ -74,11 +77,16 @@ describe("makeEzJobs", () => {
     expect(toasts).toEqual(["Couldn't create s-new", "Couldn't create s-run"]);
   });
 
-  test("falls back to ~/.cargo/bin/ez, and stops when there is no ez", async () => {
+  test("stops when there is no usable ez, and asks tools to look again when ez fails to start", async () => {
     const tried = [];
     const exec = async (cmd) => { tried.push(cmd); return { code: 127, stdout: "" }; };
-    await makeEzJobs({ exec, watchFolder: () => Promise.resolve([]), notify: () => {}, home: "/h", sleep: async () => {}, shared: () => undefined, setShared: () => {} }).run();
-    expect(tried).toEqual(["ez", "/h/.cargo/bin/ez"]);
+    const deps = { exec, watchFolder: () => Promise.resolve([]), notify: () => {}, sleep: async () => {}, shared: () => undefined, setShared: () => {} };
+    await makeEzJobs({ ...deps, tools: ezTools("missing") }).run();
+    expect(tried).toEqual([]);
+    const invalidated = [];
+    await makeEzJobs({ ...deps, tools: { ...ezTools(), invalidate: (tool) => invalidated.push(tool) } }).run();
+    expect(tried).toEqual(["ez"]);
+    expect(invalidated).toEqual(["ez"]);
   });
 });
 
@@ -87,7 +95,7 @@ describe("makeEzJobs watch failures", () => {
     let loads = 0, sleeps = 0, wake;
     const exec = async () => { loads++; return { code: 0, stdout: JSON.stringify({ dir: "/missing", jobs: [] }) }; };
     const ez = makeEzJobs({
-      exec, watchFolder: () => Promise.reject(new Error("no such folder")), notify: () => {}, home: "/h",
+      exec, tools: ezTools(), watchFolder: () => Promise.reject(new Error("no such folder")), notify: () => {},
       sleep: () => { sleeps++; return new Promise((r) => { wake = r; }); },
       shared: () => [], setShared: () => {}, changed: () => {},
     });

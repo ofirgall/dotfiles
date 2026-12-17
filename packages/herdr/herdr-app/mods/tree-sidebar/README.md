@@ -37,7 +37,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `space_weight`, `space_active_weight` | `700`, `700` | The font weight (100 to 900) of a main space's name, and the active one's |
 | `worktree_weight`, `worktree_active_weight` | `400`, `400` | The font weight (100 to 900; 700 is bold) of a worktree space's name, and the active one's |
 | `focused_row_fade` | `{ "reach": 100, "start": 0, "curve": 1, "end": 0, "edge": 0 }` | With `focused_row_style: "fade"`: `start` the percent of the row width kept solid, `reach` the percent where the fade ends, `curve` the falloff exponent (0.1 to 8; below 1 holds the color longer, above 1 drops it sooner), `end` the share of the alpha left from `reach` on (0 to 1), `edge` a solid left bar in px (0 to 8). The fill's alpha sets its strength. A bare number is the reach. |
-| `worktree_spaces` | `true` | An agent that goes to work in another worktree of its space's repo (Claude's EnterWorktree, a `cd`) has its tab moved into a space for that worktree, nested under the space it came from (or into the space already open there). Detected from the program's own folder: Claude's `claude.cwd` label (published by `hooks/herdr-transcript.sh` after EnterWorktree/ExitWorktree and at each turn's end, since EnterWorktree does not chdir the process), else `hc get`'s foreground cwd; checked when its turn ends. The parent and folder are kept in the `ofir.space-meta` doc; each agent and worktree is moved once. |
+| `worktree_spaces` | `true` | An agent that goes to work in another worktree of its space's repo (Claude's EnterWorktree, a `cd`) has its tab moved into a space for that worktree, nested under the space it came from (or into the space already open there). Detected from the program's own folder: Claude's `claude.cwd` label (published by `hooks/herdr-transcript.sh` after EnterWorktree/ExitWorktree and at each turn's end, since EnterWorktree does not chdir the process), else `hc get`'s foreground cwd; checked when its turn ends. The parent and folder are kept in the `herdr.space-meta` doc; each agent and worktree is moved once. |
 | `tree_worktrees` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for worktree spaces (give only the keys to change). |
 | `tree_agents` | `{branch:"├─", last:"└─", rail:"│"}` | Connector text for agents under a space. |
 | `connector_width` | `2` | Width of a connector in columns. |
@@ -152,7 +152,7 @@ it and comes back, so a nudge of the mouse while typing does not reopen a card. 
 asked for when the pointer enters a row, one wait per mod, `keyDismiss` in `hover.js`); on an older app it is absent
 and only the click half works.
 
-Data: the `ofir.pull-requests` doc the pull-requests mod writes (body, diff size, reviewers and comment come from
+Data: the `herdr.pull-requests` doc the pull-requests mod writes (body, diff size, reviewers and comment come from
 its details poll, so a PR may lack them until its next details fetch). Colors follow the layout's pull-requests
 block `colors`. Who works on a branch is built from the git checks and also published as the shared value
 `tree-sidebar.branch-agents` (`{ branch: { agents, spaces } }`) for the pull-requests panel's card.
@@ -172,7 +172,7 @@ block `colors`. Who works on a branch is built from the git checks and also publ
 
 ## Groups
 
-Inside a machine's section, spaces can be kept in named groups (kept in the `ofir.space-meta` doc, `groups` and
+Inside a machine's section, spaces can be kept in named groups (kept in the `herdr.space-meta` doc, `groups` and
 `spaces[id].group`; `groups.js`). A machine with no groups looks as it always did.
 
 - **Headers.** A group's header looks like the machine's: name, `+`, chevron. Spaces with no group sit under an

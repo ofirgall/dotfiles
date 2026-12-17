@@ -5,11 +5,12 @@ import * as herdr from "herdr";
 import { Flip, SLIDE } from "./flip.js";
 import { CHAR_PX, nameCap } from "./fit.js";
 import { tabPreview } from "./preview.js";
+import { isWatched } from "./agent-model/notify.js";
 import { motion, publish, DIM } from "./easymotion.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
 import { forkOf } from "./glyphs.js";
-import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
+import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -228,7 +229,7 @@ export default class Tabs extends View {
     const subs = new Set(terms.filter(x => x.parent).map(x => x.address));
     const labelsOf = new Map(terms.map(x => [x.address, x.labels || {}]));
     const all = agents();
-    const watched = watchedTabs(shared(NOTIFY_KEY), panes());
+    const watched = watchedTabs(terms.filter((x) => isWatched(x.labels)).map((x) => x.address), panes());
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
     const item = (c, i) => {
