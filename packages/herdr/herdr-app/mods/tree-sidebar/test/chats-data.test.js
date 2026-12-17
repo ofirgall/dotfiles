@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { makeChats, REFRESH_MS } from "../chats-data.js";
+import { makeChats, REFRESH_MS, previewOf } from "../chats-data.js";
 import { LOCAL } from "../chats-model.js";
 import { withPin, updater } from "../agent-model/conversations-doc.js";
 
@@ -14,6 +14,7 @@ function world(opts = {}) {
     calls.push({ cmd, args, on });
     const m = machines[on];
     if (!m?.up) throw new Error(`${on} is unreachable`);
+    if (cmd === "/bin/fr" && args.includes("--snippet")) return { code: 0, stdout: JSON.stringify({ sessions: [{ id: args[args.length - 1].slice(3), snippet: "» first question\n\n  first answer\n\n» second question\n\n  second answer\n\n  more of it" }] }) };
     if (cmd === "/bin/fr") return args[0] === "--no-refresh" || args.includes("--json") ? { code: 0, stdout: JSON.stringify(FR) } : { code: 0, stdout: "" };
     if (cmd === "sh" && args[1].includes("claude-forks")) return { code: 0, stdout: "a1\tb1\t/t.jsonl\t1\n" };
     if (cmd === "sh") {
@@ -115,5 +116,38 @@ describe("the document", () => {
     expect(w.chats.inputs(LOCAL).doc.v).toBe(2);
     await w.chats.update(LOCAL, updater((v) => withPin(v, "claude:a", 5), 9));
     expect(w.machines[LOCAL].doc.version).toBe(3);
+  });
+});
+
+describe("the preview of a closed chat", () => {
+  test("previewOf takes the last prompt and the last reply of fr's snippet", () => {
+    expect(previewOf("» first question\n\n  first answer\n\n» second question\n\n  second answer")).toEqual({ prompt: "second question", reply: "second answer" });
+    expect(previewOf("  only an answer")).toEqual({ prompt: null, reply: "only an answer" });
+    expect(previewOf("")).toEqual({ prompt: null, reply: null });
+    expect(previewOf("» " + "x".repeat(900), 400).prompt).toHaveLength(400);
+  });
+
+  test("fetched once on that machine through exec({on}) and cached per session", async () => {
+    const w = world();
+    expect(w.chats.preview("box", "s1")).toBeNull();
+    expect(await w.chats.loadPreview("box", "s1")).toBe(true);
+    const fr = w.calls.filter((c) => c.args.includes("--snippet"));
+    expect(fr).toHaveLength(1);
+    expect(fr[0]).toMatchObject({ on: "box" });
+    expect(fr[0].args.join(" ")).toContain("id:s1");
+    expect(w.chats.preview("box", "s1")).toEqual({ prompt: "second question", reply: "more of it" });
+    expect(await w.chats.loadPreview("box", "s1")).toBe(false); // cached: no second call
+    expect(w.calls.filter((c) => c.args.includes("--snippet"))).toHaveLength(1);
+    await w.chats.loadPreview("box", "s2");
+    expect(w.chats.preview("box", "s1")).not.toBeNull();
+    expect(w.chats.preview(LOCAL, "s1")).toBeNull(); // per machine
+  });
+
+  test("a failure caches nothing, so the next open asks again", async () => {
+    const w = world({ box: { up: false, doc: { value: null, version: 0 } } });
+    expect(await w.chats.loadPreview("box", "s1")).toBe(false);
+    expect(w.chats.preview("box", "s1")).toBeNull();
+    w.machines.box.up = true;
+    expect(await w.chats.loadPreview("box", "s1")).toBe(true);
   });
 });

@@ -3,7 +3,7 @@
 // a minute) and kept for an offline machine. The host world comes in through `exec`, `tools` and
 // `store`; nothing here touches gpui.
 
-import { refreshArgs, recentArgs, parseSessions, RECENT_DAYS } from "./agent-model/fr.js";
+import { refreshArgs, recentArgs, searchArgs, parseSessions, turns, RECENT_DAYS } from "./agent-model/fr.js";
 import { parseForks } from "./agent-model/lineage.js";
 import { makeDoc } from "./agent-model/hc-doc.js";
 import { DOCS } from "./agent-model/docs.js";
@@ -18,6 +18,18 @@ export const MAX_DAYS = 365;
 const DOC = DOCS.conversations.name;
 const FORKS = 'cat "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/claude-forks.tsv" 2>/dev/null';
 const cacheKey = (name) => `chats.cache.${name}`;
+/** The preview of a closed chat shows at most this many characters of its prompt and its reply. */
+export const PREVIEW_CHARS = 400;
+
+/** The last user turn and the last agent turn of fr's snippet (`fr.turns`): { prompt, reply }, each trimmed, or null. */
+export function previewOf(snippet, max = PREVIEW_CHARS) {
+  const list = turns(snippet);
+  const last = (role) => {
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].role === role && list[i].text.trim()) return list[i].text.trim().slice(0, max);
+    return null;
+  };
+  return { prompt: last("user"), reply: last("agent") };
+}
 
 /**
  * deps: exec (the app's), tools (makeTools: `get("fr", on)`), store { get(key), set(key, value) } (localStorage-like,
@@ -51,7 +63,32 @@ export function makeChats({ exec, tools, store, now = () => Date.now(), warn = (
     return r;
   }
 
+  const previews = new Map(); // `${machine}\0${id}` -> { prompt, reply } (fetched), or a Promise while it is on its way
   const api = {
+    /** The cached preview of session `id` on `name` ({ prompt, reply }), or null until `loadPreview` has fetched it. */
+    preview(name, id) {
+      const p = previews.get(`${name}\0${id}`);
+      return p && !(p instanceof Promise) ? p : null;
+    },
+
+    /**
+     * Fetches the preview of a closed chat once (fr's session preview, the phone's source: `fr --snippet "id:<id>"` on
+     * that machine through `exec({on})`); resolves true when a new one is cached (redraw). A failure caches nothing.
+     */
+    async loadPreview(name, id) {
+      const key = `${name}\0${id}`;
+      if (previews.has(key)) return false;
+      const run = (async () => {
+        const r = await fr(name, searchArgs(`id:${id}`, { limit: 1, snippet: true }), { timeout: 20000 });
+        if (r.code !== 0) throw new Error((r.stderr || r.stdout || `fr exited ${r.code}`).trim().split("\n").pop());
+        const found = parseSessions(r.stdout).find((s) => String(s.id) === String(id));
+        return previewOf(found?.snippet);
+      })();
+      previews.set(key, run);
+      try { previews.set(key, await run); return true; }
+      catch (err) { previews.delete(key); warn(`preview of ${id} on ${name}: ${err?.message ?? err}`); return false; }
+    },
+
     get days() { return days; },
     /** Goes further back for "Show more": doubles the window (at most a year); the next refresh fetches it. */
     widen() {

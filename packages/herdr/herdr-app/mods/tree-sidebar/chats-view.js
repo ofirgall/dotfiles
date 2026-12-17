@@ -393,6 +393,8 @@ export const chatMethods = {
       const t = terminals().find((x) => x.address === row.terminal);
       if (a) this.wantPeek({ ...a, labels: { ...(t?.labels ?? {}), ...(a.labels ?? {}) } }, cx);
     }
+    // A closed chat's last prompt and reply come from fr's session preview, fetched when its card opens.
+    if (!row.running && row.sessionId && !row.offline) this.chatsData.loadPreview(row.machine, row.sessionId).then((added) => { if (added) cx.notify(); });
     const key = JSON.stringify([onOf(row.machine), row.folder]);
     if (row.folder && !(key in this.git) && !row.offline) this.refreshGit(new Set([key]), cx);
   },
@@ -410,10 +412,11 @@ export const chatMethods = {
       branch: this.git[JSON.stringify([onOf(row.machine), row.folder])]?.branch ?? null, parent: forkParent,
     });
     const last = f.last ? ago(f.last) : null;
+    const closed = !row.running && row.sessionId ? this.chatsData.preview(row.machine, row.sessionId) : null;
     return {
       ...f, armed: this.hover.armed, copy, home: home(), actions: actionsOf(row),
       model: modelName(peek?.model) ?? f.model, ago: row.running ? (row.at ? ago(new Date(row.at).toISOString()) : null) : last,
-      lastPrompt: peek?.prompt ?? null, lastReply: peek?.reply ?? null,
+      lastPrompt: peek?.prompt ?? closed?.prompt ?? null, lastReply: peek?.reply ?? closed?.reply ?? null,
       act: (id, cx) => { this.closeCards(cx); send({ a: id, r: row.id }); },
     };
   },
