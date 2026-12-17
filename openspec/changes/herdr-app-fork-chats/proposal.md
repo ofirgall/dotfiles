@@ -39,3 +39,7 @@ In herdr-app, trying a second direction from the middle of a Claude chat means o
 - New `packages/herdr/herdr-app/bin/herdr-fork` and `packages/herdr/herdr-app/skill/fork-msg/SKILL.md`.
 - Depends on the dotrobot `[[skills]]` change (another session is proposing it). Until that lands, the skill is linked as a `[[files]]` entry into `~/.claude/skills/fork-msg`, marked with a `TODO(dots-migration)`.
 - Claude only. Codex and pi forks are out of scope.
+
+## Where the model code lives
+
+The pure model code of this change (the parsing, planning and bookkeeping that used to sit in this mod's `model.js` and sibling files) now lives in `@herdr/agent-model`, the `shared/agent-model/` package of herdr-app. The mods carry a vendored copy in their `agent-model/` folder (`bun scripts/agent-model.ts vendor <mod-dir>` in herdr-app). Model edits are made in herdr-app and re-vendored, never in the vendored copy; what stays in the mod is its view code, click handling and glue. See the herdr-app change `shared-agent-model`.

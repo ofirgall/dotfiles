@@ -51,3 +51,7 @@ herdr-app's tree-sidebar lists every space of a machine in one flat list. The on
 - `packages/herdr/herdr-app/mods/term-menu/main.js`: the group header menu, and the space menu's "Move to group ›".
 - **The `ofir.space-meta` doc.** It gains `groups` (id, name, order, minimized, machine) and `spaces[id].group`. Readers that ignore unknown keys are unaffected.
 - **Keybindings.** `keys.json` can bind the new `tree-sidebar.*` commands.
+
+## Where the model code lives
+
+The pure model code of this change (the parsing, planning and bookkeeping that used to sit in this mod's `model.js` and sibling files) now lives in `@herdr/agent-model`, the `shared/agent-model/` package of herdr-app. The mods carry a vendored copy in their `agent-model/` folder (`bun scripts/agent-model.ts vendor <mod-dir>` in herdr-app). Model edits are made in herdr-app and re-vendored, never in the vendored copy; what stays in the mod is its view code, click handling and glue. See the herdr-app change `shared-agent-model`.

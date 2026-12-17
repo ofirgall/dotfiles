@@ -33,3 +33,7 @@ The `+` should open one friendly screen that offers all of it with the mouse, wi
 - `packages/herdr/herdr-app/mods/ez-worktree/main.js`: passes a `task` prop on to `space.new`, for the hand-off.
 - **ez-workspaces** (`~/workspace/personal/koala-monorepo/ez-workspaces`): the change `openspec/changes/launcher-json-queries/` there. The dialog works reduced until it is installed.
 - No change to the herdr-app fork, `keys.json`, or the layout.
+
+## Where the model code lives
+
+The pure model code of this change (the parsing, planning and bookkeeping that used to sit in this mod's `model.js` and sibling files) now lives in `@herdr/agent-model`, the `shared/agent-model/` package of herdr-app. The mods carry a vendored copy in their `agent-model/` folder (`bun scripts/agent-model.ts vendor <mod-dir>` in herdr-app). Model edits are made in herdr-app and re-vendored, never in the vendored copy; what stays in the mod is its view code, click handling and glue. See the herdr-app change `shared-agent-model`.
