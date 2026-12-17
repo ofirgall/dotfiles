@@ -39,6 +39,7 @@ export const chatMethods = {
     this.chatDrag = makeDrag({ targets: chatTargets(() => this.chatWorld) });
     this.chatsExpanded = new Set(readJson("chats.expanded", []));
     this.chatsMore = {};
+    this.chatsFolded = new Set(readJson("chats.machines.folded", [])); // machines whose cards are folded away (their heading stays)
     this.chatBuilt = null;
     this.repoCache = new Map(); // `${machine}\0${folder}` -> git common dir, or null
     this.repoQueue = [];
@@ -189,8 +190,8 @@ export const chatMethods = {
     const out = [];
     for (const m of inputs) {
       const mine = result.cards.filter((c) => c.machine === m.name);
-      if (multi) out.push([machineHead(t, cfg, { name: m.name, online: m.online }), null]);
-      for (const card of mine) {
+      if (multi) out.push([machineHead(t, cfg, { name: m.name, online: m.online, folded: this.chatsFolded.has(m.name), toggle: (cx) => this.foldChatMachine(m.name, cx) }), null]);
+      for (const card of this.chatsFolded.has(m.name) && multi ? [] : mine) {
         out.push([div().id(`chat-wrap-${card.id.replace(/\0/g, "|")}`).pb(CARD_GAP).min_w(0).bg(t.chrome).child(chatCard(t, cfg, card, ctx)), card.rows.filter((r) => r.kind === "chat").map((r) => `chat:${r.id}`)]);
       }
     }
@@ -240,6 +241,12 @@ export const chatMethods = {
   },
 
   // ---- folding
+
+  foldChatMachine(name, cx) {
+    this.toggleIn(this.chatsFolded, name);
+    writeJson("chats.machines.folded", [...this.chatsFolded]);
+    cx.notify();
+  },
 
   toggleChatCard(card, cx) {
     if (card.kind === "archived" || card.folded || (card.minimized && this.chatsExpanded.has(card.id))) {
@@ -358,14 +365,14 @@ export const chatMethods = {
     if (w && row.machine === card.machine) this.writeChats(row.machine, w.write, w.what, cx);
   },
 
-  // Group order: swap with the neighbour among the machine's groups (as drawn).
+  // Group order: swap with the neighbour among the machine's groups (as drawn). Only the groups up to the swap are listed: the rest keep their automatic order, so the document does not fill with every repo.
   moveChatGroup(card, by, cx) {
     const mine = this.chatBuilt.cards.filter((c) => c.machine === card.machine && (c.kind === "repo" || c.kind === "group"));
     const at = mine.findIndex((c) => c.id === card.id), to = at + by;
     if (at < 0 || to < 0 || to >= mine.length) return;
     const next = mine.slice();
     [next[at], next[to]] = [next[to], next[at]];
-    this.writeChats(card.machine, (v) => cdoc.withChatGroupOrder(v, next.map((c) => (c.kind === "group" ? c.group : { id: c.group, name: c.title }))), `move ${card.title}`, cx);
+    this.writeChats(card.machine, (v) => cdoc.withChatGroupOrder(v, next.slice(0, Math.max(at, to) + 1).map((c) => (c.kind === "group" ? c.group : { id: c.group, name: c.title }))), `move ${card.title}`, cx);
   },
 
   // ---- menus
@@ -505,13 +512,23 @@ export const chatMethods = {
     cx.spawn(async (cx) => {
       try { await this.chatsData.update(row.machine, cdoc.updater((v) => cdoc.withArchived(v, row.key, now), now)); }
       catch (e) { this.warn(`archive ${row.key} failed: ${e.message ?? e}`); notify({ title: "Couldn't archive", body: String(e.message ?? e), level: "error" }); cx.notify(); return; }
-      const ps = panes();
-      for (const address of row.running ? row.terminals : []) {
-        const pane = ps.find((p) => p.terminal === address)?.pane;
-        if (pane) run("pane.close", { pane });
-      }
+      for (const address of row.running ? row.terminals : []) this.closeChatPane(address);
       cx.notify();
     });
+  },
+
+  // Closes the pane a chat's terminal runs in, keeping the tab's other panes. The app treats the last pane of a tab as
+  // closing the tab (and the last tab of a space as closing the space) and wants that confirmed: the person did, in the
+  // archive (and its dialog while the agent works).
+  closeChatPane(address) {
+    const ps = panes();
+    const pane = ps.find((p) => p.terminal === address);
+    if (!pane) return;
+    const sp = spaces().find((s) => (s.tabs ?? []).some((tb) => tb.id === pane.tab));
+    const alone = ps.filter((p) => p.tab === pane.tab).length <= 1;
+    if (!alone) run("pane.close", { pane: pane.pane });
+    else if (sp && (sp.tabs ?? []).length > 1) run("tab.close", { id: pane.tab, confirmed: true });
+    else if (sp) run("space.close", { id: sp.id, confirmed: true });
   },
 
   // ---- new chat

@@ -1469,6 +1469,7 @@ export default class TreeSidebar extends View {
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
     if (name === "toggle-mode") { this.toggleMode(cx); return; }
+    if (name.startsWith("fold-machine:")) { this.foldChatMachine(name.slice("fold-machine:".length), cx); return; }
     if (name === "new-chat") { this.newChatFocused(cx); return; }
     if (name.startsWith("chat-action:")) {
       let a = null;

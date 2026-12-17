@@ -171,10 +171,10 @@ export function chatCard(t, cfg, card, ctx) {
     .on_hover((hv, cx) => { if (!hv) h.leave?.(cx); })
     .on_mouse_up("left", (e, cx) => h.up?.(e, cx))
     .child(div().flex_none().w(10))
-    .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.space).font_weight(cfg.space_weight).text_color(cfg.colors.space_title || t.foreground).child(card.title))
+    .child(div().flex_initial().min_w(36).truncate().text_size(cfg.text_sizes.space).font_weight(cfg.space_weight).text_color(cfg.colors.space_title || t.foreground).child(card.title))
     .when(Boolean(tag), (el) => el.child(pill(tag === "offline" ? t.blocked : t.dim, tag, 10)))
     .child(div().flex_1())
-    .when(card.folded, (el) => el.child(div().flex_none().text_size(cfg.text_sizes.fold).text_color(t.dim).child(foldedText(card))))
+    .when(card.folded, (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.fold).text_color(t.dim).child(foldedText(card))))
     .when(!card.folded && card.counts.status.length > 0 && card.rows.length === 0, (el) => el.child(statusDots(t, cfg, card.counts.status)))
     .when(Boolean(h.add) && !card.offline, (el) => el.child(div().id(`chat-card-add-${dom(card.id)}`).flex_none().size(16).flex().items_center().justify_center().rounded(4)
       .text_size(14).font_family(MONO).text_color(t.dim).cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
@@ -202,11 +202,14 @@ export function chatCard(t, cfg, card, ctx) {
   return out;
 }
 
-/** A machine's heading above its cards (shown once more than this computer is listed). */
-export function machineHead(t, cfg, { name, online }) {
+/** A machine's heading above its cards (shown once more than this computer is listed); a click folds its cards. */
+export function machineHead(t, cfg, { name, online, folded, toggle }) {
   return h_flex().id(`chat-machine-${dom(name)}`).h(26).flex_none().px(8).gap(7).items_center().text_size(11).text_color(t.dim)
+    .cursor_pointer().rounded(6).hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => toggle?.(cx))
     .child(div().flex_1().truncate().font_weight(400).italic().text_color(cfg.colors.space_title || t.foreground).child(name))
-    .when(!online, (el) => el.child(div().flex_none().child("offline")));
+    .when(!online, (el) => el.child(div().flex_none().child("offline")))
+    .child(svg(`mods/workspace-chrome/chevron-${folded ? "right" : "down"}.svg`).size(11).flex_none());
 }
 
 export { actionsOf };
