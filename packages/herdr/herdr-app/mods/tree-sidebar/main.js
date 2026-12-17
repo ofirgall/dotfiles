@@ -38,6 +38,7 @@ import { makeHover, keyDismiss } from "./hover.js";
 import { STATUS_LOOK_KEY } from "./status-mark.js";
 import { statusColor } from "./glyphs.js";
 import { makeEzJobs, FRESH_KEY, seenFolder } from "./ez-jobs.js";
+import { nestingRequests, applyNesting, freshMarks, isFreshCard, clearCommands } from "./adopted-spaces.js";
 import { treeRow, gapRow } from "./render/rows.js";
 import { cardGroup, cardActivity, CARD_GAP, CARD_INDENT } from "./render/cards.js";
 import { motion, publish } from "./easymotion.js";
@@ -220,6 +221,8 @@ export default class TreeSidebar extends View {
     this.nowDrawn = new Set();
     this.entering = new Set();
     this.meta = null;
+    this.nestTried = new Set(); // space ids whose herdr.space.parent request was applied or skipped
+    this.clearing = new Set(); // herdr.fresh clears under way (an hc label each)
     this.metaLoaded = false; // the meta doc was read once: worktree spaces wait for it
     this.parents = {}; // space id -> the space it hangs under (doc herdr.space-meta)
     this.folders = {}; // space id -> the worktree folder it was made for (doc herdr.space-meta)
@@ -660,6 +663,7 @@ export default class TreeSidebar extends View {
     if (due.size) this.refreshGit(due, cx);
     this.autoWorktrees(cx);
     this.assignPendingGroup(sp);
+    this.nestAdopted(sp);
     if (sp.some((s) => !this.shown.has(s.id)) || this.orderingDue(now)) cx.notify();
   }
 
@@ -1007,6 +1011,39 @@ export default class TreeSidebar extends View {
     // A document written by a newer version is left alone: the write is skipped and logged once.
     this.guarded ??= guardDoc(this.doc, (name, v) => this.warn(`${name} has v ${v}, newer than this tree-sidebar knows: not writing it`));
     return this.guarded.update(META_DOC, fn);
+  }
+
+  // A space another client made with `herdr.space.parent` hangs under that space, once: only while
+  // the space has no meta entry (the check runs again inside the CAS write), so a drag by the user
+  // is never undone. The parent's machine and the id forms are the app's (`<machine>/<id>`).
+  nestAdopted(sp) {
+    if (!this.metaLoaded) return;
+    const ps = panes();
+    const asks = nestingRequests(this.meta, sp, terminals()).filter((r) => !this.nestTried.has(r.id));
+    for (const ask of asks) {
+      this.nestTried.add(ask.id);
+      const space = sp.find((s) => s.id === ask.id);
+      const git = space ? this.git[where(space, ps, this.folders)] : null;
+      const request = git?.linked && git.top ? { ...ask, folder: ask.folder ?? git.top } : ask;
+      this.setMeta(applyNesting(this.meta, request) ?? this.meta);
+      this.updateMeta((v) => applyNesting(v, request)).then((v) => this.setMeta(v))
+        .catch((e) => { this.nestTried.delete(ask.id); this.warn(`nest ${ask.id} under ${ask.parent} failed: ${e.message ?? e}`); });
+    }
+  }
+
+  // Selecting a space another client made clears its new mark on every terminal that carries it
+  // (hc label <address> herdr.fresh=), so every window, home and the phone drop it. A failed clear
+  // is tried again on the next render.
+  clearFreshMarks(marks) {
+    const active = spaces().find((s) => s.active)?.id;
+    for (const cmd of clearCommands(marks, active)) {
+      const address = cmd[1];
+      if (this.clearing.has(address)) continue;
+      this.clearing.add(address);
+      hc(cmd).then((r) => { if (r.code !== 0) this.warn(`clear herdr.fresh on ${address}: ${(r.stderr || "").trim() || `exit ${r.code}`}`); })
+        .catch((e) => this.warn(`clear herdr.fresh on ${address}: ${e.message ?? e}`))
+        .finally(() => this.clearing.delete(address));
+    }
   }
 
   // Skip flags live in the shared doc: read it, then read again at each change anyone makes.
@@ -1630,6 +1667,8 @@ export default class TreeSidebar extends View {
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
     const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
     const fresh = new Set(Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : []);
+    const marks = freshMarks(terminals());
+    this.clearFreshMarks(marks);
     const creating = this.ezJobs?.creating() ?? [];
     const g = this.ghost();
     nodes = this.withGhost(nodes, g);
@@ -1640,7 +1679,7 @@ export default class TreeSidebar extends View {
       ghost: g && { armed: this.ghostArmed, dropped: g.dropped, height: (address) => this.ghostHeights.get(address) ?? 26 },
       t, cfg, jumps, numbers, now: Date.now(), flip: this.flip, em: this.em,
       // ez background creates: is this space new (unseen), and which are still being made under a repo.
-      fresh: (n) => fresh.has(n.folder),
+      fresh: (n) => isFreshCard(n, fresh, marks),
       creatingUnder: (n) => creating.filter((c) => c.repoPath === n.folder),
       programOf: (address) => programs.get(address) ?? null,
       prOf: (branch) => (branch ? this.prs.get(branch) ?? null : null),
