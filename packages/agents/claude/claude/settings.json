@@ -31,6 +31,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "^(startup|resume|clear|compact|fork)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash '/Users/ofirg/.claude/hooks/herdr-resume.sh'",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SubagentStart": [

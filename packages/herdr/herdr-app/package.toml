@@ -14,7 +14,7 @@ requires = ["git", "rustup", "herdr-zig", "herdr-core", "node"]
 url    = "git@github.com:ofirgall/herdr-app.git"
 dst    = "~/workspace/personal/herdr-app"
 branch = "master"
-min_rev = "ef07180"
+min_rev = "6f77c84"
 pin_on_commit = true
 # After the desktop app: the phone app's host (mobile-web/, see its README). npm ci for its three
 # packages, build the app it serves, then `herdr-mobile start --service`, which installs the login
@@ -273,3 +273,13 @@ when = 'not(os = "windows")'    # herdr-fork is bash
 src = "hooks/herdr-transcript.sh"
 dst = "~/.claude/hooks/herdr-transcript.sh"
 when = 'not(os = "windows")'    # claude/settings.json registers it with a macOS path
+
+# Claude SessionStart hook from `herdr-app integration install claude` (registered in
+# agents/claude/claude/settings.json): tells the core how to resume this chat
+# (`hc resume report -- env CLAUDE_CONFIG_DIR=… claude --resume <id>`), so a pane lost to a reboot,
+# logout or core crash comes back in it. Rerun the install after an app update when
+# `herdr-app integration status` says outdated: it writes this file through the link.
+[[files]]
+src = "hooks/herdr-resume.sh"
+dst = "~/.claude/hooks/herdr-resume.sh"
+when = 'not(os = "windows")'    # a sh script; settings.json registers it with a macOS path
