@@ -5,6 +5,10 @@
 // Opened as a popup with props { tab: "pane" | "tab" | "space" | "global" | "group" | "group-pick", target }.
 // "group" is a sidebar group header's menu (target { id, machine }; id null: Ungrouped); "group-pick" is the
 // space menu's "Move to group ›" list (target { id: the space }), which sends tree-sidebar.move-to-group:<space>:<group>.
+// Chats mode (tree-sidebar): "chat" (a chat row's menu, target { id, machine, actions: [{ id, label }] }), "chat-pick" (its
+// "Move…": the groups of its machine, target { id, machine }), "chat-group" (a card header's menu, target { id, machine,
+// kind, name, minimized }) and "chat-folder" (which repo a new chat starts in, target { machine, folders }). Each item
+// runs tree-sidebar.chat-action:<json>.
 // A pane whose tab tree-sidebar would move to its worktree's space also gets "Move to <space>".
 // ↑/↓ move, Enter runs, Esc closes. An item is [label, command, args];
 // a command "worktree" opens the worktree dialog (mods/ez-worktree, ez sessions as worktrees) instead, "copy" puts args.text on the clipboard,
@@ -103,6 +107,33 @@ function items(p, git) {
         ] : []),
       ];
     }
+    case "chat": {
+      const at = (a, extra = {}) => `tree-sidebar.chat-action:${JSON.stringify({ a, r: tg.id, ...extra })}`;
+      return (tg.actions ?? []).map((a) => [a.id === "move" ? "Move to group ›" : a.label, at(a.id), {}]);
+    }
+    case "chat-pick": {
+      const here = (shared("tree-sidebar.chat-groups") ?? []).filter((g) => g.machine === tg.machine);
+      return [
+        ...here.map((g) => [g.name, `tree-sidebar.chat-action:${JSON.stringify({ a: "move-to", r: tg.id, c: g.id })}`, {}]),
+        ["New group…", `tree-sidebar.chat-action:${JSON.stringify({ a: "new-group-for", r: tg.id })}`, {}],
+      ];
+    }
+    case "chat-group": {
+      const at = (a) => `tree-sidebar.chat-action:${JSON.stringify({ a, c: tg.id, m: tg.machine })}`;
+      const fixed = tg.kind === "pinned" || tg.kind === "archived";
+      return [
+        ["New group", at("group-new"), {}],
+        ...(fixed ? [] : [
+          ["Rename", at("group-rename"), {}],
+          [tg.minimized ? "Restore" : "Minimize", at(tg.minimized ? "group-restore" : "group-minimize"), {}],
+          ["Move up", at("group-up"), {}],
+          ["Move down", at("group-down"), {}],
+          ...(tg.kind === "group" ? [["Delete", at("group-delete"), {}]] : []),
+        ]),
+      ];
+    }
+    case "chat-folder":
+      return (tg.folders ?? []).map((f) => [f.repo.split("/").pop() || f.repo, `tree-sidebar.chat-action:${JSON.stringify({ a: "folder", m: tg.machine, f: f.repo })}`, {}]);
     case "group-pick": {
       // Only the space's own machine's groups: a space never leaves its machine's section.
       const on = spaces().find((s) => s.id === tg.id)?.machine ?? null;
@@ -136,6 +167,12 @@ function items(p, git) {
 
 function menuIcon(command, args) {
   if (command === "copy") return "mods/term-menu/copy.svg";
+  if (command.startsWith("tree-sidebar.chat-action:")) {
+    let a = "";
+    try { a = JSON.parse(command.slice("tree-sidebar.chat-action:".length)).a; } catch {}
+    const name = { pin: "pin", unpin: "pin-off", rename: "square-pen", "group-rename": "square-pen", move: "folder", "move-to": "folder", "new-group-for": "folder-plus", "group-new": "folder-plus", folder: "folder", archive: "archive", unarchive: "plus", "group-delete": "x", "group-minimize": "minus", "group-restore": "plus", "group-up": "folder", "group-down": "chevron-down" }[a] ?? "terminal";
+    return `mods/workspace-chrome/${name}.svg`;
+  }
   const group = command === "group-pick" || command.startsWith("tree-sidebar.move-to-group") ? "folder" : command.startsWith("tree-sidebar.new-group") ? "folder-plus" : command.startsWith("tree-sidebar.rename-group") ? "square-pen" : command.startsWith("tree-sidebar.delete-group") ? "x" : command.startsWith("tree-sidebar.toggle-group-minimize") ? "minus" : null;
   if (group) return `mods/workspace-chrome/${group}.svg`;
   const name = command.endsWith(".close") ? "x" : command.endsWith(".rename") ? "square-pen" : command.endsWith(".new") || command.startsWith("new-tab.here") ? "plus" : command === "worktree" ? "git-branch" : command === "app.help" ? "terminal" : command === "app.theme" ? "settings" : command === "pane.split" ? (args?.direction === "down" ? "panel-bottom" : "panel-right") : command === "pane.zoom" ? "square" : "terminal";
@@ -203,7 +240,7 @@ export default class Menu extends View {
       .children(
         list.map((it, i) =>
           v_flex()
-            .when(i > 0 && (it[1].endsWith(".close") || it[1].startsWith("tree-sidebar.delete-group") || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.child(div().mx(7).my(4).h(1).bg(t.border)))
+            .when(i > 0 && (it[1].endsWith(".close") || it[1].startsWith("tree-sidebar.delete-group") || it[1].includes('"a":"group-delete"') || it[1].includes('"a":"archive"') || it[1] === "app.help" || (it[1] === "app.theme" && list[i - 1][1] !== "app.theme")), el => el.child(div().mx(7).my(4).h(1).bg(t.border)))
             .child(h_flex()
             .id(`mi-${i}`)
             .h(31)

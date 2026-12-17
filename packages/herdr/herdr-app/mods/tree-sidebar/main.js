@@ -17,6 +17,8 @@ import { buildTree, flattenRows } from "./tree.js";
 import { nestSpaces } from "./agent-model/space-tree.js";
 import { planWorktreeMoves, programFolder, dropNesting } from "./worktree-spaces.js";
 import { makeDrag, spaceTargets, planSpaceDrop } from "./drag.js";
+import { chatMethods } from "./chats-view.js";
+import { terminalFor } from "./chats-model.js";
 import {
   parentsOf, foldersOf, withWorktreeSpace, withNesting, spaceLinks,
   groupsOf, groupOf, familyOf, withFamilyGroup, newGroupId, orderByGroups, withGroup, withNewGroup, withRenamedGroup, withoutGroup, withGroupHeaders, withGroupMinimized,
@@ -256,6 +258,7 @@ export default class TreeSidebar extends View {
     // Collapsed group ids, per window like the machine folds.
     try { this.groupsCollapsed = new Set(JSON.parse(localStorage.getItem("groups.collapsed") ?? "[]")); } catch { this.groupsCollapsed = new Set(); }
     if (!checking()) this.refreshMachines(cx);
+    this.initChats(cx, checking());
     cx.timer.every(15000, cx => this.refreshMachines(cx));
     // Refresh only when the refs could have changed (see `due`).
     cx.timer.every(250, (cx) => this.checkNew(cx));
@@ -1030,6 +1033,8 @@ export default class TreeSidebar extends View {
     }
   }
 
+  readOnNewSpaceLine() { return readOnNewSpace(); }
+
   // Selecting a space another client made clears its new mark on every terminal that carries it
   // (hc label <address> herdr.fresh=), so every window, home and the phone drop it. A failed clear
   // is tried again on the next render.
@@ -1463,6 +1468,20 @@ export default class TreeSidebar extends View {
 
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
+    if (name === "toggle-mode") { this.toggleMode(cx); return; }
+    if (name === "new-chat") { this.newChatFocused(cx); return; }
+    if (name.startsWith("chat-action:")) {
+      let a = null;
+      try { a = JSON.parse(name.slice("chat-action:".length)); } catch (e) { this.warn(`chat-action: ${e.message}`); }
+      if (a) this.chatAction(a, cx);
+      return;
+    }
+    // In Chats mode the numbers are the chats' (conversations.js index), not the spaces' agents.
+    if (this.chatsMode() && /^agent-[0-9]$/.test(name)) {
+      const terminal = terminalFor(this.chatBuilt?.index ?? new Map(), Number(name.slice(6)) || 10);
+      if (terminal) this.focusAgent(terminal);
+      return;
+    }
     if (name.startsWith("toggle-minimize:")) { this.toggleMinimized(name.slice("toggle-minimize:".length), cx); return; }
     if (name.startsWith("toggle-group-minimize:")) { this.toggleGroupMinimized(name.slice("toggle-group-minimize:".length), cx); return; }
     if (name.startsWith("new-group:")) { this.newGroup(name.slice("new-group:".length) || null); return; }
@@ -2005,7 +2024,9 @@ export default class TreeSidebar extends View {
     this.nowDrawn = new Set();
     this.entering = new Set();
     this.em = motion();
-    const pairs = this.grouped(t, collapsed, cfg);
+    this.syncMode();
+    const chats = this.chatsMode() && !collapsed;
+    const pairs = chats ? this.groupedChats(t, cfg, cx) : this.grouped(t, collapsed, cfg);
     // Cards drawn for the first time were drawn see-through: a frame later they fade in.
     this.drawnCards = this.nowDrawn.size ? this.nowDrawn : null;
     if (this.entering.size) cx.spawn(async (cx) => { await this.sleep(30, cx); this.entering = new Set(); cx.notify(); });
@@ -2017,17 +2038,20 @@ export default class TreeSidebar extends View {
 
     // The built-in agent.next / agent.select follow the numbers drawn here (a skipped space's
     // agents have none).
-    const order = this.tree.flatMap((s) => (s.expanded && !this.numberSkip.has(s.id) ? s.agents.map((a) => a.address) : []));
-    const orderKey = order.join("\n");
-    if (orderKey !== this.orderKey) {
-      this.orderKey = orderKey;
-      setAgentOrder(order);
+    // (Chats mode sets it from its own list: groupedChats.)
+    if (!chats) {
+      const order = this.tree.flatMap((s) => (s.expanded && !this.numberSkip.has(s.id) ? s.agents.map((a) => a.address) : []));
+      const orderKey = order.join("\n");
+      if (orderKey !== this.orderKey) {
+        this.orderKey = orderKey;
+        setAgentOrder(order);
+      }
     }
 
     // Bring the focused agent (else the active space) into view when it, or its place in the list, changes;
     // a row already in view stays put. A key command can ask for a row too.
-    const focusedAgent = this.tree.flatMap((s) => (s.expanded ? s.agents : [])).find((a) => a.focused);
-    const activeKey = focusedAgent ? `agent:${focusedAgent.address}` : (this.tree.find((s) => s.active) ? `space:${this.tree.find((s) => s.active).id}` : null);
+    const focusedAgent = chats ? null : this.tree.flatMap((s) => (s.expanded ? s.agents : [])).find((a) => a.focused);
+    const activeKey = chats ? null : focusedAgent ? `agent:${focusedAgent.address}` : (this.tree.find((s) => s.active) ? `space:${this.tree.find((s) => s.active).id}` : null);
     const want = this.reveal ?? activeKey;
     const at = want ? (this.rowIndex.get(want) ?? -1) : -1;
     if (want !== this.revealed || at !== this.revealedAt || this.reveal) {
@@ -2047,9 +2071,11 @@ export default class TreeSidebar extends View {
       .child(v_flex().id("tree-sidebar-list").flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
-        .on_mouse_up("left", (_e, cx) => { this.drag.cancel(); this.groupOver = null; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
+        .on_mouse_up("left", (_e, cx) => { this.drag.cancel(); this.chatDrag.cancel(); this.groupOver = null; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
         // A tab drag released outside the list (no release reaches it): drop the drag on the next move.
-        .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); } })
+        .on_window_mouse_move((e, cx) => { if (this.chatDrag.from !== null && e.pressed_button !== "left") { this.chatDrag.cancel(); cx.notify(); } if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); } })
         .children(list));
   }
 }
+
+Object.assign(TreeSidebar.prototype, chatMethods);

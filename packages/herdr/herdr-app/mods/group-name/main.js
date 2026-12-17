@@ -2,6 +2,8 @@
 // name is refused. Opened by tree-sidebar with props { mode: "new" | "rename", id?, machine, space?, name? };
 // OK runs tree-sidebar.group-named:<json> with that and { name } (the mod makes or renames the group;
 // for "new" with `space` it moves that space's family in). Modelled on ez-worktree's name dialog.
+// Chats mode uses it too: mode "rename-chat" | "new-chat-group" | "rename-chat-group" (props id, machine, name,
+// title for the heading) answer with tree-sidebar.chat-action:{"a":"named", mode, id, machine, name}.
 
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
@@ -32,6 +34,7 @@ export default class GroupName extends View {
     const p = props() ?? {};
     const { mode, id, machine, space } = p;
     this.close();
+    if (String(mode).includes("chat")) { run(`tree-sidebar.chat-action:${JSON.stringify({ a: "named", mode, ...(id ? { id } : {}), machine: machine ?? null, name })}`, {}); return; }
     run(`tree-sidebar.group-named:${JSON.stringify({ mode, ...(id ? { id } : {}), machine: machine ?? null, ...(space ? { space } : {}), name })}`, {});
   }
 
@@ -46,7 +49,7 @@ export default class GroupName extends View {
 
   render(cx) {
     const t = theme();
-    const rename = props()?.mode === "rename";
+    const rename = String(props()?.mode).startsWith("rename");
     return v_flex()
       .id("group-name")
       .track_focus(this.handle)
@@ -56,7 +59,7 @@ export default class GroupName extends View {
       .gap(10)
       .bg(t.popover)
       .text_size(13)
-      .child(div().font_semibold().text_color(t.foreground).child(rename ? "Rename group" : "New group"))
+      .child(div().font_semibold().text_color(t.foreground).child(props()?.title ?? (rename ? "Rename group" : "New group")))
       .child(Input.new(this.input).h(32).px(10).items_center().rounded(6).border(1)
         .border_color(this.inputFocused ? t.accent : t.input).bg(t.background).text_color(t.foreground))
       .when(Boolean(this.error), (el) => el.child(div().text_color(t.blocked).child(this.error)))

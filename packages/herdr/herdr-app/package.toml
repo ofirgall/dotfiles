@@ -182,6 +182,11 @@ dst = "~/.config/herdr-app/mods/group-name"
 poke = true
 
 [[files]]
+src = "mods/chat-dialog"
+dst = "~/.config/herdr-app/mods/chat-dialog"
+poke = true
+
+[[files]]
 src = "mods/term-menu"
 dst = "~/.config/herdr-app/mods/term-menu"
 poke = true

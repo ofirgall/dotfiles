@@ -38,7 +38,7 @@ const FADE_STEPS = 32;
 /** `color` fading out to the right, drawn as FADE_STEPS strips (a painted gradient draws flat).
  *  Solid up to `start` percent of the width, then falling along `(1 - k) ^ curve` to `end` (a
  *  fraction of the color's alpha) at `reach` percent, and `end` from there on. */
-function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0, corner = 0 } = {}) {
+export function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0, corner = 0 } = {}) {
   const m = /^#([0-9a-f]{6})([0-9a-f]{2})?$/i.exec(color);
   const a = m && m[2] ? parseInt(m[2], 16) / 255 : 1;
   const strip = (l, r, f) => div().absolute().top(0).bottom(0).left(`${l}%`).right(`${100 - r}%`).bg(alpha(color, a * f));
@@ -59,17 +59,17 @@ function fadeRight(color, { reach = 100, start = 0, curve = 1, end = 0, corner =
   return out;
 }
 
-const stop = (_e, cx) => cx.stop_propagation();
+export const stop = (_e, cx) => cx.stop_propagation();
 const firstLine = (s) => String(s ?? "").split("\n")[0];
 
 /** The status mark of an agent (status-mark.js, shared with the PR hover card of pull-requests).
  *  `key` staggers the sand so working rows do not move in step. */
-function statusMark(t, cfg, status, size = 12, key = null, check = size + 1) {
+export function statusMark(t, cfg, status, size = 12, key = null, check = size + 1) {
   return sharedStatusMark({ status, color: statusColor(t, cfg.colors, status) || t.dim, dim: t.dim, alpha, size, key, check });
 }
 
 /** A soft pill: text on its color at low alpha. */
-function pill(color, text, size, mono = false) {
+export function pill(color, text, size, mono = false) {
   const el = div().flex_none().h(17).px(6).flex().items_center().rounded(9).bg(alpha(color, 0.16))
     .text_size(size).text_color(color).child(text);
   return mono ? el.font_family(MONO) : el;
@@ -204,7 +204,7 @@ function titleColor(cfg, a, focusColor) {
 const agentNumber = (cfg, a, n, focusColor) =>
   number(a.focused ? cfg.colors.agent_index_focused || focusColor : cfg.colors.agent_index || alpha(focusColor, 0.6), n ?? "", cfg.text_sizes.agent_index, a.focused);
 
-function chevron(t, id, open, onClick) {
+export function chevron(t, id, open, onClick) {
   return div().id(id).flex_none().size(16).flex().items_center().justify_center().rounded(4)
     .cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)))
     .on_mouse_down("left", stop).on_mouse_up("left", stop)
@@ -256,7 +256,7 @@ const rowKey = (a) => (a.ghost === "in" ? `in-${a.address}` : a.address);
 
 /** Focus fades in and out rather than jumping: the focused agent's fill, and the active space's
  *  border (spaceCard). */
-const FADE = { duration: 180, easing: "ease-out" };
+export const FADE = { duration: 180, easing: "ease-out" };
 
 /** An agent row's focus fill: always drawn, faded to 0 when not focused. First in the row, so it
  *  paints under the row's content. */

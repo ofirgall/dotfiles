@@ -38,6 +38,11 @@ function toggleSidebar() {
   run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
 }
 
+// Spaces / Chats (tree-sidebar reads and keeps it: shared "tree-sidebar.mode"). In Chats mode the + starts a chat in
+// the focused chat's repo (tree-sidebar.new-chat) and the search opens the chat search (fr across machines, mods/resume).
+const chatsMode = () => shared("tree-sidebar.mode") === "chats";
+const setMode = (mode) => setShared("tree-sidebar.mode", mode);
+
 // The New space dialog (mods/new-space) on the shown space's machine; a plain space.new where that
 // mod isn't installed, so the + keeps working before it is deployed.
 function newSpace() {
@@ -61,6 +66,14 @@ export default class SidebarHeader extends View {
     return div().id(id).size(22).flex_none().flex().items_center().justify_center().rounded(5).text_color(t.muted).hover(s => s.bg(t.hover).text_color(t.foreground))
       .tooltip(tip).on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
+  // The two-way switch: Spaces | Chats.
+  modeSwitch(t) {
+    const chats = chatsMode();
+    const seg = (id, label, on) => div().id(id).h(20).px(7).flex().items_center().rounded(4).cursor_pointer().text_size(11)
+      .when(on, el => el.bg(t.hover).text_color(t.foreground).font_semibold()).when(!on, el => el.text_color(t.muted).hover(s => s.text_color(t.foreground)))
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(() => setMode(label === "Chats" ? "chats" : "spaces")).child(label);
+    return h_flex().id("mode-switch").flex_none().p(1).gap(1).rounded(6).border_1().border_color(t.border).child(seg("mode-spaces", "Spaces", !chats)).child(seg("mode-chats", "Chats", chats));
+  }
   render() {
     if (!titled && suffix) { setWindowTitle(NAME); titled = true; }
     const t = theme();
@@ -68,8 +81,9 @@ export default class SidebarHeader extends View {
     return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(10).gap(2).items_center().text_size(12.5)
       .when(window()?.platform === "macos" && !window()?.fullscreen && !window()?.buttons_hidden && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().gap(7).items_center().child(image("frame/welcome/herdr.png").size(16).rounded(4)).child(div().font_semibold().text_color(t.foreground).child(NAME))))
-      .when(!collapsed, el => el.child(this.button("space-new", "New space… (⌘N makes one at once)", svg(`${ICONS}/plus.svg`).size(12), newSpace)))
-      .when(!collapsed, el => el.child(this.button("search", "Search", svg(`${ICONS}/search.svg`).size(13), () => run("mod.open", { name: "picker" }))))
+      .when(!collapsed, el => el.child(this.modeSwitch(t)))
+      .when(!collapsed, el => el.child(this.button("space-new", chatsMode() ? "New chat in the focused chat's repo" : "New space… (⌘N makes one at once)", svg(`${ICONS}/plus.svg`).size(12), () => (chatsMode() ? run("tree-sidebar.new-chat") : newSpace()))))
+      .when(!collapsed, el => el.child(this.button("search", chatsMode() ? "Search chats" : "Search", svg(`${ICONS}/search.svg`).size(13), () => run("mod.open", { name: chatsMode() ? "resume" : "picker" }))))
       .when(!collapsed, el => el.child(this.button("keybinds", "Keybinds (Alt-F1)", svg(`${OWN}/icons/help.svg`).size(13), () => run("mod.open", { name: "keybinds" }))))
       .when(!collapsed, el => el.child(this.button("new-app", "Open another Herdr window on these terminals", svg(`${OWN}/icons/window-plus.svg`).size(13), openAnotherApp)))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
