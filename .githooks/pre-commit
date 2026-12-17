@@ -18,7 +18,15 @@ for mod in packages/koala-config/KoalaConfig packages/zsh/zsh-conf packages/hypr
 done
 
 # Raise min_rev of pin_on_commit packages to what this machine built (DOTS_NO_PIN=1 skips it).
+# Git runs hooks with GIT_DIR (and in a worktree GIT_COMMON_DIR, GIT_INDEX_FILE, ...) set. Clear them for
+# dots: it runs git in other repos (package mirrors), and an inherited GIT_DIR sends those commands, such as
+# its `fetch --force +refs/heads/*:refs/heads/*`, into this repo. dots finds this repo again from the cwd,
+# which git sets to the top of the work tree.
 if command -v dots >/dev/null 2>&1; then
-    dots pin --from-build --staged || echo "dots pin --from-build failed; min_rev left as is"
+    (
+        unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_PREFIX \
+            GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+        dots pin --from-build --staged
+    ) || echo "dots pin --from-build failed; min_rev left as is"
 fi
 exit 0
