@@ -10,6 +10,6 @@ providers_only = true
 git = "https://github.com/KoalaVim/kv"
 branch = "master"
 # kv-env needs `kv check`, `kv version` and `kv latest` (c615c7a).
-min_rev = "c615c7a"
+min_rev = "7642414"
 pin_on_commit = true
 git_fetch_with_cli = true
