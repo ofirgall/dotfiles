@@ -16,6 +16,7 @@ import { prSectionColors } from "./pr-tokens.js";
 import { buildTree, flattenRows } from "./tree.js";
 import { nestSpaces } from "./agent-model/space-tree.js";
 import { planWorktreeMoves, programFolder, dropNesting } from "./worktree-spaces.js";
+import { makeDrag, spaceTargets, planSpaceDrop } from "./drag.js";
 import {
   parentsOf, foldersOf, withWorktreeSpace, withNesting, spaceLinks,
   groupsOf, groupOf, familyOf, withFamilyGroup, newGroupId, orderByGroups, withGroup, withNewGroup, withRenamedGroup, withoutGroup, withGroupHeaders, withGroupMinimized,
@@ -63,8 +64,6 @@ async function readDoc(doc, key) {
 // Per tab id, the space its worktree detection would move it to ({ into, label }): the right-click
 // menu (term-menu) reads it for "Move to <space>", which runs tree-sidebar.move-detected:<tab>.
 const DETECTED_KEY = "tree-sidebar.detected";
-// A drag past this share of a row's width drops the space under that row (nests it).
-const NEST_ZONE = 2 / 3;
 // The agent hover card: rest on a row this long to open it, this long from another open card,
 // and it closes this long after the pointer leaves both the row and the card.
 const PEEK_OPEN_MS = 300;
@@ -185,9 +184,9 @@ export default class TreeSidebar extends View {
     // worktree appears under its repo instead of jumping there.
     this.shown = new Set(spaces().map((s) => s.id));
     this.born = {};
-    this.pressed = null;
-    this.over = null;
-    this.under = false; // dragging over the right side of a row: drop under it
+    // The row drag of the Spaces list (drag.js): a space pressed, what dropping it now would do.
+    this.spaceTargets = spaceTargets(() => ({ spaces: spaces() }));
+    this.drag = makeDrag({ targets: this.spaceTargets });
     this.dragTab = null; // an agent row pressed: { tab, address, space } (its tab can be dropped on another space)
     this.tabOver = null; // the space that tab would move into
     this.tabSlot = null; // that tab dragged within its own space: { space, tab, target, after } (rows previewed there)
@@ -213,7 +212,7 @@ export default class TreeSidebar extends View {
     this.peeked = null; // id of the collapsed group a jump opened (memory only; groups.js withGroupHeaders' peeked)
     this.peekAt = 0;
     this.pendingGroup = null; // { machine, group, known: Set<space id>, at, folder? }: the next new space on machine (with that folder, when given) joins group
-    this.groupOver = null; // id of the group header a space or agent is dragged over
+    this.groupOver = null; // id of the group header an agent's tab is dragged over (a space's is this.drag)
     this.moreOpen = new Set(); // "+N more" folds shown open (cards-model.js foldMinimized keys)
     this.numberSkip = new Set(); // skip plus what minimize hides: left out of space and agent numbers
     this.leaving = new Set(); // spaces fading out before their minimize is written
@@ -505,7 +504,7 @@ export default class TreeSidebar extends View {
     this.tabOver = null; this.tabSlot = null; this.overSlot = null; this.swapLock = null; this.lastDragLog = null; this.dragY = null;
     if (this.dragTab) this.dragLog(`press on ${a.paneName} (tab ${a.tab}) in space ${a.space}`);
     this.closeCards(cx); // a press closes the hover card (a drag would carry it along)
-    if (this.dragTab) { this.pressed = null; this.over = null; this.under = false; }
+    if (this.dragTab) this.drag.cancel();
   }
 
   // Dragging a tab over space `s`: it would move there unless it is the tab's own space, or either
@@ -1275,34 +1274,38 @@ export default class TreeSidebar extends View {
       const from = spaces().find((x) => x.id === this.dragTab.space);
       return from && !from.machine && !n.machine && !g.ungrouped ? "agent" : null;
     }
-    if (this.pressed !== null) {
-      const from = spaces().find((x) => x.id === this.pressed);
-      return from && (from.machine ?? null) === (n.machine ?? null) ? "space" : null;
-    }
+    if (this.drag.from !== null) return this.spaceTargets(this.drag.from, this.headerHit(n)) ? "space" : null;
     return null;
   }
 
   // Dragging over group header `n`: it lights up when it would take the drop; the row or card the
   // drag came from stops showing its own drop mark.
   hoverGroup(n, cx) {
-    if (this.pressed === null && !this.dragTab) return;
+    if (this.drag.from !== null && !this.dragTab) { if (this.drag.hover(this.headerHit(n))) cx.notify(); return; }
+    if (!this.dragTab) return;
     const next = this.groupDrop(n) ? n.id : null;
-    if (this.groupOver !== next || this.over !== null || this.tabOver !== null) {
+    if (this.groupOver !== next || this.tabOver !== null) {
       this.groupOver = next;
-      this.over = null; this.under = false;
       this.tabOver = null; this.overSlot = null;
       cx.notify();
     }
+  }
+
+  // What a drag sees of group header `n` (drag.js hit).
+  headerHit(n) {
+    return { kind: "header", id: n.id, machine: n.machine ?? null, group: n.group.id ?? null };
   }
 
   // The press ended on group header `n`: a space (with its family) joins the group, an agent's tab goes to its space there.
   dropOnGroup(n, cx) {
     const kind = this.groupDrop(n);
     if (!kind) return;
-    const from = this.pressed, d = this.dragTab;
-    this.pressed = null; this.over = null; this.under = false; this.groupOver = null;
+    const d = this.dragTab;
+    const released = kind === "space" ? this.drag.release(this.headerHit(n)) : null;
+    if (kind !== "space") this.drag.cancel();
+    this.groupOver = null;
     this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null;
-    if (kind === "space") this.moveSpaceToGroup(from, n.group.id, cx);
+    if (kind === "space") { if (released?.target) this.moveSpaceToGroup(released.from, n.group.id, cx); }
     else this.dropAgentOnGroup(d, n.group.id, cx);
     cx.notify();
   }
@@ -1374,8 +1377,9 @@ export default class TreeSidebar extends View {
   // nested, or leaving its own when dropped on a top-level row of another group. The meta changes
   // here first, so ordering doesn't pull the space back while the doc write is on its way.
   dropSpace(from, onto, under, cx) {
-    const nest = dropNesting(this.tree ?? [], from, onto, under);
-    if (under && !nest) return;
+    const plan = planSpaceDrop({ tree: this.tree ?? [], ids: spaces().map((x) => x.id), from, onto, under });
+    if (!plan) return;
+    const nest = plan.nest;
     if (nest) {
       this.setMeta(withNesting(this.meta, from, nest.parent));
       cx.spawn(async (cx) => {
@@ -1384,28 +1388,21 @@ export default class TreeSidebar extends View {
         cx.notify();
       });
     }
-    const ids = spaces().map((x) => x.id);
-    const at = ids.indexOf(onto), was = ids.indexOf(from);
-    if (at === -1 || was === -1) return;
-    // Under: right after the space (indexes count with `from` taken out); else in its place.
-    const index = under ? (was < at ? at : at + 1) : at;
-    if (index !== was) run("space.move", { id: from, index: index + 1 });
+    if (plan.move !== null) run("space.move", { id: from, index: plan.move });
   }
 
   // Dragging over space `s`: which space it would land on, and whether on its right side (under).
   hoverSpace(s, e, cx) {
-    if (this.pressed === null) return;
-    const source = spaces().find((x) => x.id === this.pressed);
-    const over = source && (source.machine ?? null) === (s.machine ?? null) ? s.id : null;
-    const under = over !== null && over !== this.pressed && Boolean(e?.local_position && e?.bounds?.width)
-      && e.local_position.x > e.bounds.width * NEST_ZONE;
-    if (this.over !== over || this.under !== under) { this.over = over; this.under = under; cx.notify(); }
+    if (this.drag.from === null) return;
+    const hit = { kind: "row", id: s.id, x: e?.local_position?.x, width: e?.bounds?.width };
+    if (this.drag.hover(hit)) cx.notify();
   }
 
   // The drop mark on space `s`: "nest" (under it), "above"/"below" (its place) or null.
   dropMark(s, fromIndex) {
-    if (this.pressed === null || this.over !== s.id || this.pressed === s.id) return null;
-    if (this.under) return dropNesting(this.tree ?? [], this.pressed, s.id, true) ? "nest" : null;
+    const mark = this.drag.mark(s.id);
+    if (!mark) return null;
+    if (mark === "nest") return dropNesting(this.tree ?? [], this.drag.from, s.id, true) ? "nest" : null;
     return fromIndex < spaces().findIndex((x) => x.id === s.id) ? "below" : "above";
   }
 
@@ -1545,7 +1542,7 @@ export default class TreeSidebar extends View {
     const { t, cfg, jumps, numbers } = ctx;
     const out = [];
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
-    const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
+    const fromIndex = this.drag.from === null ? -1 : spaceIndex(this.drag.from);
     const watched = watchedSpaces(watchedTerminals(), panes(), spaces());
     for (const row of flattenRows(nodes, cfg)) {
       if (row.kind === "gap") { out.push([gapRow(row), row.key]); continue; }
@@ -1561,18 +1558,17 @@ export default class TreeSidebar extends View {
         if (!lines.length) lines = [[{ kind: "text", token: "name", text: s.name, frames: null, color: null, bold: false, dim: false, link: null }]];
         out.push([treeRow(row, {
           theme: t, cfg, lines, idPrefix: `space-${s.id}`, em: { mo: this.em, key: `space:${s.id}` },
-          faded: this.pressed === s.id && this.over !== s.id,
+          faded: this.drag.faded(s.id),
           drop: this.tabOver === s.id ? "nest" : this.dropMark(s, fromIndex),
           toggle: cfg.agent_children !== "off" && s.agents.length > 0 ? { expanded: s.expanded } : null,
           on: {
-            down: (_e, cx) => { this.closeCards(cx); this.pressed = s.id; this.over = s.id; this.under = false; this.dragTab = null; this.tabOver = null; },
+            down: (_e, cx) => { this.closeCards(cx); this.drag.press(s.id); this.dragTab = null; this.tabOver = null; },
             move: null,
             up: (_e, cx) => {
               if (this.dragTab) { this.releaseTab(s, cx); return; }
-              const from = this.pressed, over = this.over, under = this.under;
-              this.pressed = null; this.over = null; this.under = false;
-              if (from !== null && over === s.id && from !== s.id) this.dropSpace(from, s.id, under, cx);
-              else if (from === s.id) run("space.select", { id: s.id });
+              const r = this.drag.release({ kind: "row", id: s.id });
+              if (r?.target) this.dropSpace(r.from, s.id, r.target.nest, cx);
+              else if (r?.click) run("space.select", { id: s.id });
               cx.notify();
             },
             menu: (_e, cx) => this.menu(s, cx),
@@ -1665,7 +1661,7 @@ export default class TreeSidebar extends View {
         .map(({ tab, panes }) => ({ id: tab.id, index: tab.index, name: tab.named ? tab.name : null, active: tab.active, panes: panes.filter((p) => !p.minimized) }));
     };
     const spaceIndex = (id) => spaces().findIndex((s) => s.id === id);
-    const fromIndex = this.pressed === null ? -1 : spaceIndex(this.pressed);
+    const fromIndex = this.drag.from === null ? -1 : spaceIndex(this.drag.from);
     const fresh = new Set(Array.isArray(shared(FRESH_KEY)) ? shared(FRESH_KEY) : []);
     const marks = freshMarks(terminals());
     this.clearFreshMarks(marks);
@@ -1740,18 +1736,17 @@ export default class TreeSidebar extends View {
       },
       handlers: (s) => {
         return {
-          faded: this.pressed === s.id && this.over !== s.id,
+          faded: this.drag.faded(s.id),
           drop: this.dropMark(s, fromIndex),
           tabDrop: this.tabOver === s.id,
           // An agent row's press (pressAgent) reaches the card too: it starts a tab drag, not a space drag.
-          down: (_e, cx) => { this.closeCards(cx); if (this.dragTab) return; this.pressed = s.id; this.over = s.id; this.under = false; },
+          down: (_e, cx) => { this.closeCards(cx); if (this.dragTab) return; this.drag.press(s.id); },
           move: (e, cx) => (this.dragTab ? this.hoverTab(s, cx, e) : this.hoverSpace(s, e, cx)),
           up: (_e, cx) => {
             if (this.dragTab) { this.releaseTab(s, cx); return; }
-            const from = this.pressed, over = this.over, under = this.under;
-            this.pressed = null; this.over = null; this.under = false;
-            if (from !== null && over === s.id && from !== s.id) this.dropSpace(from, s.id, under, cx);
-            else if (from === s.id) run("space.select", { id: s.id });
+            const r = this.drag.release({ kind: "row", id: s.id });
+            if (r?.target) this.dropSpace(r.from, s.id, r.target.nest, cx);
+            else if (r?.click) run("space.select", { id: s.id });
             cx.notify();
           },
           menu: (_e, cx) => this.menu(s, cx),
@@ -1925,9 +1920,9 @@ export default class TreeSidebar extends View {
     const click = g.ungrouped ? () => {} : toggle;
     // A dragged space or agent lights the header when it would take the drop.
     const drag = {
-      lit: this.groupOver === n.id && Boolean(this.groupDrop(n)),
+      lit: (this.groupOver === n.id && Boolean(this.groupDrop(n))) || this.drag.lit(n.id),
       move: (_e, cx) => this.hoverGroup(n, cx),
-      leave: (cx) => { if (this.groupOver === n.id) { this.groupOver = null; cx.notify(); } },
+      leave: (cx) => { if (this.groupOver === n.id) { this.groupOver = null; cx.notify(); } if (this.drag.leave("header", n.id)) cx.notify(); },
       up: (_e, cx) => this.dropOnGroup(n, cx),
       menu: (cx) => this.groupMenu(n, cx),
     };
@@ -2052,7 +2047,7 @@ export default class TreeSidebar extends View {
       .child(v_flex().id("tree-sidebar-list").flex_1().min_h(0).pl(collapsed ? 0 : 8).pr(collapsed ? 0 : 16).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the focused row out.
         .on_size_change((_size, cx) => { const i = this.rowIndex.get(this.revealed); if (i !== undefined) { this.scroll.scroll_to_item(i); cx.notify(); } })
-        .on_mouse_up("left", (_e, cx) => { this.pressed = null; this.under = false; this.groupOver = null; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
+        .on_mouse_up("left", (_e, cx) => { this.drag.cancel(); this.groupOver = null; this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); })
         // A tab drag released outside the list (no release reaches it): drop the drag on the next move.
         .on_window_mouse_move((e, cx) => { if (this.dragTab && e.pressed_button !== "left") { this.dragLog("released outside the list: drag cancelled"); this.dragTab = null; this.tabOver = null; this.tabSlot = null; this.overSlot = null; cx.notify(); } })
         .children(list));
