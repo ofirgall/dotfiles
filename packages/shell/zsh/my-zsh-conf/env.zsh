@@ -55,6 +55,12 @@ if type kv &> /dev/null; then
 	# nvim as man viewer
 	export MANPAGER='kv +Man!'
 	export MANWIDTH=999
+
+	# Agents edit their prompt (Ctrl-G) in a light KoalaVim pane beside them, synced with the
+	# web composer through agents-bridge; everything else keeps EDITOR=kv. Documented in
+	# https://github.com/ofirgall/claude-markdown-viewer#ctrl-g-in-a-koalavim-pane-beside-the-agent
+	claude() { EDITOR='kv --edit-prompt' VISUAL='kv --edit-prompt' command claude "$@"; }
+	codex() { EDITOR='kv --edit-prompt' VISUAL='kv --edit-prompt' command codex "$@"; }
 fi
 
 # Path
