@@ -1,0 +1,33 @@
+{
+  "package": "@herdr/agent-model",
+  "version": "1.0.0",
+  "source": "f259e93f0a13",
+  "files": {
+    "adoption.js": "b6e2e860062f19286f2b87a10a87c5a1b02751aae4f75ad895529853f8fb522b",
+    "docs.js": "a76a093b3590bf9abb9315be2c076d154616e865a5f6e7e3e62b8fc8a7acb7a1",
+    "ez.js": "b3307f3dd0d2cd6218e08c8e3a97b037e6a3caef1c5d7b76ce878b8ed4a7730f",
+    "fork.js": "93a51d3c68fb7a96e5381dbe0bbdca1fdddac7a48c30ae3380b38e6874bee052",
+    "fr.js": "3ff18a77b2b3ced363eaf429b7496a61e041b396699e309343153075d7f61ef7",
+    "github.js": "75ca95ec4138913f62e42a06a62f25c80dd6aeec7ff3a7971627c91e22c027d0",
+    "hc-doc.js": "f456213979cfdc16270e6047b9917c42fa1559fd49f43f15500293c90bac1342",
+    "lineage.js": "4f5dc0c36be220db8691bb427cc12db12528dabd9ac9f46f79a905112220155b",
+    "links.js": "793990ad2a2b50dafe3dce50e81aa65362e6c223e2f176fa01534e2e7cada8c1",
+    "new-space.js": "ac0046ef1f0d0bd133e570b4f5e7333d64aae09eefe8480baaa4d129fb334b7b",
+    "notify.js": "f2795ae769b388821c0c4f646899667b9aa72b5fe22b93ed8e8682412a3a96e5",
+    "peek.js": "8f87635cfd449ef639e9e133c5f7a2a5cd5d42c72d62ad6e327c3b2b3522450b",
+    "pr-budget.js": "12bbfed9236070ec42fa3d16f18c4de99c9a49f6b29d6b07897575c41fb1f299",
+    "pr-peek.js": "5a705afd58e1b0823a84ecdec019390f9c4c74af5fe88e69afa7f849c0cd5589",
+    "pr-poller.js": "7ade61fad1501b63ea5d17d3e4bcb567ee0c4d3b153b8f3fde5592bb463e4ab9",
+    "pull-requests.js": "3fb57cffc2b1e91f77fbd8522aa5adfb7cf582a85ddefb7f76d17c1e2318e3dd",
+    "reader.js": "47b4bebea9902acd7681ceebc92e6982ea27de0a26f155fa72b8c4cd2ac2017d",
+    "resume.js": "8f66848c9825e27d2b87f9ad365307d32879a163599a0e029357aef90f29591d",
+    "shells.js": "6fa11ef358c028d5ea8a80f31a94812c30a4e138fd7a57ffd7f9dd562a451554",
+    "space-meta.js": "c5baf0c6f7f264310632122866bc4bb1753881212ed08d8cf155d1b52f3583d5",
+    "space-tree.js": "ccb883643ed27e0fc972870d39a863bc6bda0aed425907cdfd5a4c9a114171a8",
+    "status.js": "1dac049c06f876d306ef536806368efd4b5347d01dcc5b14f50a1702414cbff6",
+    "subagents.js": "aabfbc58ca002e3591302664e332a697faa3d79e5237436b6f78d346bbad6e15",
+    "timing.js": "95dd7f6db582554d51cd57188e3e9a2833340c8c9d720708e081174706108c80",
+    "tools.js": "d1686919a7177bccf0007ad1c418ab32e109841f489709216586f989a1592d9c",
+    "worktrees.js": "315a39adba538184384e501797cede80bc3848262e045e33c2c15d94b288deb7"
+  }
+}

@@ -13,13 +13,11 @@
 import { View, div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
 import { run, props, closeOverlay, theme, spaces, panes, terminals, exec, home, appHome, readTextFile, notify } from "herdr";
+import { worktreeListArgs, lastCommitArgs, checkouts as checkoutsOf, place as placeIn, spaceOf } from "./agent-model/worktrees.js";
+import { ezError as ezErrorText } from "./agent-model/ez.js";
 
-// Where a space is now: its first terminal's live folder, else where it was made.
-function place(s, all = panes()) {
-  if (!s) return null;
-  const tabs = new Set((s.tabs ?? []).map((c) => c.id));
-  return all.find((p) => tabs.has(p.tab) && p.cwd)?.cwd || s.folder || null;
-}
+// Where a space is now: its first terminal's live folder, else where it was made (agent-model/worktrees.js).
+const place = (s, all = panes()) => placeIn(s, all);
 
 // The mod owns this preference; paths belong to the space's machine, not the app.
 async function root(userHome) {
@@ -50,32 +48,13 @@ const ago = (s) => {
   return d < 3600 ? `${Math.max(1, Math.round(d / 60))}m` : d < 86400 ? `${Math.round(d / 3600)}h` : d < 86400 * 60 ? `${Math.round(d / 86400)}d` : `${Math.round(d / 86400 / 30)}mo`;
 };
 
-// Every checkout of a repo (`git worktree list`), the main one first, then
-// the most recently committed: { path, branch, main, at }.
+// Every checkout of a repo (`git worktree list`), the main one first, then the most recently
+// committed: { path, branch, main, at } (parsing is agent-model/worktrees.js).
 async function checkouts(repo, on) {
-  const list = await git(repo.main, ["worktree", "list", "--porcelain"], on);
+  const list = await git(repo.main, worktreeListArgs(), on);
   if (!list.ok) return [];
-  const refs = await git(repo.main, ["for-each-ref", "--format=%(refname:short)%09%(committerdate:unix)", "refs/heads"], on);
-  const when = new Map(refs.out.split("\n").map((l) => l.split("\t")).map(([b, at]) => [b, Number(at) || 0]));
-  const out = [];
-  for (const block of list.out.split(/\n\n+/)) {
-    const lines = block.split("\n");
-    const path = lines.find((l) => l.startsWith("worktree "))?.slice(9);
-    if (!path || lines.some((l) => l === "bare" || l.startsWith("prunable"))) continue;
-    const branch = lines.find((l) => l.startsWith("branch "))?.slice(7).replace(/^refs\/heads\//, "") ?? null;
-    out.push({ path, branch, main: out.length === 0, at: branch ? (when.get(branch) ?? 0) : 0 });
-  }
-  return out.sort((a, b) => b.main - a.main || b.at - a.at);
-}
-
-// The space showing a checkout: its first terminal is in it (the deepest checkout wins).
-function spaceOf(path, all, on, spaceList, paneList) {
-  const inside = (p, dir) => p === dir || p.startsWith(dir + "/");
-  return spaceList.find((s) => (s.machine ?? null) === (on ?? null) && (() => {
-    const at = place(s, paneList)?.replace(/\\/g, "/");
-    if (!at || !inside(at, path)) return false;
-    return !all.some((c) => c.path !== path && c.path.length > path.length && inside(at, c.path));
-  })());
+  const refs = await git(repo.main, lastCommitArgs(), on);
+  return checkoutsOf(list.out, refs.out);
 }
 
 // ez as the app finds it, else where `cargo install` puts it (the app's PATH may lack ~/.cargo/bin).
@@ -97,7 +76,7 @@ async function ezSessions(repo, on, userHome) {
 }
 
 // ez's last error line, without the "ez: " prefix and plugin chatter.
-const ezError = (r, what) => r.err.split("\n").filter((l) => l && !l.startsWith("[plugin:")).at(-1)?.replace(/^ez: /, "") || `${what} failed.`;
+const ezError = (r, what) => ezErrorText(r.err, what);
 
 async function git(cwd, args, on, timeout) {
   const r = await exec("git", args, { cwd, on, ...(timeout === undefined ? {} : { timeout }) });

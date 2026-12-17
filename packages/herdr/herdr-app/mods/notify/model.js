@@ -1,44 +1,14 @@
-// Pure logic for the notify mod (herdr-notify for herdr-app). No imports from the app.
+// Poll logic for the notify mod (herdr-notify for herdr-app); the rest of the model (labels, sentinel,
+// titles) is agent-model/notify.js. No imports from the app.
 //
 // The handshake with the zsh hook (herdr-notify/shell/herdr-notify.zsh):
 //   watch: the mod writes <state>/herdr-notify/hc-<terminal>.watch
 //   done:  the hook removes it and labels the terminal notify.done=<seq>:<exit> and
 //          notify.cmd=<command>; the mod posts the notifications and clears both labels.
 
+import { DONE, CMD, parseDone } from "./agent-model/notify.js";
+
 export const SHARED_KEY = "notify.watched";
-export const DONE = "notify.done";
-export const CMD = "notify.cmd";
-
-/** The hook's state dir (XDG_STATE_HOME is not set on this machine: its default). */
-export const stateDir = (home) => `${home}/.local/state/herdr-notify`;
-
-/** Sentinel for a local terminal address; null for one on another machine (`vps/t3`). */
-export function sentinel(home, terminal) {
-  if (!terminal || terminal.includes("/")) return null;
-  return `${stateDir(home)}/hc-${terminal}.watch`;
-}
-
-/** `notify.done` = "<seq>:<exit>" → { seq, status }; null when absent or malformed. */
-export function parseDone(value) {
-  if (typeof value !== "string") return null;
-  const i = value.lastIndexOf(":");
-  if (i <= 0) return null;
-  return { seq: value.slice(0, i), status: value.slice(i + 1) };
-}
-
-/** "<space>|<tab>" for a terminal, as the TUI plugin titled it. */
-export function titleFor(terminal, panes, spaces) {
-  const pane = panes.find((p) => p.terminal === terminal);
-  for (const s of spaces) {
-    const tab = s.tabs.find((t) => t.id === pane?.tab);
-    if (tab) return `${s.name}|${tab.name}`;
-  }
-  return `herdr|${terminal}`;
-}
-
-export function body(cmd, status) {
-  return cmd ? `${cmd} finished (exit ${status})` : `finished (exit ${status})`;
-}
 
 /**
  * One poll. watched: addresses being watched; terminals: the app's terminals();

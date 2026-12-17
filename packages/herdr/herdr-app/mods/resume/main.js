@@ -8,7 +8,8 @@
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle, VirtualListScrollHandle, v_virtual_list, Scrollbar, TextView } from "gpui-base";
 import { run, exec, home, theme, props, closeOverlay, terminals, readTextFile, notify } from "herdr";
-import { searchArgs, refreshArgs, allArgs, parseSessions, parseTotal, facets, sessionAccount, cycle, ago, tilde, turns, terms, hits, parseModes, runningTerminal, plan, shortDirectories, AGENT_COLOR, AGENT_ICON } from "./model.js";
+import { searchArgs, refreshArgs, allArgs, parseSessions, parseTotal, facets, sessionAccount, cycle, ago, tilde, turns, terms, hits, shortDirectories, AGENT_COLOR, AGENT_ICON } from "./agent-model/fr.js";
+import { parseModes, runningTerminal, plan } from "./agent-model/resume.js";
 
 const ROW = 46;
 // fr answers a search in ~30ms, so a short pause is enough to skip keys typed in a burst.

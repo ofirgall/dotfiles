@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_FORK_GLYPH, forkOf, DEFAULT_STATUS_GLYPHS, animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "../glyphs.js";
+import { DEFAULT_FORK_GLYPH, forkOf, DEFAULT_STATUS_GLYPHS, animationMs, glyphFor, normalizeGlyphMap, statusColor } from "../glyphs.js";
 
 describe("normalizeGlyphMap", () => {
   test("defaults", () => {
@@ -46,20 +46,6 @@ describe("glyphFor (frame stepping source)", () => {
     const g = glyphFor(m, "working");
     g.frames.push("x");
     expect(m.working.length).toBe(3);
-  });
-});
-
-describe("mostUrgent", () => {
-  test("blocked > working > done > idle", () => {
-    expect(mostUrgent(["idle", "working", "blocked"])).toBe("blocked");
-    expect(mostUrgent(["idle", "done", "working"])).toBe("working");
-    expect(mostUrgent(["idle", "done"])).toBe("done");
-    expect(mostUrgent(["idle"])).toBe("idle");
-  });
-  test("none", () => {
-    expect(mostUrgent([])).toBeNull();
-    expect(mostUrgent(["unknown"])).toBeNull();
-    expect(mostUrgent(undefined)).toBeNull();
   });
 });
 

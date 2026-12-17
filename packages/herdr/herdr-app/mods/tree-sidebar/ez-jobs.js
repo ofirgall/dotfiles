@@ -8,26 +8,12 @@
 // Jobs already finished or failed when this first ran aren't reported: ez's picker reports those.
 // Records are never touched, so ez's picker still reports and clears them as before.
 
+import { newFailures, newDone, running } from "./agent-model/ez.js";
+
 /** Shared-state key: folders of spaces made by an ez background create, not shown yet. */
 export const FRESH_KEY = "tree-sidebar.ez-fresh";
 /** Shared-state key: ids of finished jobs already reported. */
 export const SEEN_KEY = "tree-sidebar.ez-seen";
-
-// Failed create jobs not reported yet.
-export function newFailures(jobs, seen) {
-  return (jobs ?? []).filter((j) => j.kind === "create" && j.status === "failed" && !seen.has(j.id));
-}
-
-// Finished create jobs not reported yet, with the checkout they made.
-export function newDone(jobs, seen) {
-  return (jobs ?? []).filter((j) => j.kind === "create" && j.status === "done" && j.path && !seen.has(j.id));
-}
-
-// Creates still running: [{ id, name, repoPath, stage }].
-export function running(jobs) {
-  return (jobs ?? []).filter((j) => j.kind === "create" && j.status === "running" && j.repo_path)
-    .map((j) => ({ id: j.id, name: j.session_name, repoPath: j.repo_path, stage: j.stage ?? null }));
-}
 
 // The toast for a failed create; clicking it opens the job's log at its end in a new tab.
 export function failureToast(job) {

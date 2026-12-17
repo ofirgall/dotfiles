@@ -8,8 +8,8 @@ import { div } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { statusColor } from "../glyphs.js";
 import { alpha, age } from "../cards-model.js";
-import { tokens, modelName, tilde, plain } from "../peek.js";
-import { isRunning } from "../lineage.js";
+import { tokens, modelName, tilde, plain } from "../agent-model/peek.js";
+import { isRunning } from "../agent-model/lineage.js";
 import { metaRow } from "./copy-row.js";
 
 const WIDTH = 380;

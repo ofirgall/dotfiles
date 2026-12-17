@@ -1,5 +1,7 @@
 // Pure helpers for the cards style (render/cards.js). No imports from the app.
 
+import { reviewProgress } from "./agent-model/status.js";
+
 /** `#rrggbb` with an alpha (0..1) as `#rrggbbaa`; anything else is returned unchanged. */
 export function alpha(color, a) {
   const m = typeof color === "string" ? /^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i.exec(color.trim()) : null;
@@ -168,23 +170,6 @@ export function minimizedIds(nodes, minimized) {
     if (under !== null) out.add(n.id);
   }
   return out;
-}
-
-/** Status counts of a space's agents, most urgent first: [{status, count}]. */
-export function statusSummary(agents) {
-  const order = ["blocked", "working", "done", "idle"];
-  const counts = new Map();
-  for (const a of agents) counts.set(a.status, (counts.get(a.status) ?? 0) + 1);
-  return order.filter((s) => counts.has(s)).map((status) => ({ status, count: counts.get(status) }));
-}
-
-/** An agent terminal's codediff review progress, from the `codediff.left` / `codediff.total`
- *  labels the editor sets: `{ left, total }`, or null without a review open. */
-export function reviewProgress(labels) {
-  const left = Number.parseInt(labels?.["codediff.left"], 10);
-  const total = Number.parseInt(labels?.["codediff.total"], 10);
-  if (!Number.isFinite(left) || !Number.isFinite(total) || left < 0 || total <= 0) return null;
-  return { left: Math.min(left, total), total };
 }
 
 /** Open codediff reviews per space: `Map<spaceId, Review[]>`, one per terminal with codediff

@@ -1,40 +1,4 @@
-// Link extraction and click-mode matching. Pure.
-
-const LABEL_PREFIX = "ofir.link.";
-const MAX_URL = 2048;
-
-/** True only for http: or https: URLs with a host and no whitespace or control characters. */
-export function isWebUrl(s) {
-  if (typeof s !== "string" || s.length === 0 || s.length > MAX_URL) return false;
-  const m = /^https?:\/\/([^\s\x00-\x1f\x7f/?#]+)/i.exec(s);
-  if (!m) return false;
-  return !/[\s\x00-\x1f\x7f]/.test(s);
-}
-
-/** `ofir.link.<token>` labels of a terminal, web URLs only. */
-export function agentLinks(labels) {
-  const out = {};
-  if (!labels || typeof labels !== "object") return out;
-  for (const key of Object.keys(labels)) {
-    if (!key.startsWith(LABEL_PREFIX)) continue;
-    const token = key.slice(LABEL_PREFIX.length);
-    if (!token) continue;
-    const url = labels[key];
-    if (isWebUrl(url)) out[token] = url;
-  }
-  return out;
-}
-
-/** Links of one space from the `ofir.space-meta` doc value. */
-export function spaceLinks(meta, spaceId) {
-  const out = {};
-  const links = meta && meta.spaces && meta.spaces[spaceId] && meta.spaces[spaceId].links;
-  if (!links || typeof links !== "object") return out;
-  for (const token of Object.keys(links)) {
-    if (token && isWebUrl(links[token])) out[token] = links[token];
-  }
-  return out;
-}
+// Click-mode matching for links (link extraction lives in agent-model/links.js and space-meta.js). Pure.
 
 /**
  * "click" | "off" | modifier combination ("ctrl", "alt+cmd", ...). Shift is not

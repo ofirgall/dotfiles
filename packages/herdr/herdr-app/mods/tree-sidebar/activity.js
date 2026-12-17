@@ -2,10 +2,10 @@
 // Impure, dependencies injected (see makeActivity). Not imported outside this mod
 // except by main.js, which passes the real watchFolder/exec/fs/os.platform().
 
-import * as claudeDefault from "./claude.js";
-import * as shellsDefault from "./shells.js";
-import * as timingDefault from "./timing.js";
-import { makeReader, birthCommand, parseBirth } from "./reader.js";
+import * as claudeDefault from "./agent-model/subagents.js";
+import * as shellsDefault from "./agent-model/shells.js";
+import * as timingDefault from "./agent-model/timing.js";
+import { makeReader, birthCommand, parseBirth } from "./agent-model/reader.js";
 
 const DEFAULT_DEBOUNCE_MS = 250;
 

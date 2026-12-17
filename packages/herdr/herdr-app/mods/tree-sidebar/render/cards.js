@@ -6,8 +6,10 @@
 import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
 import { statusColor, forkOf } from "../glyphs.js";
-import { alpha, agentText, age, statusSummary, reviewProgress, nestCards } from "../cards-model.js";
-import { prTokens, prSectionColor } from "../pr-tokens.js";
+import { alpha, agentText, age, nestCards } from "../cards-model.js";
+import { statusSummary, reviewProgress } from "../agent-model/status.js";
+import { prSectionColor } from "../pr-tokens.js";
+import { prTokens } from "../agent-model/pull-requests.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
 import { foldList, treeShape } from "./activity-rows.js";
 import { SAND, SAND_MS, DOTS, DOTS_MS, staggered } from "../motion.js";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree } from "../tree.js";
 import { parseCommand, planCommand } from "../commands.js";
-import { withGroupHeaders } from "../groups.js";
+import { withGroupHeaders } from "../agent-model/space-meta.js";
 import { agent, gitInfo, space } from "./tree-fixtures.js";
 
 describe("parseCommand", () => {

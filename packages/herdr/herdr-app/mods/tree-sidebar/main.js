@@ -13,19 +13,24 @@ import { platform } from "os";
 import { resolveProps } from "./props.js";
 import { agentClick } from "./zoom-keep.js";
 import { prSectionColors } from "./pr-tokens.js";
-import { buildTree, flattenRows, nestSpaces } from "./tree.js";
-import { planWorktreeMoves, programFolder, parentsOf, foldersOf, withWorktreeSpace, withNesting, dropNesting } from "./worktree-spaces.js";
-import { groupsOf, groupOf, familyOf, withFamilyGroup, newGroupId, orderByGroups, withGroup, withNewGroup, withRenamedGroup, withoutGroup, withGroupHeaders, withGroupMinimized } from "./groups.js";
+import { buildTree, flattenRows } from "./tree.js";
+import { nestSpaces } from "./agent-model/space-tree.js";
+import { planWorktreeMoves, programFolder, dropNesting } from "./worktree-spaces.js";
+import {
+  parentsOf, foldersOf, withWorktreeSpace, withNesting, spaceLinks,
+  groupsOf, groupOf, familyOf, withFamilyGroup, newGroupId, orderByGroups, withGroup, withNewGroup, withRenamedGroup, withoutGroup, withGroupHeaders, withGroupMinimized,
+} from "./agent-model/space-meta.js";
 import { jumpNumbers, agentLabels } from "./numbering.js";
 import { parseCommand, planCommand } from "./commands.js";
 import { resolveSpaceRow, resolveAgentRow } from "./tokens.js";
-import { agentLinks, spaceLinks } from "./links.js";
-import { makeDoc } from "./doc.js";
-import { PR_DOC, prsByBranch, agentPrBranch, branchAgents } from "./pr-tokens.js";
+import { agentLinks } from "./agent-model/links.js";
+import { makeDoc } from "./agent-model/hc-doc.js";
+import { PR_DOC } from "./pr-tokens.js";
+import { prsByBranch, agentPrBranch, branchAgents } from "./agent-model/pull-requests.js";
 import { NOTIFY_KEY, NOTIFY_GLYPH, watchedSpaces } from "./notify-mark.js";
 import { makeActivity } from "./activity.js";
-import { parsePeek, tailCommand } from "./peek.js";
-import { parseForks, lineageOf, linkLabel } from "./lineage.js";
+import { parsePeek, tailCommand } from "./agent-model/peek.js";
+import { parseForks, lineageOf, linkLabel } from "./agent-model/lineage.js";
 import { makeHover, keyDismiss } from "./hover.js";
 import { STATUS_LOOK_KEY } from "./status-mark.js";
 import { statusColor } from "./glyphs.js";

@@ -8,7 +8,8 @@
 import { View, div } from "gpui-kit";
 import { nextCommand, notify, run, focused, terminals, agents, panes, spaces, home, exec, hc, readTextFile, window } from "herdr";
 import { randomUUID } from "crypto";
-import { isSidekick, spaceFor, sessionFolder, parseProcEnv, inheritedEnv, forkArgv, resumeArgv, runningTerminal, sessionId, forkName, parseRequest, parseCommand, parseModes } from "./model.js";
+import { isSidekick, sessionFolder, parseProcEnv, inheritedEnv, forkArgv, resumeArgv, runningTerminal, sessionId, forkName, parseRequest, parseCommand, parseModes } from "./agent-model/fork.js";
+import { spaceFor } from "./space-for.js";
 
 const state = () => `${home()}/.local/state/herdr-app`;
 // Every step logs to herdr-app.log as "fork: …" (grep fork: ~/.config/herdr-app/herdr-app.log).

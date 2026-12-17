@@ -1,25 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { FRESH_KEY, SEEN_KEY, failureToast, makeEzJobs, newDone, newFailures, running, seenFolder } from "../ez-jobs.js";
+import { FRESH_KEY, SEEN_KEY, failureToast, makeEzJobs, seenFolder } from "../ez-jobs.js";
 
 const job = (id, over = {}) => ({
   id, kind: "create", status: "failed", session_name: `s-${id}`, error: "boom", log: `/j/${id}.log`,
   repo_path: "/r", path: null, stage: null, ...over,
 });
 
-describe("job filters", () => {
-  test("newFailures: failed creates not seen yet", () => {
-    const jobs = [job("a"), job("b", { status: "running" }), job("c", { kind: "delete" }), job("d"), job("e", { status: "done" })];
-    expect(newFailures(jobs, new Set(["d"])).map((j) => j.id)).toEqual(["a"]);
-    expect(newFailures(undefined, new Set())).toEqual([]);
-  });
-  test("newDone: finished creates with a checkout, not seen yet", () => {
-    const jobs = [job("a", { status: "done", path: "/w/a" }), job("b", { status: "done" }), job("c", { status: "done", path: "/w/c" })];
-    expect(newDone(jobs, new Set(["c"])).map((j) => j.id)).toEqual(["a"]);
-  });
-  test("running: creates in progress with their repo", () => {
-    const jobs = [job("a", { status: "running", stage: "git-worktree" }), job("b", { status: "running", repo_path: null }), job("c", { status: "running", kind: "delete" })];
-    expect(running(jobs)).toEqual([{ id: "a", name: "s-a", repoPath: "/r", stage: "git-worktree" }]);
-  });
+describe("seenFolder", () => {
   test("seenFolder drops the shown folder, null when it wasn't fresh", () => {
     expect(seenFolder(["/a", "/b"], "/a")).toEqual(["/b"]);
     expect(seenFolder(["/a"], "/c")).toBeNull();

@@ -8,8 +8,9 @@
 import { div, svg, image } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { statusColor } from "../glyphs.js";
-import { alpha, age, agentText, statusSummary } from "../cards-model.js";
-import { tilde } from "../peek.js";
+import { alpha, age, agentText } from "../cards-model.js";
+import { statusSummary } from "../agent-model/status.js";
+import { tilde } from "../agent-model/peek.js";
 import { metaRow } from "./copy-row.js";
 
 const WIDTH = 340;

@@ -5,60 +5,6 @@
 
 const base = (path) => String(path).replace(/\/+$/, "").split("/").pop();
 
-/** The `ofir.space-meta` entries: space id -> { parent?, folder?, ... }. */
-export function metaSpaces(meta) {
-  const s = meta && typeof meta === "object" ? meta.spaces : null;
-  return s && typeof s === "object" && !Array.isArray(s) ? s : {};
-}
-
-/**
- * Space id -> the space it hangs under, from the meta doc; false for a space dragged out of its
- * nesting (`root: true`), which stays at the top even when it is a linked worktree of a repo.
- */
-export function parentsOf(meta) {
-  const out = {};
-  for (const [id, v] of Object.entries(metaSpaces(meta))) {
-    if (v && v.root === true) out[id] = false;
-    else if (v && typeof v.parent === "string" && v.parent) out[id] = v.parent;
-  }
-  return out;
-}
-
-/** Space id -> the worktree folder it stands for, from the meta doc. */
-export function foldersOf(meta) {
-  const out = {};
-  for (const [id, v] of Object.entries(metaSpaces(meta))) if (v && typeof v.folder === "string" && v.folder) out[id] = v.folder;
-  return out;
-}
-
-/** What `doc.update` writes: the meta value with `id` hanging under `parent` for `folder`. */
-export function withWorktreeSpace(value, id, parent, folder) {
-  const meta = value && typeof value === "object" && !Array.isArray(value) ? { ...value } : { v: 1 };
-  meta.v ??= 1;
-  meta.spaces = { ...metaSpaces(meta) };
-  const entry = { ...(meta.spaces[id] ?? {}), parent, folder };
-  delete entry.root;
-  meta.spaces[id] = entry;
-  return meta;
-}
-
-/**
- * What `doc.update` writes when space `id` is dragged into or out of a nesting: `parent` a space
- * id (it hangs under that space), or false (it stays at the top, even as a linked worktree).
- */
-export function withNesting(value, id, parent) {
-  const meta = value && typeof value === "object" && !Array.isArray(value) ? { ...value } : { v: 1 };
-  meta.v ??= 1;
-  meta.spaces = { ...metaSpaces(meta) };
-  const entry = { ...(meta.spaces[id] ?? {}) };
-  delete entry.root;
-  delete entry.parent;
-  if (parent === false) entry.root = true;
-  else if (typeof parent === "string" && parent) entry.parent = parent;
-  if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
-  return meta;
-}
-
 /**
  * dropNesting(nodes, from, onto, under) -> { parent: string | false } | null
  *

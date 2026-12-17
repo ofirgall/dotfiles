@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { foldMinimizedGroups, foldMinimized, alpha, initial, agentText, age, cardGroups, statusSummary, reviewProgress, reviewsBySpace, nestCards, reorderAgents, reorderIndex } from "../cards-model.js";
+import { foldMinimizedGroups, foldMinimized, alpha, initial, agentText, age, cardGroups, reviewsBySpace, nestCards, reorderAgents, reorderIndex } from "../cards-model.js";
 
 test("alpha appends or replaces the alpha byte", () => {
   expect(alpha("#58a8e1", 0.5)).toBe("#58a8e180");
@@ -36,20 +36,6 @@ test("age is coarse", () => {
 test("worktrees group under the main space before them", () => {
   const g = cardGroups([{ id: "a", depth: 0 }, { id: "b", depth: 1 }, { id: "c", depth: 0 }]);
   expect(g.map((x) => [x.main.id, x.worktrees.map((w) => w.id)])).toEqual([["a", ["b"]], ["c", []]]);
-});
-
-test("status summary orders by urgency", () => {
-  expect(statusSummary([{ status: "idle" }, { status: "blocked" }, { status: "idle" }]))
-    .toEqual([{ status: "blocked", count: 1 }, { status: "idle", count: 2 }]);
-});
-
-test("reviewProgress reads the codediff labels", () => {
-  expect(reviewProgress({ "codediff.left": "3", "codediff.total": "10" })).toEqual({ left: 3, total: 10 });
-  expect(reviewProgress({ "codediff.left": "0", "codediff.total": "4" })).toEqual({ left: 0, total: 4 });
-  expect(reviewProgress({ "codediff.left": "9", "codediff.total": "4" })).toEqual({ left: 4, total: 4 });
-  expect(reviewProgress({ "codediff.total": "4" })).toBeNull();
-  expect(reviewProgress({ "codediff.left": "0", "codediff.total": "0" })).toBeNull();
-  expect(reviewProgress(undefined)).toBeNull();
 });
 
 test("reviewsBySpace lists codediff reviews per space, any program", () => {

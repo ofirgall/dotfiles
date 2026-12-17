@@ -1,6 +1,10 @@
 // Status glyph maps, frames, urgency and colors. Pure and self-contained: this file is copied
-// byte-identically into tab-status (a mod cannot import from another mod's folder), so it must
-// not import anything.
+// byte-identically into tab-status (a mod cannot import from another mod's folder), so it may
+// import only its own vendored ./agent-model/status.js (each mod vendors the same copy).
+
+import { URGENCY, mostUrgent } from "./agent-model/status.js";
+// URGENCY and mostUrgent live in agent-model/status.js; re-exported so callers keep one glyphs import.
+export { URGENCY, mostUrgent };
 
 export const STATUSES = ["blocked", "working", "done", "idle", "unknown"];
 
@@ -14,7 +18,6 @@ export const DEFAULT_STATUS_GLYPHS = {
 };
 
 /** Most urgent first. Not the app's own tab.status order. */
-export const URGENCY = ["blocked", "working", "done", "idle"];
 
 /** nf-oct-repo_forked: marks a terminal running a forked Claude chat. */
 export const DEFAULT_FORK_GLYPH = "\u{F402}";
@@ -52,13 +55,6 @@ export function glyphFor(map, status) {
   const frames =
     (map && (map[status] || map.unknown)) || [DEFAULT_STATUS_GLYPHS[status] || DEFAULT_STATUS_GLYPHS.unknown];
   return { text: frames[0], frames: frames.length > 1 ? frames.slice() : null };
-}
-
-/** The most urgent status (blocked > working > done > idle), or null when none qualifies. */
-export function mostUrgent(statuses) {
-  if (!Array.isArray(statuses)) return null;
-  for (const s of URGENCY) if (statuses.includes(s)) return s;
-  return null;
 }
 
 /** colors[status] if set, else theme[status], else theme.unknown. */

@@ -3,7 +3,8 @@
 // shared("notify.watched") lists the watched terminal addresses (for a sidebar mark).
 import { View, div } from "gpui-kit";
 import { focused, terminals, panes, spaces, home, exec, hc, notify, nextCommand, shared, setShared, run } from "herdr";
-import { SHARED_KEY, DONE, CMD, stateDir, sentinel, titleFor, body, poll } from "./model.js";
+import { SHARED_KEY, poll } from "./model.js";
+import { DONE, CMD, stateDir, sentinel, titleFor, body } from "./agent-model/notify.js";
 
 const watched = () => (Array.isArray(shared(SHARED_KEY)) ? shared(SHARED_KEY) : []);
 

@@ -6,14 +6,17 @@ import { View, div, svg } from "gpui-kit";
 import * as herdr from "herdr";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, theme, props, exec, window, notify, checking, run, shared, setShared, layout, settings, openOverlay } from "herdr";
-import { makeDoc } from "./doc.js";
-import { makePoller, DOC_NAME, pollIntervalMs } from "./poller.js";
-import { fitHeight } from "./fit.js";
+import { makeDoc } from "./agent-model/hc-doc.js";
+import { makePoller, pollIntervalMs, slugFromRemote } from "./agent-model/pr-poller.js";
+import { fitHeight } from "./agent-model/pull-requests.js";
+import { DOCS } from "./agent-model/docs.js";
 import { makeHover, keyDismiss } from "./hover.js";
 import { statusMark, STATUS_LOOK_KEY } from "./status-mark.js";
-import { slugFromRemote } from "./repos.js";
 import { prCard } from "./pr-card.js";
 import { statusGlyphs, checkGlyph, hasChecks, GLYPHS, COLOR_KEYS } from "./glyphs.js";
+
+// The vendored poller writes this document; the panel reads it (the legacy ofir.pull-requests fallback comes with the names switch).
+const DOC_NAME = DOCS.pullRequests.name;
 
 // Theme key each color defaults to (fork palette: red, green, blue, yellow, peach, mauve, overlay1).
 const DEFAULT_COLOR = {

@@ -1,5 +1,6 @@
-// Per-tab agent status for the tab bar. Pure: no imports outside this mod folder.
+// Per-tab agent status for the tab bar. Pure: no imports outside this mod folder (agent-model/ is vendored in it).
 import { DEFAULT_FORK_GLYPH, animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "./glyphs.js";
+import { reviewProgress } from "./agent-model/status.js";
 
 /** The most urgent status (blocked > working > done > idle) among the agents in `tabId`, or null.
  *  `skip` (optional Set of addresses) drops agents such as kept sub-agents. Not tab.status, whose
@@ -86,12 +87,11 @@ export function tabLook(status, theme, props, active, base) {
   return { bg, fg, glyph: glyphFor(props.glyphs, status) };
 }
 
-// The notify mod's watch mark (tree-sidebar's notify-mark.js has the same).
-export const NOTIFY_KEY = "notify.watched";
+// The notify mod's watch mark (tree-sidebar's notify-mark.js has the same); watching is the label herdr.watch.
 export const NOTIFY_GLYPH = "\u{EB7C}";
 export const NOTIFY_COLOR = "#f8921a";
 
-/** Ids of the tabs with a watched terminal. watched: shared("notify.watched"). */
+/** Ids of the tabs with a watched terminal. watched: the addresses of the terminals labeled herdr.watch. */
 export function watchedTabs(watched, paneList) {
   const set = new Set(Array.isArray(watched) ? watched : []);
   const out = new Set();
@@ -114,10 +114,9 @@ export function tabReview(paneList, labelsOf, tabId) {
   let left = 0, total = 0;
   for (const p of paneList ?? []) {
     if (p.tab !== tabId || !p.terminal) continue;
-    const l = labelsOf.get(p.terminal);
-    const a = Number.parseInt(l?.["codediff.left"], 10), b = Number.parseInt(l?.["codediff.total"], 10);
-    if (!Number.isFinite(a) || !Number.isFinite(b) || a < 0 || b <= 0) continue;
-    left += Math.min(a, b); total += b;
+    const r = reviewProgress(labelsOf.get(p.terminal));
+    if (!r) continue;
+    left += r.left; total += r.total;
   }
   return total > 0 ? { left, total } : null;
 }

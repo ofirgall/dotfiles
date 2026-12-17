@@ -1,6 +1,6 @@
 // Mod commands (keys.json "tree-sidebar.<name>") turned into actions. Pure.
 import { agentKey, spaceKey } from "./tree.js";
-import { groupOf } from "./groups.js";
+import { groupOf } from "./agent-model/space-meta.js";
 import { agentNumbers, currentEntry, entries, moveAction, spaceForJump, step, visibleAgents } from "./numbering.js";
 
 const SIMPLE = new Set([

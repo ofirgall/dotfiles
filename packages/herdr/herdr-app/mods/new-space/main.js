@@ -15,10 +15,11 @@ import {
   knownAgents, pickFolder, readTextFile, notify, shared, setShared, checking,
 } from "herdr";
 import {
-  repoArgs, workspaceArgs, branchArgs, touchArgs, parseRepos, parseWorkspace, parseBranches, mergeProjects,
-  workspaceCards, rank, tiles, keepTile, branchError, suggestBranch, spaceAt, plan, ezError, madePath, typedPath,
-  tilde, inside, basename, moveCard,
-} from "./model.js";
+  repoArgs, workspaceArgs, branchArgs, touchArgs, parseRepos, parseWorkspace, parseBranches, parseError, ezError, madePath, basename,
+} from "./agent-model/ez.js";
+import {
+  mergeProjects, workspaceCards, rank, tiles, keepTile, branchError, suggestBranch, spaceAt, plan, typedPath, tilde, inside, moveCard,
+} from "./agent-model/new-space.js";
 
 const W = "mods/workspace-chrome";
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -184,7 +185,9 @@ export default class NewSpace extends View {
       let r = await this.ez(repoArgs(true));
       // An ez before `--sort`: its own order.
       if (!r.ok && !r.missing) r = await this.ez(repoArgs(false));
-      const repos = r.ok ? parseRepos(r.out) : null;
+      // The parser answers [] plus an error for output it cannot read; an unreadable answer means no ez here.
+      const parsed = r.ok ? parseRepos(r.out) : null;
+      const repos = parsed && parseError(parsed) === null ? parsed : null;
       m.ez = !!repos;
       m.repos = repos ?? [];
       if (this.machine === machine) { cx.notify(); this.settle(cx); }

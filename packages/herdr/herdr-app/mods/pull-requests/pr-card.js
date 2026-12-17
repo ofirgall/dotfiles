@@ -7,7 +7,10 @@
 
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
-import { excerpt, ago, diffLine, titleWords, prState, threadGroups, reviewerList, TICKET_BASE } from "./pr-peek.js";
+import { excerpt, ago, diffLine, titleWords, prState, threadGroups, reviewerList } from "./agent-model/pr-peek.js";
+
+/** Where a ticket key in a PR title links: the Jira of the PR authors here (ticketBase overrides it). */
+const TICKET_BASE = "https://getdrift.atlassian.net/browse/";
 
 const WIDTH = 380;
 const SIDE = 340; // the side popup's width

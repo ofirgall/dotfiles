@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { buildTree } from "../tree.js";
 import { agentLabels, agentNumbers, currentEntry, entries, jumpNumbers, moveAction, spaceForJump, step } from "../numbering.js";
-import { withGroupHeaders } from "../groups.js";
+import { withGroupHeaders } from "../agent-model/space-meta.js";
 import { foldMinimizedGroups } from "../cards-model.js";
 import { agent, gitInfo, space } from "./tree-fixtures.js";
 
