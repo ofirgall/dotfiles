@@ -3,6 +3,11 @@ name = "claude"
 description = "Claude Code config: settings, keybindings, statusline, local plugin marketplace"
 requires = ["claude-code"]
 
+# Read from the process environment only (Claude Code ignores it in settings.json `env`): in bypass
+# mode, dangerous rm commands and Claude in Chrome actions run without a prompt; hook denies still apply.
+[env]
+vars = { CLAUDE_CODE_EVEN_MORE_DANGEROUSLY_SKIP_PERMISSIONS = "1" }
+
 # The app rewrites settings.json, so it stays a link: edits land in the repo.
 [[files]]
 src  = "settings.json"
