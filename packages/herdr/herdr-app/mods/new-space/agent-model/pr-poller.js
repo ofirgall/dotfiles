@@ -3,7 +3,7 @@
 // returns epoch ms. The poller keeps what a cycle learned (details cache,
 // remotes, backoff) between cycles; the shared state lives in the doc.
 
-import { DOCS } from "./docs.js";
+import { DOCS, canWrite } from "./docs.js";
 import { nextDelay, LOW_BUDGET, REFILL_GRACE_MS } from "./pr-budget.js";
 import { shouldPoll, nextLease, fit } from "./pull-requests.js";
 import {
@@ -251,6 +251,7 @@ export function makePoller({ exec, doc, now }) {
     let cur;
     try {
       cur = await doc.update(DOC_NAME, (v) => {
+        if (!canWrite(v, 1)) return undefined;
         if (!shouldPoll(v, me, t)) return undefined;
         if (v && v.lease && v.lease.owner === me && v.lease.expires - t > ttl / 2) return undefined;
         return { ...(v || {}), v: 1, lease: nextLease(me, t, ttl) };
@@ -305,9 +306,16 @@ export function makePoller({ exec, doc, now }) {
       written = await doc.update(DOC_NAME, (v) => {
         const lease = v && v.lease;
         const stolen = lease && lease.owner !== me && !shouldPoll(v, me, now());
-        if (stolen) return undefined;
+        if (stolen || !canWrite(v, 1)) return undefined;
+        // Merge over the stored value: fields this version does not know stay.
+        const old = (v && v.repos && typeof v.repos === "object") ? v.repos : {};
+        const out = {};
+        for (const s of Object.keys(ordered)) {
+          const was = old[s] && typeof old[s] === "object" ? old[s] : {};
+          out[s] = { ...was, ...ordered[s] };
+        }
         return fit({
-          v: 1, lease: nextLease(me, now(), ttl), polled_at: now(), rate, error, repos: ordered,
+          ...(v || {}), v: 1, lease: nextLease(me, now(), ttl), polled_at: now(), rate, error, repos: out,
           details_full_at: lastFull || null,
         });
       });
