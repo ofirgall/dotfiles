@@ -30,11 +30,15 @@ run() {
 }
 
 # The report names the nearest Claude process above this hook as the owner.
-set -- resume report --owner claude --owner node
+set -- resume report --session "claude:$session" --owner claude --owner node
 case "$cwd" in /*) set -- "$@" --cwd "$cwd" ;; esac
 # The session id only means something in the config folder it lives in: keep that
 # folder for the resumed Claude, which starts with the core's environment, not this one.
 set -- "$@" --
 case "${CLAUDE_CONFIG_DIR:-}" in /*) set -- "$@" env "CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR" ;; esac
-run "$hc" "$@" claude --resume "$session"
+run "$hc" "$@" claude --resume "$session" && exit 0
+# A core that predates --session rejects the flag: report again without it, so resume
+# keeps working (the four words dropped are: resume report --session <agent:id>).
+shift 4
+run "$hc" resume report "$@" claude --resume "$session"
 exit 0
