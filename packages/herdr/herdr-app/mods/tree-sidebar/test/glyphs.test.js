@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_STATUS_GLYPHS, animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "../glyphs.js";
+import { DEFAULT_FORK_GLYPH, forkOf, DEFAULT_STATUS_GLYPHS, animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "../glyphs.js";
 
 describe("normalizeGlyphMap", () => {
   test("defaults", () => {
@@ -81,5 +81,17 @@ describe("animationMs", () => {
     expect(animationMs(1)).toBe(16);
     expect(animationMs(16)).toBe(16);
     expect(animationMs(80)).toBe(80);
+  });
+});
+
+describe("forkOf", () => {
+  test("default glyph is nf-oct-repo_forked", () => expect(DEFAULT_FORK_GLYPH).toBe("\u{F402}"));
+  test("the trimmed parent id, else null", () => {
+    expect(forkOf({ "claude.forked_from": " abc " })).toBe("abc");
+    expect(forkOf({ "claude.forked_from": "" })).toBeNull();
+    expect(forkOf({ "claude.forked_from": "  " })).toBeNull();
+    expect(forkOf({ "claude.forked_from": 5 })).toBeNull();
+    expect(forkOf({})).toBeNull();
+    expect(forkOf(undefined)).toBeNull();
   });
 });

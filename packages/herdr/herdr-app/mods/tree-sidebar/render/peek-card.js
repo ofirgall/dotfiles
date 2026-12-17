@@ -33,13 +33,22 @@ const section = (label, t) => div().text_size(9.5).font_weight(600).text_color(a
 // Fork lineage (mods/fork, lineage.js): the chat this one was forked from and the forks made from
 // it, each a link that focuses its terminal or resumes it in a new space (fork.open). A green dot
 // marks a running chat.
-function lineage(t, a, info) {
+function lineage(t, a, info, cfg, now) {
   const { parent, forks, more } = info.lineage;
-  const link = (k, key) => h_flex().id(`peek-link-${a.address}-${key}`).gap(7).items_center().min_w(0).px(6).py(3).rounded(5)
+  const row = (k, key) => h_flex().id(`peek-link-${a.address}-${key}`).gap(7).items_center().min_w(0).px(6).py(3).rounded(5)
     .when(Boolean(k.transcript), (el) => el.cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.07)))
       .on_click((_e, cx) => { cx.stop_propagation(); info.openLink?.(k.transcript, cx); }))
+    .when(Boolean(info.link) && !info.nested, (el) => el.on_hover((hovered, cx) => info.link.hover(k, "row", hovered, cx)))
     .child(div().size(6).flex_none().rounded(3).bg(isRunning(k.id, info.terminals) ? t.ansi2 : alpha(t.dim, 0.45)))
     .child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.accent).child(k.label));
+  // A link is the trigger of a nested card for its chat (D3); the nested card's own links are not (no third level).
+  const link = (k, key) => {
+    if (!info.link || info.nested) return row(k, key);
+    const id = `peek-link-pop-${a.address}-${key}`;
+    if (!info.link.isOpen(k)) return Popup.new(id, row(k, key)).anchor("left_center");
+    const { agent, info: i } = info.link.of(k);
+    return Popup.new(id, row(k, key)).anchor("left_center").content(clip(t, cfg, agent, { ...i, nested: true }, now, (hovered, cx) => info.link.hover(k, "card", hovered, cx)));
+  };
   const box = v_flex().gap(3).min_w(0);
   if (parent) box.child(section(`${FORK} Forked from`, t)).child(link(parent, "parent"));
   if (forks.length) {
@@ -52,9 +61,9 @@ function lineage(t, a, info) {
 
 function body(t, cfg, a, info, now) {
   const p = info.peek;
-  const color = statusColor(t, cfg.colors, a.status) || t.dim;
+  const color = (!info.notRunning && statusColor(t, cfg.colors, a.status)) || t.dim;
   const since = age(a.since, now);
-  const title = p?.title || info.name;
+  const title = p?.title || info.name || a.address;
 
   const card = v_flex().id(`cards-peek-body-${a.address}`).w(WIDTH).gap(10).p(PAD).rounded(10)
     .bg(t.raised ?? t.chrome).border_1().border_color(alpha(t.foreground, 0.1)).shadow_lg()
@@ -88,7 +97,7 @@ function body(t, cfg, a, info, now) {
   } else if (p?.reply) {
     card.child(v_flex().gap(4).min_w(0).child(section("Last turn", t)).child(reply(6)));
   }
-  if (info.lineage) card.child(lineage(t, a, info));
+  if (info.lineage) card.child(lineage(t, a, info, cfg, now));
   if (info.loading && !p) card.child(div().text_size(11.5).text_color(t.dim).child("Reading the transcript…"));
 
   // ---- divider and the idle detail
@@ -101,7 +110,7 @@ function body(t, cfg, a, info, now) {
     .child(h_flex().gap(8).items_center().min_w(0)
       .child(h_flex().flex_none().gap(5).items_center().px(7).h(18).rounded(9).bg(alpha(color, 0.14))
         .child(div().size(6).rounded(3).bg(color))
-        .child(div().text_size(10.5).font_weight(600).text_color(color).child(`${a.status ?? "unknown"}${since ? ` · ${since}` : ""}`)))
+        .child(div().text_size(10.5).font_weight(600).text_color(color).child(`${info.notRunning ? "not running" : a.status ?? "unknown"}${since ? ` · ${since}` : ""}`)))
       .child(div().flex_1())
       .when(Boolean(model), (el) => el.child(div().flex_none().truncate().text_size(10.5).text_color(t.dim).child(model))))
     .child(v_flex().gap(1).min_w(0)
@@ -110,10 +119,21 @@ function body(t, cfg, a, info, now) {
   return card;
 }
 
+// The card unrolls from the row's edge, left to right: a clip from 0 to its full width (`armed`
+// comes a frame after it opens, so the width change is a transition).
+function clip(t, cfg, a, i, now, onHover) {
+  return div().id(`cards-peek-clip-${a.address}`).flex_none().overflow_hidden().rounded(10)
+    .w(i.armed ? WIDTH : 0).opacity(i.armed ? 1 : 0)
+    .transition("width", UNROLL).transition("opacity", FADE)
+    .on_hover(onHover)
+    .on_mouse_down("left", (_e, cx) => cx.stop_propagation()) // a press on the card is not a press on the row under it
+    .child(body(t, cfg, a, i, now).flex_none());
+}
+
 /**
  * `row` with its hover card beside it. The open state is main.js's (`hover` below), not a
  * HoverCard's: base's card lost its own state on a press inside it, so a click on "Last turn"
- * closed it. `info()`: { name, peek, loading, branch, cwd, home, expanded, armed, toggle(cx), copy(text, cx), lineage, terminals, openLink(transcript, cx) }, asked for
+ * closed it. `info()`: { name, peek, loading, branch, cwd, home, expanded, armed, toggle(cx), copy(text, cx), lineage, terminals, openLink(transcript, cx), notRunning, nested, link: { isOpen(k), hover(k, part, hovered, cx), of(k) -> { agent, info } } }, asked for
  * only while the card is open. `hover(part, hovered, cx)`: the row ("row") or the card ("card")
  * gained or lost the pointer; `open`: whether to draw the card.
  */
@@ -123,11 +143,6 @@ export function peekCard(t, cfg, a, row, { info, open, hover, now }) {
   const i = info();
   // The card unrolls from the row's edge, left to right: a clip from 0 to its full width (`armed`
   // comes a frame after it opens, so the width change is a transition).
-  const card = div().id(`cards-peek-clip-${a.address}`).flex_none().overflow_hidden().rounded(10)
-    .w(i.armed ? WIDTH : 0).opacity(i.armed ? 1 : 0)
-    .transition("width", UNROLL).transition("opacity", FADE)
-    .on_hover((hovered, cx) => hover("card", hovered, cx))
-    .on_mouse_down("left", (_e, cx) => cx.stop_propagation()) // a press on the card is not a press on the row under it
-    .child(body(t, cfg, a, i, now).flex_none());
+  const card = clip(t, cfg, a, i, now, (hovered, cx) => hover("card", hovered, cx));
   return Popup.new(`cards-peek-${a.address}`, trigger).anchor("left_center").content(card);
 }

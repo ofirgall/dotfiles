@@ -16,6 +16,15 @@ export const DEFAULT_STATUS_GLYPHS = {
 /** Most urgent first. Not the app's own tab.status order. */
 export const URGENCY = ["blocked", "working", "done", "idle"];
 
+/** nf-oct-repo_forked: marks a terminal running a forked Claude chat. */
+export const DEFAULT_FORK_GLYPH = "\u{F402}";
+
+/** The parent session id of a forked chat (`claude.forked_from` label), or null. */
+export function forkOf(labels) {
+  const v = labels && typeof labels === "object" ? labels["claude.forked_from"] : null;
+  return typeof v === "string" && v.trim() ? v.trim() : null;
+}
+
 export const DEFAULT_ANIMATION_MS = 120;
 export const MIN_ANIMATION_MS = 16;
 

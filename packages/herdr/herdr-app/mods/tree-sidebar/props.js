@@ -1,5 +1,5 @@
 // Prop schema, defaults and validation. Pure.
-import { normalizeGlyphMap, animationMs } from "./glyphs.js";
+import { DEFAULT_FORK_GLYPH, normalizeGlyphMap, animationMs } from "./glyphs.js";
 
 export const SPACE_TOKENS = ["index", "name", "workspace", "status", "state_icon", "state_text", "branch", "git_status", "spacer"];
 export const AGENT_TOKENS = [
@@ -39,6 +39,7 @@ export const DEFAULTS = {
   status_glyphs: {},
   status_animation_ms: 120,
   glyph_font: "JetBrainsMono Nerd Font",
+  fork_glyph: DEFAULT_FORK_GLYPH,
   token_link_click: "click",
   token_link_underline: true,
   colors: {},
@@ -336,6 +337,7 @@ export function resolveProps(raw, theme) {
     status_glyphs: normalizeGlyphMap(p.status_glyphs),
     status_animation_ms: animationMs(p.status_animation_ms),
     glyph_font: typeof p.glyph_font === "string" && p.glyph_font.trim() ? p.glyph_font.trim() : D.glyph_font,
+    fork_glyph: typeof p.fork_glyph === "string" ? p.fork_glyph.trim() : D.fork_glyph,
     token_link_click: tokenLinkClick(p.token_link_click, warnings),
     token_link_underline: bool(p.token_link_underline, D.token_link_underline, "token_link_underline", warnings),
     colors: deriveColors(p.colors, theme, warnings),

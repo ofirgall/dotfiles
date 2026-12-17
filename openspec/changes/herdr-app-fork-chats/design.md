@@ -74,7 +74,7 @@ Each linked session's title comes from its transcript tail (`tailCommand` + `par
 The card gets a "Lineage" section above the divider. Clicking a link runs `fork.open:<transcript path>`.
 
 ### D5. The fork mod opens a linked chat
-`fork.open:<transcript>` focuses the terminal that runs the session (`agent.focus`). Otherwise it calls `space.new {folder, argv}`:
+`fork.open:<transcript>` focuses the terminal that runs the session (`agent.focus`). Otherwise it resumes it with `tab.new {space, folder, argv}` in the first local space with a pane in that folder (else under it, else above it but not home: `model.js` `spaceFor`; panes name their tab, so a space's panes are its tabs'), and with `space.new {folder, argv}` when no space matches:
 - **folder:** the session's last `cwd` (transcript tail), home when that folder is gone;
 - **argv:** the D2 launcher with `--resume <id>` and no fork flags.
 

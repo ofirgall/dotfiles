@@ -5,7 +5,7 @@
 
 import { div, svg, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { statusColor } from "../glyphs.js";
+import { statusColor, forkOf } from "../glyphs.js";
 import { alpha, agentText, age, statusSummary, reviewProgress, nestCards } from "../cards-model.js";
 import { prTokens, prSectionColor } from "../pr-tokens.js";
 import { NOTIFY_GLYPH, NOTIFY_COLOR } from "../notify-mark.js";
@@ -299,6 +299,7 @@ function agentRow(t, cfg, a, ctx, space, corner = 0) {
     .child(statusMark(t, cfg, a.status, 11, a.address, cfg.text_sizes.check))
     .child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent)
       .text_color(titleColor(cfg, a, focusColor)).when(a.focused && cfg.focused_agent_bold, (el) => el.font_bold()).child(name))
+    .when(Boolean(cfg.fork_glyph) && forkOf(a.labels) != null, (el) => el.child(div().flex_none().font_family(cfg.glyph_font).text_size(11).text_color(t.dim).child(cfg.fork_glyph)))
     .when(Boolean(detail), (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.agent_detail).text_color(t.dim).child(detail)))
     .child(div().flex_1())
     .when(Boolean(review), (el) => el.child(reviewCount(t, cfg, review)))

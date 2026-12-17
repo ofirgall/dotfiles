@@ -1,5 +1,5 @@
 // Per-tab agent status for the tab bar. Pure: no imports outside this mod folder.
-import { animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "./glyphs.js";
+import { DEFAULT_FORK_GLYPH, animationMs, glyphFor, mostUrgent, normalizeGlyphMap, statusColor } from "./glyphs.js";
 
 /** The most urgent status (blocked > working > done > idle) among the agents in `tabId`, or null.
  *  `skip` (optional Set of addresses) drops agents such as kept sub-agents. Not tab.status, whose
@@ -15,7 +15,7 @@ export function tabStatus(agents, tabId, skip) {
   return mostUrgent(found);
 }
 
-export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null, review_color: "#f5c04a", active_fill: null, glyph_size: 12 };
+export const DEFAULT_PROPS = { status_glyphs: {}, status_animation_ms: 120, glyph_font: "JetBrainsMono Nerd Font", fork_glyph: DEFAULT_FORK_GLYPH, glyph_position: "before", status_colors: {}, inactive_dim: 0, fg: null, review_color: "#f5c04a", active_fill: null, glyph_size: 12 };
 
 /** raw: the mod's layout props. Invalid values fall back to the defaults. */
 export function resolveProps(raw) {
@@ -26,6 +26,7 @@ export function resolveProps(raw) {
     glyphs: normalizeGlyphMap(p.status_glyphs),
     animationMs: animationMs(p.status_animation_ms),
     font: typeof p.glyph_font === "string" && p.glyph_font.trim() ? p.glyph_font.trim() : DEFAULT_PROPS.glyph_font,
+    forkGlyph: typeof p.fork_glyph === "string" ? p.fork_glyph.trim() : DEFAULT_PROPS.fork_glyph,
     position: p.glyph_position === "after" ? "after" : "before",
     colors,
     dim: Math.min(100, Math.max(0, Math.round(dim))),

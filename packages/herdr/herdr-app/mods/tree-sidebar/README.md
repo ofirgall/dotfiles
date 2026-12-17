@@ -50,6 +50,7 @@ Every prop is optional; an invalid value is reported (`tree-sidebar` warning) an
 | `status_glyphs` | `{}` | Per status (`blocked working done idle unknown`) a string or a list of frames (animated). Unset statuses use the built-in dots. |
 | `status_animation_ms` | `120` | Frame interval of animated glyphs. |
 | `glyph_font` | `"JetBrainsMono Nerd Font"` | Font of the status glyphs, so Nerd Font icons in `status_glyphs` render (same as pull-requests). |
+| `fork_glyph` | `"\u{F402}"` (nf-oct-repo_forked) | Drawn dim after the name of an agent whose chat is a fork (its terminal's `claude.forked_from` label, which the transcript hook keeps on a resumed fork and removes after a `/clear`). `""` turns it off. |
 | `token_link_click` | `"click"` | What opens a linked token: `click`, `off`, or modifiers such as `cmd` or `ctrl+alt`. |
 | `token_link_underline` | `true` | Underline linked tokens. |
 
@@ -126,6 +127,9 @@ shows "⑂ Forked from" with the chat it was forked from. A chat that has forks 
 (newest first, at most 8). A green dot marks a chat that is running. Click a link to focus that chat's terminal.
 If no terminal runs it, a new space opens in its folder and resumes it (`fork.open`). The lineage comes from
 `~/.local/state/herdr-app/claude-forks.tsv`, which the fork's SessionStart hook writes (`lineage.js`).
+Hover a link to open that chat's own card beside this one: a running chat's live agent card, or for one no
+terminal runs, its title, last prompt, reply and recap from its transcript, marked "not running". That card's
+own links click but open no third card.
 
 ### PR hover card (cards style)
 

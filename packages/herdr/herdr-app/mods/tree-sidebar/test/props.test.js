@@ -158,3 +158,12 @@ describe("text_sizes", () => {
     expect(warnings.filter((w) => w.startsWith("text_sizes.")).length).toBe(3);
   });
 });
+
+describe("fork_glyph", () => {
+  test("default, custom, empty turns it off, non-string falls back", () => {
+    expect(resolveProps({}, theme).cfg.fork_glyph).toBe("\u{F402}");
+    expect(resolveProps({ fork_glyph: " Y " }, theme).cfg.fork_glyph).toBe("Y");
+    expect(resolveProps({ fork_glyph: "" }, theme).cfg.fork_glyph).toBe("");
+    expect(resolveProps({ fork_glyph: 3 }, theme).cfg.fork_glyph).toBe("\u{F402}");
+  });
+});

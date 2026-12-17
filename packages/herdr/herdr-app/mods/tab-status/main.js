@@ -8,6 +8,7 @@ import { tabPreview } from "./preview.js";
 import { motion, publish, DIM } from "./easymotion.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
+import { forkOf } from "./glyphs.js";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_KEY, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
 function find(node, id) {
@@ -273,6 +274,7 @@ export default class Tabs extends View {
         // A codediff review takes the program icon's place.
         .when(Boolean(review), el => el.child(div().flex_none().w(14).flex().justify_center().font_family(sp.font).text_color(sp.reviewColor).child(REVIEW_GLYPH)))
         .when(!review && Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
+        .when(Boolean(sp.forkGlyph) && forkOf(labelsOf.get(leadOf(c)?.terminal)) != null, el => el.child(div().id(`fork-${c.id}`).flex_none().font_family(sp.font).text_color(t.dim).child(sp.forkGlyph)))
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().id(`name-${c.id}`).when(cap !== Infinity, el => el.max_w(cap)).truncate().child(name)
           .on_size_change((size, cx) => { this.nameW.set(c.id, size.width / zoom()); this.measured(c.id, cx); }))

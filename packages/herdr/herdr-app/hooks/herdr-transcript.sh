@@ -68,6 +68,16 @@ if [ "$event" = SessionStart ] && [ -n "$session" ] && [ -n "${HERDR_FORKED_FROM
   fi
 fi
 
+# The fork mark follows the session, not the launch: every SessionStart says whether its session is
+# a recorded fork child (a resume has no fork env, a /clear is another session) so the label stays
+# on a resumed fork and leaves after a clear. An empty value removes the label.
+set_fork=0
+if [ "$event" = SessionStart ] && [ -n "$session" ]; then
+  set_fork=1
+  forked_from=$(awk -F'\t' -v s="$session" '$1 == s { print $2; exit }' "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/claude-forks.tsv" 2>/dev/null) || forked_from=""
+  [ -n "$forked_from" ] && fork_log "lookup session=$session: fork child of $forked_from"
+fi
+
 run() {
   if command -v timeout >/dev/null 2>&1; then timeout 5 "$@"; else "$@"; fi
 }
@@ -75,7 +85,7 @@ run() {
 # A subagent's payload speaks for the subagent; the session's folder comes from the other events.
 set -- "claude.transcript=$path"
 [ -n "$cwd" ] && [ "$event" != SubagentStart ] && set -- "$@" "claude.cwd=$cwd"
-[ -n "$forked_from" ] && set -- "$@" "claude.forked_from=$forked_from"
+[ "$set_fork" = 1 ] && set -- "$@" "claude.forked_from=$forked_from"
 case "$source" in
   startup|resume|clear) set -- "$@" "claude.started=$(date +%s)000" ;;
 esac

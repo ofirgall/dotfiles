@@ -69,15 +69,19 @@ The hover card of a Claude agent whose session has forks SHALL show "⑂ N forks
 - **THEN** its hover card shows "⑂ 2 forks" with both forks listed
 
 ### Requirement: Lineage links focus or resume
-Clicking the parent line or a fork row on a hover card SHALL focus that chat's terminal when one runs it. Otherwise it SHALL open a new space in that session's folder (home when the folder is gone), resume the session there the way it ran (sidekick or bare), and focus it.
+Clicking the parent line or a fork row on a hover card SHALL focus that chat's terminal when one runs it. Otherwise it SHALL resume the session the way it ran (sidekick or bare) in that session's folder (home when the folder is gone) and focus it: as a new tab in an existing local space already working in that folder, else in a new space.
 
 #### Scenario: Linked chat is running
 - **WHEN** the person clicks "⑂ forked from ‹parent›" and the parent runs in a terminal
 - **THEN** that terminal is focused and no new space opens
 
 #### Scenario: Linked chat is not running
-- **WHEN** the person clicks a fork row whose session no terminal runs
+- **WHEN** the person clicks a fork row whose session no terminal runs, and no space has a terminal in the fork's folder
 - **THEN** a new space opens in the fork's folder, resumes the fork, and is focused
+
+#### Scenario: Linked chat is not running, its folder has a space
+- **WHEN** the person clicks a fork row whose session no terminal runs, and a local space (dotfiles, say) has a terminal in the fork's folder
+- **THEN** the fork resumes as a new tab in that space, focused, and no new space opens
 
 ### Requirement: fork-msg skill
 herdr-app SHALL ship a `fork-msg` agent skill. When a Claude agent in herdr-app runs `/fork-msg <message>`, its own chat SHALL be forked into a new tab of its space, with `<message>` as the fork's first message. The calling agent SHALL report the fork's terminal and continue its own work.

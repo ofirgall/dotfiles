@@ -6,9 +6,9 @@
 // fork-requests/<terminal>.json ({message, session, transcript}) and runs fork.tab:<terminal>.
 // The fork's SessionStart hook (herdr-transcript.sh) records the lineage in claude-forks.tsv.
 import { View, div } from "gpui-kit";
-import { nextCommand, notify, run, focused, terminals, agents, panes, home, exec, hc, readTextFile, window } from "herdr";
+import { nextCommand, notify, run, focused, terminals, agents, panes, spaces, home, exec, hc, readTextFile, window } from "herdr";
 import { randomUUID } from "crypto";
-import { isSidekick, sessionFolder, parseProcEnv, inheritedEnv, forkArgv, resumeArgv, runningTerminal, sessionId, forkName, parseRequest, parseCommand, parseModes } from "./model.js";
+import { isSidekick, spaceFor, sessionFolder, parseProcEnv, inheritedEnv, forkArgv, resumeArgv, runningTerminal, sessionId, forkName, parseRequest, parseCommand, parseModes } from "./model.js";
 
 const state = () => `${home()}/.local/state/herdr-app`;
 // Every step logs to herdr-app.log as "fork: …" (grep fork: ~/.config/herdr-app/herdr-app.log).
@@ -121,10 +121,18 @@ async function open(transcript) {
   const id = sessionId(transcript);
   if (!id) return say(`Not a Claude transcript: ${transcript}`);
   const running = runningTerminal(id, terminals());
-  log(`open ${id}: ${running ? `running in ${running}, focusing` : "not running, resuming in a new space"}`);
+  log(`open ${id}: ${running ? `running in ${running}, focusing` : "not running, resuming"}`);
   if (running) return run("agent.focus", { terminal: running });
   const argv = resumeArgv(transcript, { modes: await modes(), home: home() });
   const folder = (await lastFolder(transcript)) ?? home();
+  // A space already working in its folder (dotfiles, say) gets it as a new tab; else a new space.
+  const space = spaceFor(folder, spaces(), panes(), home());
+  log(`open: space for ${folder}: ${space ?? "none, a new space"}`);
+  if (space) {
+    log(`tab.new ${JSON.stringify({ space, folder, argv })}`);
+    log(`tab.new returned ${JSON.stringify(run("tab.new", { space, folder, argv }))}`);
+    return;
+  }
   log(`space.new ${JSON.stringify({ folder, argv })}`);
   log(`space.new returned ${JSON.stringify(run("space.new", { folder, argv }))}`);
 }

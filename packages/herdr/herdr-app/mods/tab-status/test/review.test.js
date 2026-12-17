@@ -13,3 +13,11 @@ test("tabReview sums a tab's codediff labels", () => {
   expect(tabReview(panes, labels, "a")).toEqual({ left: 3, total: 6 });
   expect(tabReview(panes, labels, "b")).toBeNull();
 });
+
+import { resolveProps } from "../status.js";
+test("fork_glyph prop", () => {
+  expect(resolveProps({}).forkGlyph).toBe("\u{F402}");
+  expect(resolveProps({ fork_glyph: " Y " }).forkGlyph).toBe("Y");
+  expect(resolveProps({ fork_glyph: "" }).forkGlyph).toBe("");
+  expect(resolveProps({ fork_glyph: 3 }).forkGlyph).toBe("\u{F402}");
+});

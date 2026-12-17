@@ -417,6 +417,7 @@ export default class TreeSidebar extends View {
         const r = await exec(cmd, args, { timeout: 5000 }).catch(() => null);
         if (r?.stdout) peek = parsePeek(r.stdout);
       }
+      k.peek = peek;
       k.label = linkLabel(k.id, peek);
     }));
     return l;
@@ -1550,7 +1551,35 @@ export default class TreeSidebar extends View {
       const k = agentWhere(a, ps, spaceById, this.fg);
       const e = this.peeks.get(a.address);
       return { peek: e?.peek ?? null, loading: Boolean(e?.loading), expanded: this.peekOpen.has(a.address), armed: hover.armed, branch: (k && this.git[k]?.branch) || null, cwd: this.fg[a.address] || ps.find((p) => p.pane === a.pane)?.cwd || null, home: home(), copy,
-        lineage: e?.lineage ?? null, terminals: terminals(), openLink: (transcript, cx) => { console.log(`fork: hover card link to ${transcript}`); this.closeCards(cx); run(`fork.open:${transcript}`); } };
+        lineage: e?.lineage ?? null, terminals: terminals(), openLink: (transcript, cx) => { console.log(`fork: hover card link to ${transcript}`); this.closeCards(cx); run(`fork.open:${transcript}`); },
+        link: hover === this.hover ? linkHooks : undefined };
+    };
+    // The lineage links of an agent hover card open a nested card (render/peek-card.js) on this.innerHover.
+    // The agent running link `k`: its terminal by the transcript label (terminals() carry labels), with them.
+    const runningOf = (k) => {
+      const t = terminals().find((x) => String(x.labels?.["claude.transcript"] ?? "").endsWith(`/${k.id}.jsonl`));
+      const a = t && agents().find((x) => x.address === t.address);
+      return a ? { ...a, labels: { ...(t.labels ?? {}), ...(a.labels ?? {}) } } : null;
+    };
+    const linkHooks = {
+      isOpen: (k) => String(this.hover.shown).startsWith("agent:") && this.innerHover.shown === `link:${k.id}`,
+      of: (k) => {
+        const a = runningOf(k);
+        if (a) return { agent: a, info: { name: k.label, ...peekOf(a, this.innerHover), link: undefined, toggle: (cx) => { this.toggleIn(this.peekOpen, a.address); cx.notify(); } } };
+        const address = `session:${k.id}`;
+        const agent = { address, status: null, labels: {} };
+        return { agent, info: { name: k.label, peek: k.peek ?? null, loading: false, notRunning: true, expanded: this.peekOpen.has(address), armed: this.innerHover.armed,
+          branch: k.peek?.branch ?? null, cwd: k.peek?.cwd ?? null, home: home(), copy, lineage: null, terminals: terminals(), openLink: (transcript, cx) => { this.closeCards(cx); run(`fork.open:${transcript}`); },
+          toggle: (cx) => { this.toggleIn(this.peekOpen, address); cx.notify(); } } };
+      },
+      hover: (k, part, hovered, cx) => {
+        const a = runningOf(k);
+        if (part === "row" && hovered && a) this.wantPeek(a, cx);
+        this.innerHover.over(`link:${k.id}`, part, hovered, cx);
+        // The nested card lies outside the outer one: being on it keeps the outer card open.
+        const outer = this.hover.shown;
+        if (part === "card" && String(outer).startsWith("agent:")) this.hover.over(outer, "side", hovered, cx);
+      },
     };
     // A hover card's click-to-copy (branch, folder, name), with a toast saying what was copied.
     const copy = (text, cx) => { cx.write_to_clipboard(text); notify({ title: `Copied ${text}`, level: "success", timeout: 1500 }); };
