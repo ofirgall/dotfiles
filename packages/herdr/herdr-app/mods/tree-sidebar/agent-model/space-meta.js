@@ -95,50 +95,17 @@ export function withSpaceFlag(value, id, flag, on) {
 
 // Groups: named, ordered buckets of spaces inside a machine's section, kept as
 // `groups: [{ id, name, machine, minimized? }]` (array order = drawn order) and `spaces[id].group`.
-// Only a root space stores its group: a nested space reads its root's.
+// Only a root space stores its group: a nested space reads its root's. The group-list functions
+// live in groups.js (shared with the conversations document) and are re-exported here.
 
-const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+import { groupsOf, rootOf } from "./groups.js";
+
+export {
+  groupsOf, rootOf, familyOf, newGroupId, withGroup, withFamilyGroup, withNewGroup, withRenamedGroup,
+  withoutGroup, withGroupMinimized, withGroupOrder,
+} from "./groups.js";
+
 const mach = (m) => m ?? null;
-const base = (value) => {
-  const meta = isObj(value) ? { ...value } : { v: 1 };
-  meta.v ??= 1;
-  return meta;
-};
-const listOf = (meta) => (Array.isArray(meta?.groups) ? meta.groups : []);
-
-/**
- * The meta doc's groups in drawn order, as { id, name, machine (null: this computer), minimized };
- * malformed entries and repeated ids are dropped. With `machine` given (null: this computer),
- * only that machine's.
- */
-export function groupsOf(meta, machine) {
-  const seen = new Set();
-  const out = [];
-  for (const g of listOf(meta)) {
-    if (!isObj(g) || typeof g.id !== "string" || !g.id || seen.has(g.id) || typeof g.name !== "string") continue;
-    seen.add(g.id);
-    out.push({ id: g.id, name: g.name, machine: mach(g.machine), minimized: g.minimized === true });
-  }
-  return machine === undefined ? out : out.filter((g) => g.machine === mach(machine));
-}
-
-/** The top of `spaceId`'s nesting chain in `tree` (the flat nodes { id, parent }): itself when not nested. */
-export function rootOf(tree, spaceId) {
-  const parent = new Map((tree ?? []).map((n) => [n.id, n.parent ?? null]));
-  const seen = new Set([spaceId]);
-  let root = spaceId;
-  for (let p = parent.get(root); p && parent.has(p) && !seen.has(p); p = parent.get(root)) { seen.add(p); root = p; }
-  return root;
-}
-
-/** The ids of `spaceId`'s whole family: its root and every space nested under it, root first. */
-export function familyOf(tree, spaceId) {
-  const root = rootOf(tree, spaceId);
-  return [root, ...(tree ?? []).map((n) => n.id).filter((id) => id !== root && rootOf(tree, id) === root)];
-}
-
-/** A fresh group id: "g-" and a few base36 characters. */
-export const newGroupId = (rand = Math.random) => `g-${Math.floor(rand() * 36 ** 6).toString(36).padStart(6, "0")}`;
 
 /**
  * The id of the group a space is in, resolved through its root: `tree` is the flat nodes ({ id, parent })
@@ -148,66 +115,6 @@ export const newGroupId = (rand = Math.random) => `g-${Math.floor(rand() * 36 **
 export function groupOf(meta, tree, spaceId) {
   const gid = metaSpaces(meta)[rootOf(tree, spaceId)]?.group;
   return typeof gid === "string" && groupsOf(meta).some((g) => g.id === gid) ? gid : null;
-}
-
-/** What `doc.update` writes: `spaceIds` (a family's root and worktrees) in group `groupId`, null: Ungrouped. */
-export function withGroup(value, spaceIds, groupId) {
-  const meta = base(value);
-  meta.spaces = { ...metaSpaces(meta) };
-  for (const id of spaceIds) {
-    const entry = { ...(meta.spaces[id] ?? {}) };
-    if (typeof groupId === "string" && groupId) entry.group = groupId; else delete entry.group;
-    if (Object.keys(entry).length) meta.spaces[id] = entry; else delete meta.spaces[id];
-  }
-  return meta;
-}
-
-/** A family into a group: its root (family[0]) stores `groupId`, the nested spaces lose any of their own (D1). */
-export function withFamilyGroup(value, family, groupId) {
-  return withGroup(withGroup(value, family.slice(1), null), family.slice(0, 1), groupId);
-}
-
-/** Appends a group { id, name, machine } (the value unchanged for an empty name or a known id). */
-export function withNewGroup(value, { id, name, machine = null }) {
-  const clean = String(name ?? "").trim();
-  if (!clean || !id || listOf(value).some((g) => g?.id === id)) return value;
-  const meta = base(value);
-  meta.groups = [...listOf(meta), { id, name: clean, machine: mach(machine), minimized: false }];
-  return meta;
-}
-
-/** Renames group `id` (the value unchanged for an empty name or an unknown id). */
-export function withRenamedGroup(value, id, name) {
-  const clean = String(name ?? "").trim();
-  if (!clean || !listOf(value).some((g) => g?.id === id)) return value;
-  const meta = base(value);
-  meta.groups = listOf(meta).map((g) => (g?.id === id ? { ...g, name: clean } : g));
-  return meta;
-}
-
-/** Deletes group `id` and clears it from every space, which falls back to Ungrouped. */
-export function withoutGroup(value, id) {
-  const meta = base(value);
-  meta.groups = listOf(meta).filter((g) => g?.id !== id);
-  meta.spaces = { ...metaSpaces(meta) };
-  for (const [sid, v] of Object.entries(meta.spaces)) {
-    if (!isObj(v) || v.group !== id) continue;
-    const entry = { ...v };
-    delete entry.group;
-    if (Object.keys(entry).length) meta.spaces[sid] = entry; else delete meta.spaces[sid];
-  }
-  return meta;
-}
-
-/** Group `id` minimized (on) or restored; the flag is dropped when restored. */
-export function withGroupMinimized(value, id, on) {
-  const meta = base(value);
-  meta.groups = listOf(meta).map((g) => {
-    if (g?.id !== id) return g;
-    const { minimized, ...rest } = g;
-    return on ? { ...rest, minimized: true } : rest;
-  });
-  return meta;
 }
 
 /**

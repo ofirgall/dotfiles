@@ -58,6 +58,21 @@ export function searchArgs(text, { account = null, agent = null, offset = 0, lim
 /** Scans for new and changed sessions, returning nothing worth reading. */
 export const refreshArgs = () => ["--json", "--limit", "1"];
 
+/** Days a closed conversation stays in the Chats list at first; "Show more" widens it. */
+export const RECENT_DAYS = 14;
+
+/**
+ * fr arguments for every session whose last turn is within `days` days (fr's `date:<Nd`), with
+ * nothing filtered out (all agents, folders and accounts). Served from the index as it is
+ * (--no-refresh, about 0.02 s): run `refreshArgs()` first, separately and at most about once a minute.
+ * Parse with `parseSessions`. `days` is a whole number of at least 1 (RECENT_DAYS when unusable).
+ * @param {number} [days]
+ */
+export function recentArgs(days = RECENT_DAYS) {
+  const n = Number.isFinite(days) && days >= 1 ? Math.floor(days) : RECENT_DAYS;
+  return ["--json", "--no-refresh", "--all", `date:<${n}d`];
+}
+
 /** The sessions of fr's JSON output. Unreadable output: `[]` with `parseError(result)` set. */
 export function parseSessions(stdout) {
   const r = read(stdout);

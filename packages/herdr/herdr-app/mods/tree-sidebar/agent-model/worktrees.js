@@ -73,3 +73,20 @@ export function spaceOf(path, checkouts, on, spaces, panes) {
     return !checkouts.some((c) => c.path !== path && c.path.length > path.length && inside(at, c.path));
   }) ?? null;
 }
+
+/**
+ * A worktree folder by its path alone, for folders that no longer exist (so git cannot say):
+ *  - `<p>/.ez/<repo>/<name>[/...]` → repo `<p>/<repo>`, worktree `<p>/.ez/<repo>/<name>` (ez's layout);
+ *  - `<repo>/.claude/worktrees/<name>[/...]` → repo `<repo>`, worktree `<repo>/.claude/worktrees/<name>`.
+ * `name` is the worktree's folder name, normally its branch. null for any other folder.
+ * @param {string | null | undefined} folder
+ * @returns {{ repo: string, name: string, root: string, layout: "ez" | "claude" } | null}
+ */
+export function goneWorktree(folder) {
+  const f = String(folder ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const ez = /^(.*)\/\.ez\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(f);
+  if (ez) return { repo: `${ez[1]}/${ez[2]}`, name: ez[3], root: `${ez[1]}/.ez/${ez[2]}/${ez[3]}`, layout: "ez" };
+  const cl = /^(.+)\/\.claude\/worktrees\/([^/]+)(?:\/.*)?$/.exec(f);
+  if (cl) return { repo: cl[1], name: cl[2], root: `${cl[1]}/.claude/worktrees/${cl[2]}`, layout: "claude" };
+  return null;
+}
