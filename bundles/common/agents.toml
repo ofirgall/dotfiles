@@ -6,6 +6,8 @@ packages = [
   "claude-code", "claude", "claude-swap", "graphifyy",
   # Claude Code plugins (claude-plugin provider: every config dir, cswap profiles included)
   "markdown-preview", "prismantis", "question-frame",
+  # the prompt bridge the viewer composer, KoalaVim and the agents share (markdown-preview requires it)
+  "agents-bridge",
   # codex, cursor
   "codex", "cursor", "cursor-agent",
   # pi

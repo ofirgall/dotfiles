@@ -14,7 +14,7 @@ requires = ["git", "rustup", "herdr-zig", "herdr-core", "node"]
 url    = "git@github.com:ofirgall/herdr-app.git"
 dst    = "~/workspace/personal/herdr-app"
 branch = "master"
-min_rev = "d1e5470"
+min_rev = "3bde4a6"
 pin_on_commit = true
 # After the desktop app: the phone app's host (mobile-web/, see its README). npm ci for its three
 # packages, build the app it serves, then `herdr-mobile start --service`, which installs the login
