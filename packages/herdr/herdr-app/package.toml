@@ -4,7 +4,7 @@ description = "Herdr 2 desktop app config: settings, keys, ofirkai theme, ofir l
 # macOS, Windows and desktop Linux (gui: not the docker or remote profiles). The app home is
 # ~/.config/herdr-app on every OS, Windows included (mods.rs: $HERDR_APP_HOME, else $XDG_CONFIG_HOME, else ~/.config).
 when = 'gui'
-requires = ["git", "rustup", "herdr-zig", "herdr-core", "node"]
+requires = ["git", "rustup", "herdr-zig", "herdr-core", "node", "mdp"]
 
 # Built from our fork's working clone. dots pulls master only when the clone is clean and on master, otherwise
 # builds it as it is; `make install` (fork-only) inits vendor/ghostty and runs scripts/install-macos (macOS) or
@@ -31,7 +31,7 @@ check  = "test -x $HOME/Applications/Herdr.app/Contents/MacOS/Herdr && test -f $
 
 # Linux: the build needs X11/Wayland/Vulkan dev packages (the fork's CI list) and a Vulkan driver at runtime.
 [platform.linux]
-requires = ["git", "rustup", "herdr-zig", "herdr-core", "herdr-app-linux-deps", "node"]
+requires = ["git", "rustup", "herdr-zig", "herdr-core", "herdr-app-linux-deps", "node", "mdp"]
 
 [platform.linux.providers.git]
 check = "test -x $HOME/.local/bin/herdr-app && test -f $HOME/workspace/personal/herdr-app/mobile-web/app/dist/index.html"
