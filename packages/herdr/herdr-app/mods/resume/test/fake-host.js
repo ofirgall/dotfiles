@@ -78,7 +78,7 @@ mock.module("herdr", () => ({
   readTextFile: async (p) => host.files[p] ?? null, notify: (n) => host.notes.push(n),
   shared: (k) => host.shared[k], setShared: (k, v) => { host.shared[k] = v; }, checking: () => host.checking,
   settings: () => ({}), window: () => ({}), watchFolder: () => {}, nextCommand: async () => new Promise(() => {}), setAgentOrder: () => {},
-  hc: async () => ({}), tabLayout: () => null,
+  hc: async () => ({}), tabLayout: () => null, agents: () => host.agents ?? [], localStorage: undefined,
 }));
 
 /** A context for a view: spawn runs its function at once, timers are recorded, notify counts. */
