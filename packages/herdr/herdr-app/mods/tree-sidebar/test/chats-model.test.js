@@ -6,7 +6,11 @@ const NOW = Date.parse("2026-12-17T12:00:00Z");
 const iso = (d) => new Date(NOW - d * 86400000).toISOString();
 const sess = (id, o = {}) => ({ id, agent: "claude", title: `chat ${id}`, directory: "/w/app", timestamp: iso(1), message_count: 5, resume_command: ["claude", "--resume", id], ...o });
 const term = (address, id, o = {}) => ({ address, status: "idle", session: { agent: "claude", id }, program: { agent: true }, labels: {}, ...o });
+// Closed chats sit behind "Show more" and a repo card needs a running chat: `mkClosed` reveals them all and adds a
+// running anchor chat in the repo (always row 0; the closed ones follow).
+const ALL = new Proxy({}, { get: () => 999 });
 const mk = (o) => build({ machines: [{ name: LOCAL, online: true, terminals: [], sessions: [], lineage: [], doc: null, repoOf: () => null, ...o }], now: NOW });
+const mkClosed = ({ terminals = [], ...o }) => build({ machines: [{ name: LOCAL, online: true, terminals: [term("t-anchor", "anchor", { folder: "/w/app" }), ...terminals], sessions: [], lineage: [], doc: null, repoOf: () => null, ...o }], now: NOW, more: ALL });
 
 describe("machine names", () => {
   test("this computer is null to the app", () => {
@@ -46,8 +50,9 @@ describe("cards", () => {
 
 describe("rows", () => {
   test("scenario: a closed chat has a hollow mark and no number", () => {
-    const r = mk({ sessions: [sess("a")] });
-    expect(rowLook(r.cards[0].rows[0])).toMatchObject({ mark: "hollow", number: "", dim: true });
+    const r = mkClosed({ sessions: [sess("a")] });
+    expect(r.cards[0].rows[1].key).toBe("claude:a");
+    expect(rowLook(r.cards[0].rows[1])).toMatchObject({ mark: "hollow", number: "", dim: true });
   });
   test("a running chat is filled with its number; the tenth is 0; an offline one is grey and unnumbered", () => {
     const r = mk({ terminals: [term("t1", "a", { status: "working" })], sessions: [sess("a")] });
@@ -72,11 +77,11 @@ describe("hover card and actions", () => {
     expect(f).toMatchObject({ place: "herdr-app · fix", branch: "main", folder: "/w/app", machine: LOCAL, messages: 5, number: "1" });
   });
   test("a closed chat says not running", () => {
-    const f = hoverFacts(mk({ sessions: [sess("a")] }).cards[0].rows[0]);
+    const f = hoverFacts(mkClosed({ sessions: [sess("a")] }).cards[0].rows[1]);
     expect(f).toMatchObject({ place: "not running", number: null, status: null });
   });
   test("actions", () => {
-    const rows = mk({ terminals: [term("t1", "a", { status: "working" })], sessions: [sess("a"), sess("b")] }).cards[0].rows;
+    const rows = mkClosed({ terminals: [term("t1", "a", { status: "working", folder: "/w/app" })], sessions: [sess("a"), sess("b")] }).cards[0].rows.filter((r) => r.key !== "claude:anchor");
     expect(actionsOf(rows[0]).map((a) => a.id)).toEqual(["open", "pin", "rename", "move", "archive"]);
     expect(actionsOf(rows[1]).map((a) => a.id)).toEqual(["resume", "pin", "rename", "move", "archive"]);
     expect(needsConfirm(rows[0])).toBe(true);

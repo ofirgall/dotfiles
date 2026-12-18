@@ -15,7 +15,7 @@ import { goneWorktree } from "./worktrees.js";
 
 export { RECENT_DAYS };
 
-/** Closed conversations shown per group before "Show more". */
+/** Closed conversations each "Show more" step reveals (clients add it to `more`); none show before the first. */
 export const PER_GROUP = 10;
 /** Running conversations that get a ctrl+N number. */
 export const MAX_NUMBER = 10;
@@ -189,7 +189,7 @@ function gather(m, now) {
  * clock. `days`: how far back closed conversations are listed (RECENT_DAYS; pass the same value
  * the sessions were fetched with, widened by "Show more" steps). `expanded`: ids of the cards the
  * person opened (a minimized group, Archived). `more`: card id -> how many closed conversations
- * beyond the first 10 are revealed (the "Show more" state). The caller keeps both and passes them in.
+ * are revealed (the "Show more" state; none before the first step). The caller keeps both and passes them in.
  *
  * Per machine (a group never mixes machines) the cards are: Pinned, the groups in the document's
  * order, the other automatic groups by most recent activity, then Archived (folded, with its
@@ -332,7 +332,7 @@ function buildMachine(m, { now, days, open, moreOf }) {
   const finish = (card, { limit = false } = {}) => {
     const total = card.rows;
     if (limit) {
-      const cap = PER_GROUP + moreOf(card.id);
+      const cap = moreOf(card.id); // closed chats start behind "Show N more"
       const shown = total.map(() => false);
       let used = 0;
       total.forEach((r, i) => { if (r.running) shown[i] = true; else if (used < cap) { shown[i] = true; used++; } });
@@ -381,12 +381,15 @@ function buildMachine(m, { now, days, open, moreOf }) {
     return { card: finish({ id: cid, machine, kind: auto ? "repo" : "group", group: gid, title: auto ? repo.name : dg.name, sub: auto ? repo.key : null, rows, up, minimized: !!dg?.minimized }, { limit: true }), latest: Math.max(0, ...rows.filter((x) => x.kind === "chat").map((x) => x.at)) };
   };
   const placed = new Set();
+  // A repo card needs a running chat: one with only closed chats is not drawn (search finds them).
+  const idle = (card) => card.kind === "repo" && card.counts.running === 0;
   for (const g of docGroups) {
     if (isAutoGroup(g.id) && !byGroup.has(g.id)) continue; // a placed repo group with no chats shows nothing
     placed.add(g.id);
-    out.push(groupCard(g.id).card);
+    const { card } = groupCard(g.id);
+    if (!idle(card)) out.push(card);
   }
-  const rest = [...byGroup.keys()].filter((g) => !placed.has(g)).map((g) => ({ g, ...groupCard(g) }));
+  const rest = [...byGroup.keys()].filter((g) => !placed.has(g)).map((g) => ({ g, ...groupCard(g) })).filter((r) => !idle(r.card));
   rest.sort((a, b) => (b.latest - a.latest) || cmp(a.card.title, b.card.title) || cmp(a.g, b.g));
   for (const r of rest) out.push(r.card);
 

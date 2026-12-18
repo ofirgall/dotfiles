@@ -8,14 +8,18 @@ import * as d from "../agent-model/conversations-doc.js";
 const NOW = Date.parse("2026-12-17T12:00:00Z");
 const iso = (n) => new Date(NOW - n * 3600000).toISOString();
 const sess = (id, hours, o = {}) => ({ id, agent: "claude", title: id, directory: "/w/app", timestamp: iso(hours), message_count: 1, resume_command: ["claude", "--resume", id], ...o });
-const machine = (o = {}) => ({ name: "mac", online: true, terminals: [], sessions: [], lineage: [], doc: null, repoOf: () => null, ...o });
-const list = (machines) => build({ machines, now: NOW });
+const machine = (o = {}) => ({ name: "mac", online: true, terminals: [anchor], sessions: [], lineage: [], doc: null, repoOf: () => null, ...o });
+// Closed chats sit behind "Show more" and a repo card needs a running chat: every list reveals all closed
+// chats (ALL), and `machine` carries a running anchor chat in the repo (the assertions leave it out).
+const ALL = new Proxy({}, { get: () => 999 });
+const list = (machines) => build({ machines, now: NOW, more: ALL });
+const anchor = { address: "t-anchor", status: "idle", session: { agent: "claude", id: "anchor" }, folder: "/w/app", program: { agent: true }, title: "", labels: {} };
 const maps = (r) => ({
   rows: new Map(r.cards.flatMap((c) => c.rows.filter((x) => x.kind === "chat")).map((x) => [x.id, x])),
   cards: new Map(r.cards.map((c) => [c.id, c])),
 });
 const rid = (r, key) => [...maps(r).rows.values()].find((x) => x.key === `claude:${key}`).id;
-const titles = (r, cardTitle) => r.cards.find((c) => c.title === cardTitle).rows.filter((x) => x.kind === "chat").map((x) => `${"-".repeat(x.depth)}${x.title}`);
+const titles = (r, cardTitle) => r.cards.find((c) => c.title === cardTitle).rows.filter((x) => x.kind === "chat" && !x.running).map((x) => `${"-".repeat(x.depth)}${x.title}`);
 
 // Drops `from` on `hit` through the same drag.js the sidebar uses, then applies the write to the doc and rebuilds.
 function drop(mk, doc, from, hit) {
@@ -97,7 +101,7 @@ describe("targets", () => {
     const t = chatTargets(() => w);
     expect(t(rid(r, "a"), { kind: "row", id: rid(r, "c"), zone: "nest" })).toBeNull();
     expect(t(rid(r, "a"), { kind: "row", id: rid(r, "c"), zone: "place" })).toMatchObject({ nest: false });
-    const sessionless = list([machine({ sessions: [sess("a", 1)], terminals: [{ address: "t9", status: "idle", program: { agent: true }, labels: {} }] })]);
+    const sessionless = list([machine({ sessions: [sess("a", 1)], terminals: [{ address: "t9", status: "idle", folder: "/w/app", program: { agent: true }, labels: {} }] })]);
     const sw = maps(sessionless);
     const loose = [...sw.rows.values()].find((x) => !x.organisable);
     expect(chatTargets(() => sw)(rid(sessionless, "a"), { kind: "row", id: loose.id, zone: "place" })).toBeNull();
