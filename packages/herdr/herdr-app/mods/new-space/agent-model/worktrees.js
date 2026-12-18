@@ -73,3 +73,42 @@ export function spaceOf(path, checkouts, on, spaces, panes) {
     return !checkouts.some((c) => c.path !== path && c.path.length > path.length && inside(at, c.path));
   }) ?? null;
 }
+
+/**
+ * A worktree folder by its path alone, for folders that no longer exist (so git cannot say):
+ *  - `<p>/.ez/<repo>/<name>[/...]` → repo `<p>/<repo>`, worktree `<p>/.ez/<repo>/<name>` (ez's layout);
+ *  - `<repo>/.claude/worktrees/<name>[/...]` → repo `<repo>`, worktree `<repo>/.claude/worktrees/<name>`.
+ * `name` is the worktree's folder name, normally its branch. null for any other folder.
+ * @param {string | null | undefined} folder
+ * @returns {{ repo: string, name: string, root: string, layout: "ez" | "claude" } | null}
+ */
+export function goneWorktree(folder) {
+  const f = String(folder ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const ez = /^(.*)\/\.ez\/([^/]+)\/([^/]+)(?:\/.*)?$/.exec(f);
+  if (ez) return { repo: `${ez[1]}/${ez[2]}`, name: ez[3], root: `${ez[1]}/.ez/${ez[2]}/${ez[3]}`, layout: "ez" };
+  const cl = /^(.+)\/\.claude\/worktrees\/([^/]+)(?:\/.*)?$/.exec(f);
+  if (cl) return { repo: cl[1], name: cl[2], root: `${cl[1]}/.claude/worktrees/${cl[2]}`, layout: "claude" };
+  return null;
+}
+
+/** A repo common dir or main checkout as the repo's folder: `<r>/.git` and a bare `<p>/.bare` stand for `<r>` / `<p>`. */
+const normaliseRepo = (p) => String(p ?? "").replace(/\/+$/, "").replace(/\/\.(?:git|bare)$/, "");
+const baseName = (p) => (String(p).split("/").filter(Boolean).pop() ?? "").replace(/\.git$/, "");
+
+/**
+ * The repo a folder belongs to, for the automatic groups. `repoOf(folder)` (git: the common dir of a
+ * folder that exists) decides when it answers; otherwise, for folders git cannot answer for, the path
+ * rule: `<p>/.ez/<repo>/<branch>` is `<p>/<repo>`, `<repo>/.claude/worktrees/<x>` is `<repo>`, and any
+ * other folder is its own repo (a folder that is not in a git repo is its own group). No folder: "".
+ * @param {string | null | undefined} folder
+ * @param {((folder: string) => string | null | undefined) | undefined} [repoOf]
+ * @returns {{ key: string, name: string }}
+ */
+export function repoGroup(folder, repoOf) {
+  const f = String(folder ?? "").replace(/\/+$/, "");
+  if (!f) return { key: "", name: "No folder" };
+  let common = null;
+  try { common = repoOf ? repoOf(f) : null; } catch { common = null; }
+  const key = common ? normaliseRepo(common) : goneWorktree(f)?.repo ?? f;
+  return { key, name: baseName(key) || key };
+}

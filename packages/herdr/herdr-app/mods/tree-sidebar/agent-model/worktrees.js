@@ -90,3 +90,25 @@ export function goneWorktree(folder) {
   if (cl) return { repo: cl[1], name: cl[2], root: `${cl[1]}/.claude/worktrees/${cl[2]}`, layout: "claude" };
   return null;
 }
+
+/** A repo common dir or main checkout as the repo's folder: `<r>/.git` and a bare `<p>/.bare` stand for `<r>` / `<p>`. */
+const normaliseRepo = (p) => String(p ?? "").replace(/\/+$/, "").replace(/\/\.(?:git|bare)$/, "");
+const baseName = (p) => (String(p).split("/").filter(Boolean).pop() ?? "").replace(/\.git$/, "");
+
+/**
+ * The repo a folder belongs to, for the automatic groups. `repoOf(folder)` (git: the common dir of a
+ * folder that exists) decides when it answers; otherwise, for folders git cannot answer for, the path
+ * rule: `<p>/.ez/<repo>/<branch>` is `<p>/<repo>`, `<repo>/.claude/worktrees/<x>` is `<repo>`, and any
+ * other folder is its own repo (a folder that is not in a git repo is its own group). No folder: "".
+ * @param {string | null | undefined} folder
+ * @param {((folder: string) => string | null | undefined) | undefined} [repoOf]
+ * @returns {{ key: string, name: string }}
+ */
+export function repoGroup(folder, repoOf) {
+  const f = String(folder ?? "").replace(/\/+$/, "");
+  if (!f) return { key: "", name: "No folder" };
+  let common = null;
+  try { common = repoOf ? repoOf(f) : null; } catch { common = null; }
+  const key = common ? normaliseRepo(common) : goneWorktree(f)?.repo ?? f;
+  return { key, name: baseName(key) || key };
+}

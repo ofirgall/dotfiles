@@ -109,7 +109,8 @@ export function nextLease(me, now, ttl) {
 
 export const MAX_DOC_BYTES = 900000; // doc values are limited to 1 MiB of JSON
 
-function utf8Length(s) {
+/** Bytes of a string's UTF-8 encoding (no TextEncoder in the mod runtime). */
+export function utf8Length(s) {
   let n = 0;
   for (let i = 0; i < s.length; i++) {
     const c = s.charCodeAt(i);

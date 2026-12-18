@@ -2,6 +2,7 @@
 // Create turns into. ez's arguments and JSON are in ez.js. No imports from the app.
 
 import { addArgs, basename, sessionNewArgs, trimSlash } from "./ez.js";
+import { spaceFor } from "./resume.js";
 
 export { basename, trimSlash };
 export const tilde = (p, home) => (home && p && (p === home || p.startsWith(home + "/")) ? `~${p.slice(home.length)}` : p || "");
@@ -167,6 +168,9 @@ export function tiles(onNewSpace, agents, machine = null, shell = "zsh") {
   return out;
 }
 
+/** The tiles a chat can start: agents only (those that take a first message), no plain terminal. */
+export const agentTiles = (list) => (list ?? []).filter((t) => t.takesTask);
+
 /** The tile to keep after the tiles change: the same key when it is still there, else the first. */
 export const keepTile = (list, key) => (list.some((t) => t.key === key) ? key : list[0]?.key ?? null);
 
@@ -204,22 +208,26 @@ export function spaceAt(path, places, others = []) {
  *     branch: null | name, repo: { main, registered, id } | null (for a branch),
  *     existing: { checkout, space } | null (the branch's checkout and the space showing it) ,
  *     repoId: the folder's registered repo (touched after a plain space) }
- * `context`: { connected, ez (ez answered on that machine), onCreate }. `onCreate: "none"` is for
+ * `context`: { connected, ez (ez answered on that machine), onCreate, chat, spaces }. `onCreate: "none"` is for
  * callers that place the space themselves (the phone): the `ez` step gets `--on-create none`, runs
  * in the foreground and has no `EZ_HERDR_BACKEND` env. Any other value is ez's own `--on-create`
  * plugin; left out, the app's way (the background `herdr` job for a bare space).
  * Returns one of
  *   { error }                                  stays open with the sentence
  *   { kind: "space", args, touch }             space.new, then `ez repo touch <touch>` unawaited
+ *   { kind: "tab", space, args }              chat mode (`context.chat`) only: `tab.new` in that open space with `args`
+ *                                              `{ machine, argv, task?, tab?, focus? }` (the agent, its first message); for the
+ *                                              open space of `context.spaces` ({ id, folder, machine? }) whose folder is the chosen
+ *                                              one, with the branch switch off. No such space, or a branch: the plans below
  *   { kind: "select", id }                     space.select
  *   { kind: "ez", args, cwd, env, background, space, toast }  ez session new; `space`: space.new args
  *                                              without folder, for after a foreground run
  *   { kind: "add", args, cwd, next, fallback } ez add first, then `next`, else `fallback`
  *   { kind: "worktree", props }                the ez-worktree dialog makes it
  * @param {any} choice
- * @param {{ connected?: boolean, ez?: boolean, onCreate?: string }} [context]
+ * @param {{ connected?: boolean, ez?: boolean, onCreate?: string, chat?: boolean, spaces?: { id: string, folder?: string | null, machine?: string | null }[] }} [context]
  */
-export function plan(choice, { connected = true, ez = true, onCreate } = {}) {
+export function plan(choice, { connected = true, ez = true, onCreate, chat = false, spaces } = {}) {
   const c = choice ?? {};
   const tile = c.tile ?? { argv: null, takesTask: false };
   const task = String(c.task ?? "").trim();
@@ -236,6 +244,11 @@ export function plan(choice, { connected = true, ez = true, onCreate } = {}) {
     ...(name ? { name } : {}), ...(tab ? { tab } : {}), ...(argv ? { argv } : {}), ...(task ? { task } : {}),
     ...(c.background ? { focus: false } : {}),
   };
+  if (!c.branch && chat) {
+    const open = spaceFor(c.folder, spaces ?? [], c.machine || null);
+    const agent = argv ?? tile.taskArgv ?? null;
+    if (open && agent) return { kind: "tab", space: open, args: { machine: c.machine ?? "", argv: agent, ...(task ? { task } : {}), ...(tab ? { tab } : {}), ...(c.background ? { focus: false } : {}) } };
+  }
   if (!c.branch) return { kind: "space", args: { folder: c.folder, ...space }, touch: c.repoId ?? null };
 
   const branch = String(c.branch).trim();

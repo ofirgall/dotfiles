@@ -11,9 +11,9 @@
 import { chatKey, chatsOf, chatGroupsOf, isAutoGroup, autoGroupId, parseChatKey } from "./conversations-doc.js";
 import { RECENT_DAYS, sessionAccount } from "./fr.js";
 import { statusSummary, mostUrgent } from "./status.js";
-import { goneWorktree } from "./worktrees.js";
+import { goneWorktree, repoGroup } from "./worktrees.js";
 
-export { RECENT_DAYS };
+export { RECENT_DAYS, repoGroup };
 
 /** Closed conversations each "Show more" step reveals (clients add it to `more`); none show before the first. */
 export const PER_GROUP = 10;
@@ -87,6 +87,21 @@ const SEP = "\u0000";
  */
 
 /**
+ * The "Show less" row, after "Show N more": it hides every revealed closed conversation (clients set `more[cardId] = 0`).
+ * @typedef {object} LessRow
+ * @property {"less"} kind
+ * @property {string} id
+ * @property {string} machine
+ * @property {string} cardId
+ * @property {number} shown      closed conversations shown now
+ */
+
+/**
+ * Where a card's search looks: repo keys (`repoGroup(...).key`) and their display names, index for index.
+ * @typedef {{ repos: string[], names: string[] }} CardScope
+ */
+
+/**
  * @typedef {object} Card
  * @property {string} id            `<machine>\0<group id>`; `<machine>\0pinned` and `<machine>\0archived` for the two fixed cards
  * @property {string} machine
@@ -94,7 +109,8 @@ const SEP = "\u0000";
  * @property {string | null} group  the group id: `repo:<repo folder>` or `g-…`; null for pinned and archived
  * @property {string} title
  * @property {string | null} sub    the repo's folder for a repo card (to tell two repos of one name apart), else null
- * @property {(ChatRow | MoreRow)[]} rows  top to bottom, children right after their parent (`depth`), "Show more" last
+ * @property {(ChatRow | MoreRow | LessRow)[]} rows  top to bottom, children right after their parent (`depth`), then "Show more" and "Show less"
+ * @property {CardScope | null} scope  repo card: its repo; user group: the repos of all its chats (hidden ones too); pinned and archived: null
  * @property {boolean} folded       minimized (or Archived) and not opened: draw the header only
  * @property {boolean} minimized    the document's flag of the group
  * @property {boolean} offline
@@ -107,28 +123,6 @@ const SEP = "\u0000";
  * @property {Map<number, ChatRow>} index  ctrl+N number -> row
  * @property {{ name: string, online: boolean }[]} machines
  */
-
-/** A repo common dir or main checkout as the repo's folder: `<r>/.git` and a bare `<p>/.bare` stand for `<r>` / `<p>`. */
-const normaliseRepo = (p) => String(p ?? "").replace(/\/+$/, "").replace(/\/\.(?:git|bare)$/, "");
-const baseName = (p) => (String(p).split("/").filter(Boolean).pop() ?? "").replace(/\.git$/, "");
-
-/**
- * The repo a folder belongs to, for the automatic groups. `repoOf(folder)` (git: the common dir of a
- * folder that exists) decides when it answers; otherwise, for folders git cannot answer for, the path
- * rule: `<p>/.ez/<repo>/<branch>` is `<p>/<repo>`, `<repo>/.claude/worktrees/<x>` is `<repo>`, and any
- * other folder is its own repo (a folder that is not in a git repo is its own group). No folder: "".
- * @param {string | null | undefined} folder
- * @param {((folder: string) => string | null | undefined) | undefined} [repoOf]
- * @returns {Repo}
- */
-export function repoGroup(folder, repoOf) {
-  const f = String(folder ?? "").replace(/\/+$/, "");
-  if (!f) return { key: "", name: "No folder" };
-  let common = null;
-  try { common = repoOf ? repoOf(f) : null; } catch { common = null; }
-  const key = common ? normaliseRepo(common) : goneWorktree(f)?.repo ?? f;
-  return { key, name: baseName(key) || key };
-}
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const ts = (v) => { const t = Date.parse(v); return Number.isNaN(t) ? null : t; };
@@ -180,6 +174,37 @@ function gather(m, now) {
     c.doc = c.organisable ? doc.get(c.key) ?? null : null;
   }
   return chats;
+}
+
+/**
+ * The running chats of online machines in list order, as the cards draw them (beyond the ten that
+ * get a ctrl+N number too): what next/previous chat keys step through. Skips offline machines.
+ * @param {Card[]} cards  `build().cards`
+ * @returns {ChatRow[]}
+ */
+export function runningOrder(cards) {
+  const out = [];
+  for (const card of cards ?? []) for (const r of card.rows) if (r.kind === "chat" && r.running && !r.offline && r.terminal) out.push(r);
+  return out;
+}
+
+/**
+ * The next (`dir` 1) or previous (`dir` -1) entry of `order`, wrapping. Nothing focused (null, or not in
+ * the list): next is the first, previous the last. `same(a, b)` compares entries (default `===`);
+ * `focused` is an entry or whatever `same` accepts. An empty list gives null.
+ * @template T
+ * @param {T[]} order
+ * @param {any} focused
+ * @param {number} dir  1 or -1
+ * @param {(a: T, b: any) => boolean} [same]
+ * @returns {T | null}
+ */
+export function stepChats(order, focused, dir, same = (a, b) => a === b) {
+  const n = order?.length ?? 0;
+  if (!n) return null;
+  const at = focused == null ? -1 : order.findIndex((e) => same(e, focused));
+  if (at < 0) return dir < 0 ? order[n - 1] : order[0];
+  return order[(at + (dir < 0 ? -1 : 1) + n) % n];
 }
 
 /**
@@ -329,6 +354,17 @@ function buildMachine(m, { now, days, open, moreOf }) {
     const running = chats.filter((r) => r.running);
     return { running: running.length, closed: chats.length - running.length, total: chats.length, status: statusSummary(running.map((r) => ({ status: r.status }))) };
   };
+  // Search scope: a repo card is its repo; a user group the distinct repos of all its chats (hidden ones too).
+  const scopeOf = (card, total) => {
+    let repos = [];
+    if (card.kind === "repo") repos = [{ key: card.sub, name: card.title }];
+    else if (card.kind === "group") {
+      const seen = new Map();
+      for (const r of total) if (r.kind === "chat" && r.repo?.key && !seen.has(r.repo.key)) seen.set(r.repo.key, r.repo);
+      repos = [...seen.values()];
+    }
+    return repos.length ? { repos: repos.map((r) => r.key), names: repos.map((r) => r.name) } : null;
+  };
   const finish = (card, { limit = false } = {}) => {
     const total = card.rows;
     if (limit) {
@@ -340,7 +376,11 @@ function buildMachine(m, { now, days, open, moreOf }) {
       const hidden = shown.filter((s) => !s).length;
       card.rows = total.filter((_, i) => shown[i]);
       if (hidden) card.rows.push({ kind: "more", id: `${card.id}${SEP}more`, machine, cardId: card.id, hidden });
+      // "Show less" while closed chats are revealed (a closed chat shown beyond the running ones)
+      const revealed = card.rows.filter((r) => r.kind === "chat" && !r.running).length;
+      if (cap > 0 && revealed > 0) card.rows.push({ kind: "less", id: `${card.id}${SEP}less`, machine, cardId: card.id, shown: revealed });
     }
+    card.scope = scopeOf(card, total);
     delete card.up;
     card.counts = counts(total);
     card.offline = !online;
