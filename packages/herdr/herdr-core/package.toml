@@ -14,7 +14,7 @@ requires = ["git", "rustup", "herdr-zig"]
 url    = "git@github.com:ofirgall/herdr-core.git"
 dst    = "~/workspace/personal/herdr-core"
 branch = "master"
-min_rev = "fdcc1aa"
+min_rev = "0659e83"
 pin_on_commit = true
 build  = '''
 git submodule update --init --depth 1

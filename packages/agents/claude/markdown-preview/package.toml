@@ -9,5 +9,5 @@ requires = ["claude", "agents-bridge"]
 plugin        = "markdown-preview"
 marketplace   = "claude-markdown-viewer"
 source        = { github = "ofirgall/claude-markdown-viewer" }
-min_rev       = "ca622d1"
+min_rev       = "2b7be00"
 pin_on_commit = true

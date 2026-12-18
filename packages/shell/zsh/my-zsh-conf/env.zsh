@@ -60,6 +60,7 @@ if type kv &> /dev/null; then
 	# web composer through agents-bridge; everything else keeps EDITOR=kv. Documented in
 	# https://github.com/ofirgall/claude-markdown-viewer#ctrl-g-in-a-koalavim-pane-beside-the-agent
 	claude() { EDITOR='kv --edit-prompt' VISUAL='kv --edit-prompt' command claude "$@"; }
+	cswap() { EDITOR='kv --edit-prompt' VISUAL='kv --edit-prompt' command cswap "$@"; }
 	codex() { EDITOR='kv --edit-prompt' VISUAL='kv --edit-prompt' command codex "$@"; }
 fi
 
