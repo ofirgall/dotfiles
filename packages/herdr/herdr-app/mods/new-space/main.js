@@ -8,6 +8,9 @@
 // start from: folder (chosen, first card), tile (a tile key: "default", "terminal", an agent's),
 // text (the search), branch (switch on, with that name), task, name, tab, background, and
 // create: true to make it at once with those choices, as the worktree dialog does with a branch.
+// mode: "chat" (tree-sidebar's New chat): titled "New chat", the message first and focused, agent tiles
+// only, and Create puts the agent in a new tab of the open space for the folder (a new space when none is
+// open; the branch switch still makes a worktree and its space). Start it with folder and machine.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle, Scrollbar } from "gpui-base";
 import {
@@ -18,7 +21,7 @@ import {
   repoArgs, workspaceArgs, branchArgs, touchArgs, parseRepos, parseWorkspace, parseBranches, parseError, ezError, madePath, basename,
 } from "./agent-model/ez.js";
 import {
-  mergeProjects, workspaceCards, rank, tiles, keepTile, branchError, suggestBranch, spaceAt, plan, typedPath, tilde, inside, moveCard,
+  mergeProjects, workspaceCards, rank, tiles, agentTiles, keepTile, branchError, suggestBranch, spaceAt, plan, typedPath, tilde, inside, moveCard,
 } from "./agent-model/new-space.js";
 import { makeTools } from "./agent-model/tools.js";
 
@@ -66,6 +69,7 @@ export default class NewSpace extends View {
   init(_props, cx) {
     const p = props() ?? {};
     this.overlay = p.overlay ?? null;
+    this.chat = p.mode === "chat";
     this.machine = p.machine === undefined ? (spaces().find((s) => s.active)?.machine ?? null) : p.machine || null;
     this.onNewSpace = "";
     this.shell = "zsh";
@@ -95,8 +99,9 @@ export default class NewSpace extends View {
     this.branch = InputState.new({ placeholder: "new-branch-name" });
     this.branch.on("change", (_e, cx) => { this.error = ""; cx.notify(); });
     this.branch.on("submit", (_e, cx) => this.create(cx));
-    this.task = TextareaState.new({ placeholder: "What should it do? (optional)", rows: 2 });
+    this.task = TextareaState.new({ placeholder: this.chat ? "What should it do?" : "What should it do? (optional)", rows: this.chat ? 3 : 2 });
     this.task.on("change", (_e, cx) => { this.error = ""; cx.notify(); });
+    if (this.chat) this.task.on("submit", (_e, cx) => this.create(cx));
     this.taskFocused = false;
     this.task.on("focus", () => { this.taskFocused = true; });
     this.task.on("blur", () => { this.taskFocused = false; });
@@ -104,9 +109,10 @@ export default class NewSpace extends View {
     this.name.on("submit", (_e, cx) => this.create(cx));
     this.tab = InputState.new({ placeholder: "First tab's name (optional)" });
     this.tab.on("submit", (_e, cx) => this.create(cx));
-    this.search.focus();
+    const first = this.chat ? this.task : this.search; // chat mode starts in the message box
+    first.focus();
     this.handle.focus();
-    cx.timer.after(150, () => this.search.focus());
+    cx.timer.after(150, () => first.focus());
     const pre = props() ?? {};
     if (typeof pre.folder === "string" && pre.folder.startsWith("/")) {
       const path = pre.folder.length > 1 ? pre.folder.replace(/\/+$/, "") : pre.folder;
@@ -288,7 +294,22 @@ export default class NewSpace extends View {
   }
 
   tileList() {
-    return tiles(this.onNewSpace, this.agentList ?? [], this.machine, this.shell);
+    const all = tiles(this.onNewSpace, this.agentList ?? [], this.machine, this.shell);
+    return this.chat ? agentTiles(all) : all;
+  }
+
+  // The open spaces on this machine for plan()'s chat mode: { id, folder, machine }.
+  chatSpaces() {
+    return this.places().map((x) => ({ id: x.id, folder: x.path, machine: this.machine }));
+  }
+
+  // Where Create will put the chat: "New tab in <space>" or "New space" (a branch always makes a space).
+  openHint(card, tile) {
+    if (!card || !tile) return "";
+    const p = plan({ tile, folder: card.path, machine: this.machine, branch: null }, { chat: true, spaces: this.chatSpaces() });
+    if (this.branchOn || p.kind !== "tab") return "Opens as: New space";
+    const name = spaces().find((x) => x.id === p.space)?.name;
+    return `Opens as: New tab in ${name || "the open space"}`;
   }
 
   tile() {
@@ -422,7 +443,8 @@ export default class NewSpace extends View {
       branch: this.branchOn ? branchName : null, repo, existing, repoId: card.repo,
     };
     if (this.branchOn && !git) return this.fail("This folder is not in a git repository, so it can't have a branch.", cx);
-    this.go(plan(choice, { connected, ez: !!m.ez }), cx);
+    this.createFolder = card.path;
+    this.go(plan(choice, { connected, ez: !!m.ez, ...(this.chat ? { chat: true, spaces: this.chatSpaces() } : {}) }), cx);
   }
 
   fail(error, cx) {
@@ -436,6 +458,12 @@ export default class NewSpace extends View {
     if (p.kind === "space") {
       if (p.touch && this.m.ez) this.ez(touchArgs(p.touch)).catch(() => null); // started now, not awaited
       run("space.new", p.args);
+      return this.dismiss();
+    }
+    if (p.kind === "tab") {
+      // chat mode: the agent as a new tab of the open space (tab.new takes the tab's name as `name`)
+      const { argv, task, tab, focus } = p.args;
+      run("tab.new", { space: p.space, folder: this.createFolder, argv, ...(task ? { task } : {}), ...(tab ? { name: tab } : {}), focus: focus !== false });
       return this.dismiss();
     }
     if (p.kind === "select") {
@@ -546,7 +574,7 @@ export default class NewSpace extends View {
       .on_click(() => { openOverlay({ mod: "machine-add", kind: "dialog", width: 560 }); this.dismiss(); })
       .child(svg(`${W}/plus.svg`).size(12));
     return h_flex().flex_none().h(32).gap(6).items_center()
-      .child(div().flex_1().text_size(16).font_weight(600).text_color(t.foreground).child("New space"))
+      .child(div().flex_1().text_size(16).font_weight(600).text_color(t.foreground).child(this.chat ? "New chat" : "New space"))
       .when(remotes.length > 0, (el) => el.child(chip(null, "This computer", "monitor")).children(remotes.map((r) => chip(r, r, "server"))))
       .child(addMachine)
       .child(div().id("ns-close").flex_none().ml(6).size(32).flex().items_center().justify_center().rounded(6).text_size(15).text_color(t.muted)
@@ -575,12 +603,12 @@ export default class NewSpace extends View {
     const enabled = !!tile?.takesTask;
     const reason = tile?.key === "terminal" ? "A terminal takes no first message: it's a plain shell."
       : `${tile?.name ?? "This"} runs a command line, which can't take a first message. Pick an agent to give it one.`;
-    return div().id("ns-task").flex_none().h(52).px(10).py(6).rounded(8).border_1().border_color(enabled ? t.input ?? t.border : alpha(t.border, 0.6))
+    return div().id("ns-task").flex_none().h(this.chat ? 76 : 52).px(10).py(6).rounded(8).border_1().border_color(enabled ? t.input ?? t.border : alpha(t.border, 0.6))
       .bg(enabled ? t.background : alpha(t.foreground, 0.02))
       .tooltip(enabled ? `The first thing ${tile.name} is told to do. Leave it empty to start it idle.` : reason)
       .child(enabled
         ? Textarea.new(this.task).size_full().text_size(12.5).text_color(t.foreground)
-        : div().text_size(12.5).text_color(alpha(t.dim, 0.7)).child("What should it do? (optional)"));
+        : div().text_size(12.5).text_color(alpha(t.dim, 0.7)).child(this.chat ? "What should it do?" : "What should it do? (optional)"));
   }
 
   renderCard(L, card, on, i) {
@@ -699,15 +727,16 @@ export default class NewSpace extends View {
     const tile = this.tile();
     const wrapRows = Math.ceil(tileList.length / 6);
     // The card list takes what the rest leaves.
-    let rows = 3 - (wrapRows - 1) - (this.more ? 1 : 0) - (this.error ? 1 : 0);
+    let rows = 3 - (wrapRows - 1) - (this.more ? 1 : 0) - (this.error ? 1 : 0) - (this.chat ? 1 : 0);
     if (branchOn) rows = 1;
     rows = Math.max(1, rows);
     const shownList = branchOn ? [card] : list;
     const value = this.branch.value().trim();
     const known = branchOn ? (m.branches[git.main] ?? []).find((b) => b.name === value) : null;
     const where = this.machine ? `Where on ${this.machine}?` : "Where?";
-    const createLabel = branchOn ? (known?.checkout ? "Open branch in a space" : "Create branch and space") : "Create space";
-    const canCreate = !!card && !this.busy && !(branchOn && branchError(value));
+    const createLabel = this.chat && !branchOn ? "Create chat" : branchOn ? (known?.checkout ? "Open branch in a space" : "Create branch and space") : "Create space";
+    const canCreate = !!card && !this.busy && !(branchOn && branchError(value)) && !(this.chat && !tile);
+    const hint = this.chat ? (tile ? this.openHint(card, tile) : "No agent is installed here: install one to start a chat.") : "";
     const note = m.repos === null ? "Loading your projects…" : m.ez === false ? `${m.ezHint ?? "ez is not installed here."} Showing open and recent spaces.` : this.agentsFailed ? "Could not check installed agents." : "";
 
     return v_flex().id("new-space").track_focus(this.handle).size_full().min_h(0).px(20).py(16).gap(10).bg(t.popover).text_size(13)
@@ -718,6 +747,7 @@ export default class NewSpace extends View {
         if (k === "escape") return this.dismiss();
         if (this.busy) return;
         if (k === "enter" && !this.taskFocused && !ev.modifiers.shift) this.create(cx);
+        else if (k === "enter" && this.chat && (cmd || ctrl)) this.create(cx);
         else if (k === "down" || (ctrl && k === "n")) this.move(1, cx);
         else if (k === "up" || (ctrl && k === "p")) this.move(-1, cx);
         else if (k === "tab") this.cycleTile(ev.modifiers.shift ? -1 : 1, cx);
@@ -727,10 +757,10 @@ export default class NewSpace extends View {
         cx.stop_propagation();
       })
       .child(this.renderHeader(L, remotes))
-      .child(this.step(L, 1, "What do you want to run?"))
-      .child(this.renderTiles(L, tileList, tile))
-      .child(this.renderTask(L, tile))
-      .child(this.step(L, 2, where))
+      .when(this.chat, (el) => el.child(this.step(L, 1, "What should it do?")).child(this.renderTask(L, tile))
+        .child(this.step(L, 2, "Which agent?")).child(this.renderTiles(L, tileList, tile)).child(this.step(L, 3, where)))
+      .when(!this.chat, (el) => el.child(this.step(L, 1, "What do you want to run?")).child(this.renderTiles(L, tileList, tile))
+        .child(this.renderTask(L, tile)).child(this.step(L, 2, where)))
       .child(h_flex().flex_none().gap(8)
         .child(h_flex().id("ns-search").flex_1().h(36).px(10).gap(8).items_center().rounded(8).border_1().border_color(L.edge).bg(t.background)
           .tooltip("Type to filter the projects by name or folder, or paste a folder's path")
@@ -751,7 +781,7 @@ export default class NewSpace extends View {
           .on_click((_e, cx) => { if (this.busy) return; this.more = !this.more; cx.notify(); })
           .child(svg(`${W}/chevron-${this.more ? "down" : "right"}.svg`).size(11).text_color(t.muted))
           .child(div().text_size(12.5).text_color(t.foreground).child("More options")))
-        .child(div().flex_1().min_w(0).truncate().text_right().text_size(11).text_color(t.dim).child(note)))
+        .child(div().flex_1().min_w(0).truncate().text_right().text_size(11).text_color(t.dim).child([hint, note].filter(Boolean).join(" · "))))
       .when(this.more, (el) => el.child(this.renderMore(L, card)))
       .when(Boolean(this.error), (el) => el.child(h_flex().flex_none().min_h(30).px(10).py(5).gap(8).items_center().rounded(6).bg(alpha(t.blocked, 0.12)).border_1().border_color(alpha(t.blocked, 0.4))
         .child(div().flex_none().text_color(t.blocked).child("⚠")).child(div().flex_1().min_w(0).text_size(12).text_color(t.blocked).child(this.error))))

@@ -3,6 +3,9 @@
 //  - type to search (fr's keywords work: agent:, dir:, date:, -term);
 //  - ctrl-o / ctrl-shift-o cycle the Claude account, tab / shift-tab the agent;
 //  - ↑/↓ (ctrl-p/ctrl-n) move, the preview is fr's own snippet for the selected row;
+//  - props.scope ({ repos, names }, from a Chats card's search button) and props.machine: the search is limited to
+//    that card, on its machine, with no date limit (scope-search.js); the scope shows as a chip, removed by its × or by
+//    backspace in an empty box, and the search then covers every session again.
 //  - Enter: a session a terminal already runs is shown there; anything else opens in a new
 //    space in its folder, a Claude session under kv the way it ran (see plan() in model.js).
 import { View, div, svg, image } from "gpui-kit";
@@ -10,6 +13,8 @@ import { v_flex, h_flex, InputState, Input, ScrollHandle, VirtualListScrollHandl
 import { run, exec, home, theme, props, closeOverlay, terminals, readTextFile, notify } from "herdr";
 import { searchArgs, refreshArgs, allArgs, parseSessions, parseTotal, facets, sessionAccount, cycle, ago, tilde, turns, terms, hits, shortDirectories, AGENT_COLOR, AGENT_ICON } from "./agent-model/fr.js";
 import { parseModes, runningTerminal, plan } from "./agent-model/resume.js";
+import { scopeQueries } from "./agent-model/fr.js";
+import { scopedSearch, GIT_COMMON } from "./scope-search.js";
 import { makeTools } from "./agent-model/tools.js";
 
 const ROW = 46;
@@ -26,23 +31,28 @@ const rowKey = (s) => `${s.agent}:${s.id}`;
 const tools = makeTools({ exec, home: (on) => (on ? undefined : home()) });
 // Runs fr. Without a usable fr it throws the install hint (callers show it as their error); a
 // start that fails asks tools to look again.
-async function fr(args, opts) {
-  const found = await tools.get("fr");
+async function fr(args, opts, on) {
+  const found = await tools.get("fr", on);
   if (found.state !== "available") throw new Error(found.hint ?? "fr is not available.");
-  const r = await exec(found.path, args, opts);
-  if (r.code === 127) tools.invalidate("fr");
+  const r = await exec(found.path, args, on ? { ...opts, on } : opts);
+  if (r.code === 127) tools.invalidate("fr", on);
   return r;
 }
 
 export default class Resume extends View {
   init(_props, cx) {
-    this.overlay = props()?.overlay ?? null;
+    const p = props() ?? {};
+    this.overlay = p.overlay ?? null;
+    // The card's search: its scope and machine ("" or absent: this computer).
+    this.scope = p.scope?.repos?.length ? p.scope : null;
+    this.machine = p.machine || null;
+    this.repos = new Map(); // folder -> git common dir, for the scope filter
     this.text = "";
     this.account = null;
     this.agent = null;
-    this.sessions = cache.sessions;
+    this.sessions = this.scope ? [] : cache.sessions;
     this.facets = cache.facets;
-    this.total = cache.total;
+    this.total = this.scope ? null : cache.total;
     this.at = 0;
     this.seq = 0;
     this.loading = true;
@@ -52,7 +62,7 @@ export default class Resume extends View {
     this.list = VirtualListScrollHandle.new();
     this.pane = ScrollHandle.new();
     this.handle = cx.focus_handle();
-    this.input = InputState.new({ placeholder: "Search sessions…  (agent:codex  dir:api  date:<2d  -term)" });
+    this.input = InputState.new({ placeholder: this.scope ? "Search these chats…" : "Search sessions…  (agent:codex  dir:api  date:<2d  -term)" });
     this.input.on("change", (_e, cx) => {
       this.text = this.input.value();
       this.search(cx, DEBOUNCE);
@@ -64,7 +74,7 @@ export default class Resume extends View {
     this.loadFacets(cx);
     // Serve the index as it is first, then scan for new sessions once and search again.
     cx.spawn(async (cx) => {
-      const r = await fr(refreshArgs(), { timeout: 60000 }).catch(() => null);
+      const r = await fr(refreshArgs(), { timeout: 60000 }, this.machine).catch(() => null);
       if (r?.code === 0) {
         this.previews.clear();
         this.done?.clear();
@@ -77,7 +87,7 @@ export default class Resume extends View {
   // The chips: every account and agent fr has a session of, not just those ranked on top.
   loadFacets(cx) {
     cx.spawn(async (cx) => {
-      const r = await fr(allArgs(), { timeout: 20000 }).catch(() => null);
+      const r = await fr(allArgs(), { timeout: 20000 }, this.machine).catch(() => null);
       if (r?.code !== 0) return;
       cache.facets = this.facets = facets(parseSessions(r.stdout));
       cx.notify();
@@ -85,7 +95,7 @@ export default class Resume extends View {
   }
 
   key() {
-    return `${this.text}\u0000${this.account ?? ""}\u0000${this.agent ?? ""}`;
+    return `${this.text}\u0000${this.account ?? ""}\u0000${this.agent ?? ""}${this.scope ? `\u0000${this.scope.repos.join(",")}` : ""}`;
   }
 
   // Searches after `delay` ms unless another search starts first; only the newest answer lands.
@@ -94,9 +104,10 @@ export default class Resume extends View {
     const args = searchArgs(this.text, { account: this.account, agent: this.agent });
     const go = async (cx) => {
       if (seq !== this.seq) return;
+      if (this.scope) return this.searchScope(cx, seq);
       // The top row's preview is fetched alongside the list, not after it.
       this.fetchPreview(cx, 0);
-      const r = await fr(args, { timeout: 20000 }).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
+      const r = await fr(args, { timeout: 20000 }, this.machine).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) }));
       if (seq !== this.seq) return;
       this.loading = false;
       this.error = r.code === 0 ? null : (r.stderr || r.stdout || `fr exited ${r.code}`).trim().split("\n").pop();
@@ -112,13 +123,57 @@ export default class Resume extends View {
     else cx.spawn(go);
   }
 
+  // The scoped search: one fr per repo on the card's machine, merged and filtered (scope-search.js).
+  async searchScope(cx, seq) {
+    const on = this.machine;
+    const scope = this.scope;
+    const r = await scopedSearch({
+      scope, text: this.text, opts: { account: this.account, agent: this.agent }, repos: this.repos,
+      run: (args) => fr(args, { timeout: 20000 }, on).catch((e) => ({ code: 1, stderr: String(e?.message ?? e) })),
+      git: (dir) => exec("git", GIT_COMMON, { cwd: dir, on: on ?? undefined, timeout: 8000 }).then((x) => (x.code === 0 ? x.stdout.trim() || null : null), () => null),
+    });
+    if (seq !== this.seq || scope !== this.scope) return;
+    this.loading = false;
+    this.error = r.error;
+    this.sessions = r.sessions;
+    this.total = r.error ? null : r.total;
+    this.at = 0;
+    this.list.scroll_to_item(0);
+    this.loadPreview(cx);
+    cx.notify();
+  }
+
+  // The chip's text: the card's repos by name, "+N" for those the search does not cover (scopeQueries' extra).
+  scopeLabel() {
+    const { extra } = scopeQueries(this.scope, "");
+    const names = this.scope.names?.length ? this.scope.names : this.scope.repos.map((r) => r.split("/").filter(Boolean).pop() ?? r);
+    const used = names.slice(0, names.length - (extra?.repos.length ?? 0));
+    return `${used.join(", ")}${extra ? ` +${extra.repos.length}` : ""}`;
+  }
+
+  removeScope(cx) {
+    if (!this.scope) return;
+    this.scope = null;
+    this.previews.clear();
+    this.done?.clear();
+    this.preview = null;
+    this.input.focus();
+    this.search(cx, 0);
+    cx.notify();
+  }
+
   // The preview of row `at` under the current query: fr's snippet for that row alone. Kept by
   // query and row, so a fetch started before the list arrived is the one the list then uses.
   fetchPreview(cx, at) {
     const key = `${this.key()}\u0000${at}`;
     if (this.previews.has(key)) return this.previews.get(key);
-    const args = searchArgs(this.text, { account: this.account, agent: this.agent, offset: at, limit: 1, snippet: true });
-    const p = fr(args, { timeout: 20000 })
+    // A scoped list is merged from several searches: its rows are fetched by id.
+    const row = this.scope ? this.sessions[at] : null;
+    if (this.scope && !row) return Promise.resolve({ id: null, turns: [] });
+    const args = this.scope
+      ? searchArgs(`id:${row.id}`, { limit: 1, snippet: true })
+      : searchArgs(this.text, { account: this.account, agent: this.agent, offset: at, limit: 1, snippet: true });
+    const p = fr(args, { timeout: 20000 }, this.machine)
       .catch(() => null)
       .then((r) => {
         const got = parseSessions(r?.stdout ?? "")[0];
@@ -178,14 +233,17 @@ export default class Resume extends View {
     if (!s) return;
     cx.spawn(async () => {
       const [tsv, dir] = await Promise.all([
-        readTextFile(`${home()}/.local/state/herdr-app/claude-sessions.tsv`).catch(() => null),
-        s.directory ? exec("test", ["-d", s.directory]).catch(() => ({ code: 1 })) : { code: 1 },
+        this.machine
+          ? exec("sh", ["-c", 'cat "${XDG_STATE_HOME:-$HOME/.local/state}/herdr-app/claude-sessions.tsv" 2>/dev/null'], { on: this.machine, timeout: 5000 }).then((x) => x?.stdout ?? null, () => null)
+          : readTextFile(`${home()}/.local/state/herdr-app/claude-sessions.tsv`).catch(() => null),
+        s.directory ? exec("test", ["-d", s.directory], this.machine ? { on: this.machine } : undefined).catch(() => ({ code: 1 })) : { code: 1 },
       ]);
-      const p = plan(s, { terminals: terminals(), modes: parseModes(tsv), folderExists: () => dir.code === 0, home: home() });
+      const env = this.machine ? await tools.machine(this.machine).catch(() => null) : null;
+      const p = plan(s, { terminals: terminals(), modes: parseModes(tsv), folderExists: () => dir.code === 0, home: this.machine ? env?.home ?? "" : home(), machine: this.machine });
       if (!p) return notify({ title: "Resume", body: `fr has no resume command for ${s.agent}`, level: "error" });
       this.dismiss();
       if (p.focus) run("agent.focus", { terminal: p.focus });
-      else run("space.new", { folder: p.folder, argv: p.argv });
+      else run("space.new", { folder: p.folder, argv: p.argv, ...(this.machine ? { machine: this.machine } : {}) });
     });
   }
 
@@ -203,6 +261,15 @@ export default class Resume extends View {
       .hover((s) => s.text_color(t.foreground))
       .on_click(onClick)
       .child(label);
+  }
+
+  // The scope as a chip in the search box: the card's repo names (+N for ones not searched) and a × that removes it.
+  scopeChip(t) {
+    return h_flex().id("res-scope").flex_none().max_w(260).h(22).pl(8).pr(2).gap(4).items_center().rounded(5).bg(t.hover)
+      .tooltip("Searching only this card's chats, any age. Backspace in an empty box (or ×) searches everything")
+      .child(div().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(this.scopeLabel()))
+      .child(div().id("res-scope-x").flex_none().size(18).flex().items_center().justify_center().rounded(4).text_size(11).text_color(t.dim).cursor_pointer()
+        .hover((s) => s.bg(t.border).text_color(t.foreground)).on_click((_e, cx) => this.removeScope(cx)).child("✕"));
   }
 
   // The rows' directory names, worked out once per list: a name depends on every row's directory.
@@ -322,7 +389,8 @@ export default class Resume extends View {
             this.text = "";
             this.search(cx, 0);
           } else return this.dismiss();
-        } else if (k === "down" || (ctrl && k === "n")) this.move(1, cx);
+        } else if (k === "backspace" && this.scope && !this.text && !this.input.value()) this.removeScope(cx);
+        else if (k === "down" || (ctrl && k === "n")) this.move(1, cx);
         else if (k === "up" || (ctrl && k === "p")) this.move(-1, cx);
         else if (k === "pagedown") this.move(10, cx);
         else if (k === "pageup") this.move(-10, cx);
@@ -352,6 +420,7 @@ export default class Resume extends View {
       .child(
         h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
           .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
+          .when(Boolean(this.scope), (el) => el.child(this.scopeChip(t)))
           .child(Input.new(this.input).flex_1().h_full().text_size(12.8).text_color(t.foreground)),
       )
       .child(
