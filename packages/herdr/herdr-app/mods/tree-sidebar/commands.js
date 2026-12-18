@@ -1,6 +1,7 @@
 // Mod commands (keys.json "tree-sidebar.<name>") turned into actions. Pure.
 import { agentKey, spaceKey } from "./tree.js";
 import { groupOf } from "./agent-model/space-meta.js";
+import { stepChats } from "./agent-model/conversations.js";
 import { agentNumbers, currentEntry, entries, moveAction, spaceForJump, step, visibleAgents } from "./numbering.js";
 
 const SIMPLE = new Set([
@@ -21,13 +22,15 @@ export function parseCommand(str) {
   return SIMPLE.has(s) ? { type: s } : null;
 }
 
+const STEP_KEYS = new Set(["next-agent", "prev-agent", "next-entry", "prev-entry"]);
+
 const select = (e) => (e.kind === "space"
   ? [{ run: ["space.select", { id: e.id }] }, { reveal: spaceKey(e.id) }]
   : [{ run: ["agent.focus", { terminal: e.address }] }, { reveal: agentKey(e.address) }]);
 
 /**
  * planCommand(cmd, model) -> Action[]
- * model = { tree, skip: Set|array of space ids, focused?: { agent, space }, jumpTree?: the tree with
+ * model = { tree, chats?: { order, focused } (Chats mode: the four next/previous keys step these running chat rows), skip: Set|array of space ids, focused?: { agent, space }, jumpTree?: the tree with
  *          group nodes, as drawn, that space numbers are counted over (default: tree), meta?: the
  *          space-meta doc (the group commands read the focused space's group from it) }
  * Action = { run: [name, args] } | { peekGroup: groupId } | { newGroup: machine|null } | { moveSpaceToGroup: spaceId }
@@ -35,7 +38,14 @@ const select = (e) => (e.kind === "space"
  *        | { toggleHistory: address } | { reveal: rowKey }
  */
 export function planCommand(cmd, model) {
-  if (!cmd || !model || !Array.isArray(model.tree)) return [];
+  if (!cmd || !model) return [];
+  // Chats mode (`model.chats` = { order: running chat rows in list order, focused: the focused terminal | null }): the four
+  // next/previous keys step the chats, wrapping; the spaces tree is not on screen.
+  if (model.chats && STEP_KEYS.has(cmd.type)) {
+    const row = stepChats(model.chats.order, model.chats.focused, cmd.type.startsWith("next") ? 1 : -1, (r, t) => r.terminal === t);
+    return row ? [{ run: ["agent.focus", { terminal: row.terminal }] }, { reveal: `chat:${row.id}` }] : [];
+  }
+  if (!Array.isArray(model.tree)) return [];
   const { tree, skip, focused } = model;
   const list = entries(tree);
   const current = currentEntry(tree, focused);

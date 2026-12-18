@@ -1508,7 +1508,7 @@ export default class TreeSidebar extends View {
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
-    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta })) {
+    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta, chats: this.chatsMode() ? this.chatStepModel() : null })) {
       if (action.run) run(action.run[0], action.run[1]);
       else if (action.peekGroup) this.peekGroup(action.peekGroup, cx);
       else if ("newGroup" in action) this.newGroup(action.newGroup);

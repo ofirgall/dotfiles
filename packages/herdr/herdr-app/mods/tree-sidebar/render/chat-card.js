@@ -1,7 +1,7 @@
 // Chats mode drawing (cards style): a card per group in the look of a space card (render/cards.js),
 // its header band with the name, a kind tag, status dots or the folded counts, + and a fold chevron;
 // chat rows as one-line rows with the ctrl+N number, a status mark (filled when running, hollow when
-// closed) and the title; forks and nested chats on elbows; a "Show N more" row. The hover card of a
+// closed) and the title; forks and nested chats on elbows; a "Show N more" row and, while closed chats are revealed, a "Show less" row; repo and user-group headers have a search button. The hover card of a
 // row (chatPeek) is the space card's popup with the chat's facts and its actions.
 // gpui-kit only; main.js hands over the cards (agent-model/conversations.js build) and the handlers.
 
@@ -83,6 +83,16 @@ function moreRow(t, cfg, row, o) {
     .child(div().flex_none().text_color(alpha(cfg.colors.space_title || t.foreground, 0.6)).child(`Show ${row.hidden} more`));
 }
 
+/** "Show less": hides the revealed closed chats again (the model's `less` row), drawn as the "Show N more" row. */
+function lessRow(t, cfg, row, o) {
+  return h_flex().id(`chat-less-${dom(row.id)}`).h(22).px(6).gap(6).items_center().min_w(0).rounded(6)
+    .text_size(cfg.text_sizes.fold).text_color(t.dim).cursor_pointer()
+    .hover((s) => s.bg(alpha(t.foreground, 0.05)).text_color(t.foreground))
+    .on_mouse_down("left", stop).on_mouse_up("left", stop)
+    .on_click((e, cx) => { cx.stop_propagation(); o.less(row, cx); })
+    .child(div().flex_none().text_color(alpha(cfg.colors.space_title || t.foreground, 0.6)).child("Show less"));
+}
+
 // ---- hover card
 
 function peekBody(t, cfg, row, i) {
@@ -151,8 +161,8 @@ function chatPeek(t, cfg, row, trigger, { info, open, hover }) {
 
 /**
  * One card. ctx = { now, focusedTerminal, markOf(row) -> "nest" | "above" | "below" | null, fadedOf(row), litHeader(card) -> bool,
- *   headerOf(card) -> { toggle(cx), add(cx) | null, menu(cx), move(e, cx), leave(cx), up(e, cx) },
- *   row(row): { click, menu, down, up, move }, more(row, cx),
+ *   headerOf(card) -> { toggle(cx), add(cx) | null, search(cx) | null (cards with a scope), menu(cx), move(e, cx), leave(cx), up(e, cx) },
+ *   row(row): { click, menu, down, up, move }, more(row, cx), less(row, cx),
  *   peek: { isOpen(row), hover(row, part, hovered, cx), info(row) } | null }
  */
 export function chatCard(t, cfg, card, ctx) {
@@ -176,6 +186,10 @@ export function chatCard(t, cfg, card, ctx) {
     .child(div().flex_1())
     .when(card.folded, (el) => el.child(div().flex_initial().min_w(0).truncate().text_size(cfg.text_sizes.fold).text_color(t.dim).child(foldedText(card))))
     .when(!card.folded && card.counts.status.length > 0 && card.rows.length === 0, (el) => el.child(statusDots(t, cfg, card.counts.status)))
+    .when(Boolean(h.search) && Boolean(card.scope) && !card.offline, (el) => el.child(div().id(`chat-card-search-${dom(card.id)}`).flex_none().size(16).flex().items_center().justify_center().rounded(4)
+      .text_color(t.dim).cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
+      .tooltip(`Search chats in ${card.title}`).on_mouse_down("left", stop).on_mouse_up("left", stop)
+      .on_click((_e, cx) => { cx.stop_propagation(); h.search(cx); }).child(svg("mods/workspace-chrome/search.svg").size(11))))
     .when(Boolean(h.add) && !card.offline, (el) => el.child(div().id(`chat-card-add-${dom(card.id)}`).flex_none().size(16).flex().items_center().justify_center().rounded(4)
       .text_size(14).font_family(MONO).text_color(t.dim).cursor_pointer().hover((s) => s.bg(alpha(t.foreground, 0.08)).text_color(t.foreground))
       .tooltip(`New chat in ${card.title}`).on_mouse_down("left", stop).on_mouse_up("left", stop)
@@ -190,6 +204,7 @@ export function chatCard(t, cfg, card, ctx) {
     const last = rows.length - 1;
     out.child(v_flex().children(rows.map((row, i) => {
       if (row.kind === "more") return moreRow(t, cfg, row, ctx);
+      if (row.kind === "less") return lessRow(t, cfg, row, ctx);
       const el = chatRow(t, cfg, row, {
         focused: Boolean(row.terminal) && row.terminal === ctx.focusedTerminal && !row.offline,
         mark: ctx.markOf(row), faded: ctx.fadedOf(row), now: ctx.now, on: ctx.row(row),

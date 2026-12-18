@@ -218,7 +218,7 @@ survives a restart. `tree-sidebar.toggle-mode` switches it from the keyboard (`c
 The narrow rail always shows Spaces.
 
 Chats mode lists conversations, not spaces, from the shared model (`agent-model/conversations.js` `build()`):
-running agents joined to fr's closed sessions (last 14 days, 10 per group, "Show N more" goes further back)
+running agents joined to fr's closed sessions (last 14 days, behind "Show N more", 10 at a time; "Show less" folds them again)
 by the terminal's `session`. One card per machine group, drawn like a space card: Pinned (`pins`), a card per
 repo (`repo`), your groups (`mine`), Archived (`fr`), and the cards of a machine that is away greyed (`offline`).
 A header band has the name and kind tag; a folded card (minimized group, Archived) reads "2 running · 3 closed";
@@ -241,8 +241,24 @@ closed; forks and nested chats hang on elbows.
 - **Archive.** Writes the mark, then closes the pane (a tab's last pane closes the tab, a space's last tab the
   space); while the agent is working or blocked a dialog asks "Archive and close" first. A running chat always shows in
   its group even when marked archived, and resuming one clears the mark.
-- **+** in a card starts an agent in the card's repo (a group of several repos asks which folder); the header's +
-  does so in the focused chat's repo. The header's search opens the resume dialog (fr across machines).
+- **Show more / Show less.** A repo or group card starts with its closed chats hidden behind "Show N more"; each click
+  reveals 10 more (newest first). While any closed chat is revealed the card also ends with "Show less", which hides
+  them all again (the model's `less` row; the view sets `chatsMore[cardId]` to 0). Running chats always show.
+- **Card search.** Repo and user-group cards have a search button in their header (cards with a `scope`; Pinned and
+  Archived have none). It opens the resume dialog (`mods/resume`, props `{ scope, machine }`) limited to the card: a repo
+  card to its repo with its worktrees, a user group to the repos of its chats, on the card's machine and with no
+  14-day limit. The scope shows as a chip (repo names, `+N` for repos beyond the 8 searched) removed by its × or by
+  backspace in the empty box, after which the search covers everything. The header's search (no scope) is the same dialog
+  unscoped.
+- **New chat.** The header's + in Chats mode (`tree-sidebar.new-chat`) and a card's + open the New space dialog in
+  chat mode (`mods/new-space`, props `{ mode: "chat", folder, machine }`): titled "New chat", "What should it do?"
+  first and focused, agent tiles only. The folder is the focused chat's (header) or the card's repo (a group: its newest
+  chat's folder). Create puts the agent in a new tab of the open space for that folder, else a new space; the branch
+  switch still makes a worktree and its space. Spaces mode's + opens the plain New space dialog.
+- **Next / previous chat.** In Chats mode `next-agent` / `prev-agent` (`ctrl-.` / `ctrl-,`) and `next-entry` /
+  `prev-entry` focus the next or previous running chat of an online machine in list order (all of them, not only the
+  ten numbered), wrapping, and scroll it into view; with no running chat focused, next is the first and previous the
+  last. Spaces mode is unchanged.
 - **Data.** fr per machine once a minute while Chats is shown (a refresh, then `date:<14d`), the fork lineage and the
   `herdr.conversations` document (`docs/documents.md`) through that machine's core; the last answers are kept
   per machine for when it is away. Every write is a compare-and-set of the `conversations-doc.js` writers.
@@ -265,13 +281,13 @@ A mod command is `tree-sidebar.<name>`.
 | `ctrl-alt-1` ... `ctrl-alt-9`, `ctrl-alt-0` | `tree-sidebar.space-1` ... `space-9`, `space-0` (the tenth space), following the displayed jump numbers |
 | `ctrl-1` ... `ctrl-9`, `ctrl-0` | `tree-sidebar.agent-1` ... `agent-9`, `agent-0` (the numbered agents in the tree; in Chats mode the numbered running chats, see Chats) |
 | `cmd-shift-c` | `tree-sidebar.toggle-mode` (Spaces / Chats) |
-| `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped) |
+| `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped; in Chats mode the next / previous running chat, wrapping) |
 | `ctrl-alt-.` / `ctrl-alt-,` | `space.next` / `space.prev` |
 | `ctrl-shift-.` / `ctrl-shift-,` | `tree-sidebar.move-space-down` / `move-space-up` (the focused space and its worktree group, even from one of its agents) |
 | `alt-1` ... `alt-9` | `tab.select:1` ... `9` |
 | `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers; its agents lose their numbers too) |
 | `ctrl-b a` | `tree-sidebar.toggle-subagents` |
-| unbound | `next-entry`, `prev-entry` (step over spaces and agents), `move-up`, `move-down` (reorder), `toggle-history`, `new-group`, `move-space-to-group`, `toggle-group-collapse`, `toggle-group-minimize` |
+| unbound | `next-entry`, `prev-entry` (step over spaces and agents; in Chats mode the same as next / prev-agent), `move-up`, `move-down` (reorder), `toggle-history`, `new-group`, `move-space-to-group`, `toggle-group-collapse`, `toggle-group-minimize` |
 
 `ctrl-b` as a prefix is a two-keystroke binding, so a program in the terminal no longer receives a plain `ctrl-b`
 (tmux, readline). The shipped `ctrl-1..9` space jumps and `cmd-1..9` stay as in the defaults except `ctrl-1..9`,

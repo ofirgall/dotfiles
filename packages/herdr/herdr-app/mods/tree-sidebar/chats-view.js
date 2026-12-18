@@ -5,13 +5,13 @@
 
 import { div } from "gpui-kit";
 import { spaces, panes, agents, terminals, run, openOverlay, exec, shared, setShared, setAgentOrder, focused, notify, home } from "herdr";
-import { build } from "./agent-model/conversations.js";
+import { build, runningOrder } from "./agent-model/conversations.js";
 import * as cdoc from "./agent-model/conversations-doc.js";
 import { parseModes } from "./agent-model/resume.js";
 import { plan, branchRefsArgs, worktreePlan, worktreeArgs } from "./agent-model/resume.js";
 import { goneWorktree } from "./agent-model/worktrees.js";
 import { withWorktreeSpace } from "./agent-model/space-meta.js";
-import { LOCAL, onOf, terminalsOf, agentOrder, hoverFacts, actionsOf, needsConfirm } from "./chats-model.js";
+import { LOCAL, onOf, terminalsOf, agentOrder, hoverFacts, actionsOf, needsConfirm, newChatProps, cardSearchProps } from "./chats-model.js";
 import { makeChats } from "./chats-data.js";
 import { chatTargets, dropWrite } from "./chats-drag.js";
 import { makeDrag } from "./drag.js";
@@ -219,6 +219,7 @@ export const chatMethods = {
         menu: (_e, cx) => this.chatMenu(row, cx),
       }),
       more: (row, cx) => this.showMoreChats(row, cx),
+      less: (row, cx) => this.showLessChats(row, cx),
       peek: {
         isOpen: (row) => this.hover.shown === `chat:${row.id}`,
         hover: (row, part, hovered, cx) => { if (part === "row" && hovered) this.wantChatPeek(row, cx); this.hover.over(`chat:${row.id}`, part, hovered, cx); },
@@ -233,6 +234,7 @@ export const chatMethods = {
     return {
       toggle: (cx) => this.toggleChatCard(card, cx),
       add: card.kind === "pinned" || card.kind === "archived" ? null : (cx) => this.newChatIn(card, cx),
+      search: card.scope ? (cx) => this.searchCard(card, cx) : null,
       menu: (cx) => { this.closeCards(cx); openOverlay({ mod: "term-menu", kind: "popup", width: 220, height: 260, props: { tab: "chat-group", target: { id: card.id, machine: card.machine, kind: card.kind, name: card.title, minimized: card.minimized, group: card.group } } }); },
       move: (_e, cx) => { if (drag.hover({ kind: "header", id: card.id })) cx.notify(); },
       leave: (cx) => { if (drag.leave("header", card.id)) cx.notify(); },
@@ -263,6 +265,23 @@ export const chatMethods = {
       cx.spawn(async (cx) => { await Promise.all(this.chatMachines().filter((m) => m.online).map((m) => this.chatsData.refresh(m.name, { force: true }))); cx.notify(); });
     }
     cx.notify();
+  },
+
+  // "Show less": back to the running chats (the model's `less` row).
+  showLessChats(row, cx) {
+    this.chatsMore = { ...this.chatsMore, [row.cardId]: 0 };
+    cx.notify();
+  },
+
+  // A card's search button: the chat search (mods/resume) limited to the card (repo with worktrees, or a user group's repos).
+  searchCard(card, cx) {
+    this.closeCards(cx);
+    openOverlay({ mod: "resume", kind: "dialog", width: 0.9, height: 0.85, props: cardSearchProps(card) });
+  },
+
+  // What the next/previous chat keys step through (commands.js): the running chats of online machines in list order.
+  chatStepModel() {
+    return { order: runningOrder(this.chatBuilt?.cards ?? []), focused: focused()?.terminal ?? null };
   },
 
   // ---- drag and drop
@@ -537,20 +556,19 @@ export const chatMethods = {
   // ---- new chat
 
   // The card's +: a chat in its repo (a group spanning several repos asks which).
+  // A card's +: the New space dialog in chat mode (mods/new-space) on the card's repo: a repo card's own folder, a
+  // user group's most recent chat's folder.
   newChatIn(card, cx) {
-    const repos = new Map();
-    for (const r of card.rows) if (r.kind === "chat" && r.folder) repos.set(r.repo.key, r.folder);
-    const folders = card.kind === "repo" && card.sub ? [[card.sub, card.sub]] : [...repos];
-    if (folders.length === 1) this.startChatIn(card.machine, folders[0][1], cx);
-    else if (folders.length > 1) openOverlay({ mod: "term-menu", kind: "popup", width: 280, height: 260, props: { tab: "chat-folder", target: { machine: card.machine, folders: folders.map(([repo, folder]) => ({ repo, folder })) } } });
-    else { notify({ title: "New chat", body: `${card.title} has no folder yet`, level: "warning" }); }
+    const folder = card.kind === "repo" && card.sub ? card.sub : card.rows.find((r) => r.kind === "chat" && r.folder)?.folder;
+    if (!folder) { notify({ title: "New chat", body: `${card.title} has no folder yet`, level: "warning" }); return; }
+    this.closeCards(cx);
+    openOverlay({ mod: "new-space", kind: "dialog", width: 760, height: 600, props: newChatProps({ folder, machine: card.machine }) });
   },
 
-  // The header's +: the focused chat's repo.
+  // The header's + (sidebar-header runs tree-sidebar.new-chat) in Chats mode: the dialog on the focused chat's folder.
   newChatFocused(cx) {
     const f = shared("tree-sidebar.chat-focus");
-    if (f?.folder) this.startChatIn(f.machine, f.repo || f.folder, cx);
-    else run("space.new");
+    openOverlay({ mod: "new-space", kind: "dialog", width: 760, height: 600, props: newChatProps(f?.folder ? { folder: f.folder, machine: f.machine } : {}) });
   },
 
   // A new agent in `folder` on `machine`: a tab in its open space, else a new space (settings.json's on_new_space, as the space + does).

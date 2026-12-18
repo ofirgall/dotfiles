@@ -39,7 +39,7 @@ function toggleSidebar() {
 }
 
 // Spaces / Chats (tree-sidebar reads and keeps it: shared "tree-sidebar.mode"). In Chats mode the + starts a chat in
-// the focused chat's repo (tree-sidebar.new-chat) and the search opens the chat search (fr across machines, mods/resume).
+// the focused chat's folder in the New chat dialog (tree-sidebar.new-chat) and the search opens the chat search (fr across machines, mods/resume).
 const chatsMode = () => shared("tree-sidebar.mode") === "chats";
 const setMode = (mode) => setShared("tree-sidebar.mode", mode);
 
@@ -84,7 +84,7 @@ export default class SidebarHeader extends View {
       .when(window()?.platform === "macos" && !window()?.fullscreen && !window()?.buttons_hidden && !collapsed, el => el.pl(76))
       .when(!collapsed, el => el.child(h_flex().flex_1().min_w(0).gap(7).items_center().child(image("frame/welcome/herdr.png").size(16).rounded(4).flex_none()).child(div().min_w(0).truncate().font_semibold().text_color(t.foreground).child(NAME))))
       .when(!collapsed, el => el.child(this.modeSwitch(t)))
-      .when(!collapsed, el => el.child(this.button("space-new", chatsMode() ? "New chat in the focused chat's repo" : "New space… (⌘N makes one at once)", svg(`${ICONS}/plus.svg`).size(12), () => (chatsMode() ? run("tree-sidebar.new-chat") : newSpace()))))
+      .when(!collapsed, el => el.child(this.button("space-new", chatsMode() ? "New chat (starts in the focused chat's folder)" : "New space… (⌘N makes one at once)", svg(`${ICONS}/plus.svg`).size(12), () => (chatsMode() ? run("tree-sidebar.new-chat") : newSpace()))))
       .when(!collapsed, el => el.child(this.button("search", chatsMode() ? "Search chats" : "Search", svg(`${ICONS}/search.svg`).size(13), () => run("mod.open", { name: chatsMode() ? "resume" : "picker" }))))
       .when(!collapsed, el => el.child(this.button("keybinds", "Keybinds (Alt-F1)", svg(`${OWN}/icons/help.svg`).size(13), () => run("mod.open", { name: "keybinds" }))))
       .when(!collapsed, el => el.child(this.button("new-app", "Open another Herdr window on these terminals", svg(`${OWN}/icons/window-plus.svg`).size(13), openAnotherApp)))

@@ -8,6 +8,17 @@ export const onOf = (name) => (name === LOCAL ? null : name);
 /** The model name of an app machine (null: this computer). */
 export const nameOf = (machine) => machine ?? LOCAL;
 
+/**
+ * The props of the New space dialog in chat mode (mods/new-space `mode: "chat"`): the project preselected from `folder`
+ * (a focused chat's folder, or a card's repo) on `machine` (a model name; "" is this computer); neither: the dialog's own defaults.
+ */
+export function newChatProps({ folder, machine } = {}) {
+  return { mode: "chat", ...(folder ? { folder } : {}), ...(folder && machine !== undefined ? { machine: onOf(machine) ?? "" } : {}) };
+}
+
+/** The props of the chat search (mods/resume) opened from a card's search button: its scope and its machine ("" is this computer). */
+export const cardSearchProps = (card) => ({ scope: card.scope, machine: onOf(card.machine) ?? "" });
+
 /** The terminals of one machine: this computer's have a bare address, a remote's `<machine>/<id>`. */
 export const terminalsOf = (all, name) => all.filter((t) => (name === LOCAL ? !String(t.address).includes("/") : String(t.address).startsWith(`${name}/`)));
 
