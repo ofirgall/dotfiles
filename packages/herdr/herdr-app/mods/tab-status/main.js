@@ -405,10 +405,13 @@ export default class Tabs extends View {
     // A shell pill in a box that clips it: opening, the box goes from 0 wide (and clear) to the pill's width; closing,
     // back to 0. The box is the list's item, so the selected fill follows its width as it changes.
     const shellBox = (e) => {
-      const opening = this.entering.has(e.key), closed = e.leaving || opening, wd = this.shellW.get(e.key);
+      // A flex row, so the pill keeps its own width inside a narrower box (a block would squeeze it to the box's).
+      // Until the pill is measured, the box is left unsized (it opens without the grow).
+      const wd = this.shellW.get(e.key), sized = wd > 0;
+      const opening = this.entering.has(e.key) && sized, closed = e.leaving || opening;
       const policy = opening ? 0 : SLIDE;
-      const box = div().id(`box-${e.key}`).flex_none().overflow_hidden()
-        .when(closed, el => el.w(0).opacity(0)).when(!closed && wd != null, el => el.w(wd).opacity(1))
+      const box = h_flex().id(`box-${e.key}`).flex_none().overflow_hidden()
+        .when(closed, el => el.w(0).opacity(0)).when(!closed && sized, el => el.w(wd).opacity(1))
         .transition("width", policy).transition("opacity", policy)
         .child(shellPill(e.tab, e.n, e.leaving));
       return this.flip.item(box, "pills", e.key, (size, cx) => { if (drawnIds.indexOf(e.key) <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
