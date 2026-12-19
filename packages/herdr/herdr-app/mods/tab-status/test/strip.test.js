@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { pillPlan, foldedTabs, chatStatus } from "../strip.js";
+import { pillPlan, foldedTabs, chatStatus, shellShown, SHELLS } from "../strip.js";
 import { mostUrgent } from "../glyphs.js";
 
 const chats = [{ id: "a", terminal: "t1", title: "A" }, { id: "b", terminal: "t2", title: "B" }, { id: "c", terminal: "t3", title: "C" }];
@@ -23,6 +23,37 @@ describe("pillPlan", () => {
     expect(pillPlan({ mode: "chats", strip, focusedTerminal: "sh1", tabs, panes })).toBeNull();
     expect(pillPlan({ mode: "chats", strip, focusedTerminal: null, tabs, panes })).toBeNull();
     expect(pillPlan({ mode: "chats", strip: { ...strip, focus: "zz" }, focusedTerminal: "t2", tabs, panes })).toBeNull();
+  });
+});
+
+describe("pillPlan with a shell focused", () => {
+  test("the last strip stays, the shells pill selected", () => {
+    const p = pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh1", tabs, panes });
+    expect(p.chats.map((c) => c.id)).toEqual(["a", "b", "c"]);
+    expect(p.selected).toBe(SHELLS);
+    expect(p.shells.map((t) => t.id)).toEqual(["tab3"]);
+    expect(p.strip).toBe(strip);
+  });
+  test("a terminal in a chat's tab, or none of the last strip's chats in this space: the space's tabs", () => {
+    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh2", tabs, panes })).toBeNull();
+    const elsewhere = [{ tab: "x1", terminal: "sh9" }];
+    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh9", tabs: [{ id: "x1" }], panes: elsewhere })).toBeNull();
+    expect(pillPlan({ mode: "spaces", strip: null, last: strip, focusedTerminal: "sh1", tabs, panes })).toBeNull();
+  });
+  test("a live strip wins over the last one", () => {
+    const p = pillPlan({ mode: "chats", strip, last: { ...strip, chats: [chats[0]] }, focusedTerminal: "t2", tabs, panes });
+    expect(p.selected).toBe("b");
+    expect(p.strip).toBe(strip);
+  });
+});
+
+describe("shellShown", () => {
+  const shells = [{ id: "s1" }, { id: "s2" }, { id: "s3" }];
+  test("the active shell, else the remembered one, else the first", () => {
+    expect(shellShown([{ id: "s1" }, { id: "s2", active: true }], "s1").id).toBe("s2");
+    expect(shellShown(shells, "s3").id).toBe("s3");
+    expect(shellShown(shells, "gone").id).toBe("s1");
+    expect(shellShown([], "s1")).toBeNull();
   });
 });
 

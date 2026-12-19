@@ -7,7 +7,7 @@ import { CHAR_PX, nameCap } from "./fit.js";
 import { tabPreview } from "./preview.js";
 import { isWatched } from "./agent-model/notify.js";
 import { motion, publish, DIM } from "./easymotion.js";
-import { pillPlan, chatStatus } from "./strip.js";
+import { pillPlan, chatStatus, shellShown, SHELLS } from "./strip.js";
 import { mostUrgent } from "./glyphs.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
@@ -204,21 +204,27 @@ export default class Tabs extends View {
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     // Chats mode with a card strip: one pill per chat of the focused card (strip.js), else the space's tabs.
-    const plan = pillPlan({ mode: shared("tree-sidebar.mode"), strip: shared("tree-sidebar.card-strip"), focusedTerminal: focused()?.terminal ?? null, tabs: shown, panes: panes() });
+    const plan = pillPlan({ mode: shared("tree-sidebar.mode"), strip: shared("tree-sidebar.card-strip"), last: this.lastStrip, focusedTerminal: focused()?.terminal ?? null, tabs: shown, panes: panes() });
+    if (plan) this.lastStrip = plan.strip;
+    else if (shared("tree-sidebar.mode") !== "chats") this.lastStrip = null;
+    // The shell tab the shells pill names (and selects); remembered so a chat focused keeps showing the last shell.
+    const shell = plan ? shellShown(plan.shells, this.lastShell) : null;
+    if (shell) this.lastShell = shell.id;
+    const pillIds = plan ? [...plan.chats.map(c => c.id), ...(shell ? [SHELLS] : [])] : null;
     const listKey = plan ? "pills" : "tabs";
-    const active = plan ? plan.chats.findIndex(c => c.id === plan.selected) : shown.findIndex(tab => tab.active);
+    const active = plan ? pillIds.indexOf(plan.selected) : shown.findIndex(tab => tab.active);
     const selected = plan ? plan.selected : shown[active]?.id;
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active + 1);
     }
-    this.flip.list(listKey, (plan ? plan.chats : shown).map(x => x.id), 3);
+    this.flip.list(listKey, plan ? pillIds : shown.map(x => x.id), 3);
     const pill = selected ? this.flip.place(listKey, selected) : null;
     // Easymotion: the tabs shown (the bar draws no agents of its own, only a status mark per tab).
     const em = motion();
     // (Pills: the chats' agents, which easymotion focuses with agent.focus.)
-    publish("tabs", plan ? plan.chats.map(c => `agent:${c.terminal}`) : shown.map(tab => `tab:${tab.id}`));
+    publish("tabs", plan ? [...plan.chats.map(c => `agent:${c.terminal}`), ...(shell ? [`tab:${shell.id}`] : [])] : shown.map(tab => `tab:${tab.id}`));
     const sp = resolveProps(props());
     const fill = sp.activeFill ?? alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
     const stop = (_e, cx) => cx.stop_propagation();
@@ -316,7 +322,7 @@ export default class Tabs extends View {
     };
     // A chat pill: a tab's look (height, selected fill, status mark and line) for one chat of the strip. Clicking opens the
     // chat (agent.focus, which also activates its space); right-click opens its row's menu in tree-sidebar. No drag, no close.
-    const pillItem = (c) => {
+    const pillItem = (c, i) => {
       const on = c.id === plan.selected, target = `agent:${c.terminal}`;
       const look = tabLook(chatStatus(all, c.terminal, subs, mostUrgent, c.status), t, sp, on, t.chrome);
       const mark = markFor(look);
@@ -328,20 +334,43 @@ export default class Tabs extends View {
         .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); })
         .on_mouse_up("left", () => run("agent.focus", { terminal: c.terminal }))
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); run(`tree-sidebar.chat-menu:${c.id}`); })
-        .child(em.keycap(target, `em-pill-${c.id}`) ?? (c.index == null ? null : div().flex_none().text_color(on ? t.accent : t.dim).when(on, el => el.font_bold()).child(String(c.index))))
+        .child(em.keycap(target, `em-pill-${c.id}`) ?? div().flex_none().text_color(on ? t.accent : t.dim).when(on, el => el.font_bold()).child(String(i + 1)))
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().id(`pill-name-${c.id}`).max_w(240).truncate().child(c.title))
         .when(c.worktree, el => el.child(div().id(`pill-wt-${c.id}`).flex_none().text_color(t.dim).tooltip("Worktree").child("\u2442")))
         .when(mark && sp.position === "after", el => el.child(mark));
-      return this.flip.item(el, "pills", c.id, (size, cx) => { if (plan.chats.findIndex(x => x.id === c.id) <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+      return this.flip.item(el, "pills", c.id, (size, cx) => { if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
     };
-    // The active space's tabs that run none of the strip's chats, folded into one quiet pill; its menu selects one.
-    const shellsPill = (shells) => h_flex().id("shells-pill").h(29).px(8).items_center().flex_none().rounded(7).text_size(12.8).text_color(t.dim)
-      .hover(s => s.bg(hoverFill).text_color(t.foreground))
-      .tooltip(`${shells.length} other ${shells.length === 1 ? "tab" : "tabs"} in this space`)
-      .on_mouse_down("left", stop)
-      .on_click(() => openOverlay({ mod: "term-menu", kind: "popup", width: 220, props: { tab: "tab-list", target: { tabs: shells.map(x => ({ id: x.id, name: names.get(x.id) })) } } }))
-      .child(`\u2304 ${shells.length}`);
+    // The active space's tabs that run none of the strip's chats, folded into one pill after the chats: a tab's look for
+    // the shell it names (`shell`: the active one, else the last shown), numbered on from the chats, with the selected
+    // fill sliding onto it when a shell is focused. Clicking selects that shell; its count (N and a tabs mark) opens
+    // the list of all of them.
+    const shellsPill = (shells, c, i) => {
+      const on = plan.selected === SHELLS, program = leadOf(c)?.program;
+      const look = tabLook(tabStatus(all, c.id, subs), t, sp, on, t.chrome);
+      const mark = markFor(look);
+      const list = () => openOverlay({ mod: "term-menu", kind: "popup", width: 220, props: { tab: "tab-list", target: { tabs: shells.map(x => ({ id: x.id, name: names.get(x.id) })) } } });
+      const el = h_flex().id("shells-pill").h(29).pl(10).pr(5).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
+        .when(on && !pill, el => el.bg(fill)).text_color(on ? t.foreground : t.muted)
+        .when(em.dim(`tab:${c.id}`), el => el.opacity(DIM))
+        .when(!on, el => el.hover(s => s.bg(hoverFill)))
+        .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
+        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); })
+        .on_mouse_up("left", () => run("tab.select", { id: c.id }))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); list(); })
+        .child(em.keycap(`tab:${c.id}`, `em-tab-${c.id}`) ?? div().flex_none().text_color(on ? t.accent : t.dim).when(on, el => el.font_bold()).child(String(i + 1)))
+        .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
+        .when(mark && sp.position === "before", el => el.child(mark))
+        .child(div().id("shells-name").max_w(240).truncate().child(names.get(c.id)))
+        .when(mark && sp.position === "after", el => el.child(mark))
+        .child(h_flex().id("shells-count").h(21).px(6).gap(4).items_center().flex_none().rounded(5).text_color(t.dim)
+          .hover(s => s.bg(hoverFill).text_color(t.foreground))
+          .tooltip(`${shells.length} ${shells.length === 1 ? "tab" : "tabs"} in this space with no chat`)
+          .on_mouse_down("left", stop).on_mouse_up("left", (_e, cx) => { cx.stop_propagation(); list(); })
+          .child(String(shells.length))
+          .child(svg("mods/workspace-chrome/layers.svg").size(12)));
+      return this.flip.item(el, "pills", SHELLS, (size, cx) => { if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+    };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
     const atBottom = isFirstInColumn(root, "tab-status") === false;
@@ -354,7 +383,7 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
     this.flip.run(cx);
-    const tabs = plan ? [...plan.chats.map(pillItem), ...(plan.shells.length ? [shellsPill(plan.shells)] : [])] : shown.map(item);
+    const tabs = plan ? [...plan.chats.map(pillItem), ...(shell ? [shellsPill(plan.shells, shell, plan.chats.length)] : [])] : shown.map(item);
     return h_flex().id("tab-row").size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_size_change((size, cx) => { const w = size.width / zoom(); if (Math.abs(w - (this.barW ?? 0)) > 8) { this.barW = w; cx.notify(); } })
       .on_mouse_up("left", () => { this.pressed = null; })
