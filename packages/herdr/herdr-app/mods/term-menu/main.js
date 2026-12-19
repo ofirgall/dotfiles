@@ -5,6 +5,7 @@
 // Opened as a popup with props { tab: "pane" | "tab" | "space" | "global" | "group" | "group-pick", target }.
 // "group" is a sidebar group header's menu (target { id, machine }; id null: Ungrouped); "group-pick" is the
 // space menu's "Move to group ›" list (target { id: the space }), which sends tree-sidebar.move-to-group:<space>:<group>.
+// "tab-list" (the tab strip's shells pill, target { tabs: [{ id, name }] }) runs tab.select for the one chosen.
 // Chats mode (tree-sidebar): "chat" (a chat row's menu, target { id, machine, actions: [{ id, label }] }), "chat-pick" (its
 // "Move…": the groups of its machine, target { id, machine }), "chat-group" (a card header's menu, target { id, machine,
 // kind, name, minimized }) and "chat-folder" (which repo a new chat starts in, target { machine, folders }). Each item
@@ -95,6 +96,9 @@ function items(p, git) {
         ["New tab", `new-tab.here:${tg.id}`, {}],
         ["Close", "tab.close", { id: tg.id }],
       ];
+    case "tab-list":
+      // The tab strip's shells pill (tab-status): target { tabs: [{ id, name }] }.
+      return (tg.tabs ?? []).map((x) => [x.name || "Terminal", "tab.select", { id: x.id }]);
     case "group": {
       // The group list is tree-sidebar's (setShared); Ungrouped has no group to rename or delete.
       const g = (shared("tree-sidebar.groups") ?? []).find((x) => x.id === tg.id);

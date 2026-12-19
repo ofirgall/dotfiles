@@ -1,12 +1,14 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle, Popup } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props, focused } from "herdr";
 import * as herdr from "herdr";
 import { Flip, SLIDE } from "./flip.js";
 import { CHAR_PX, nameCap } from "./fit.js";
 import { tabPreview } from "./preview.js";
 import { isWatched } from "./agent-model/notify.js";
 import { motion, publish, DIM } from "./easymotion.js";
+import { pillPlan, chatStatus } from "./strip.js";
+import { mostUrgent } from "./glyphs.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
 import { forkOf } from "./glyphs.js";
@@ -201,18 +203,22 @@ export default class Tabs extends View {
     const t = theme();
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
-    const active = shown.findIndex(tab => tab.active);
-    const selected = shown[active]?.id;
+    // Chats mode with a card strip: one pill per chat of the focused card (strip.js), else the space's tabs.
+    const plan = pillPlan({ mode: shared("tree-sidebar.mode"), strip: shared("tree-sidebar.card-strip"), focusedTerminal: focused()?.terminal ?? null, tabs: shown, panes: panes() });
+    const listKey = plan ? "pills" : "tabs";
+    const active = plan ? plan.chats.findIndex(c => c.id === plan.selected) : shown.findIndex(tab => tab.active);
+    const selected = plan ? plan.selected : shown[active]?.id;
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active + 1);
     }
-    this.flip.list("tabs", shown.map(tab => tab.id), 3);
-    const pill = selected ? this.flip.place("tabs", selected) : null;
+    this.flip.list(listKey, (plan ? plan.chats : shown).map(x => x.id), 3);
+    const pill = selected ? this.flip.place(listKey, selected) : null;
     // Easymotion: the tabs shown (the bar draws no agents of its own, only a status mark per tab).
     const em = motion();
-    publish("tabs", shown.map(tab => `tab:${tab.id}`));
+    // (Pills: the chats' agents, which easymotion focuses with agent.focus.)
+    publish("tabs", plan ? plan.chats.map(c => `agent:${c.terminal}`) : shown.map(tab => `tab:${tab.id}`));
     const sp = resolveProps(props());
     const fill = sp.activeFill ?? alpha(t.foreground, 0.075), hoverFill = alpha(t.foreground, 0.045);
     const stop = (_e, cx) => cx.stop_propagation();
@@ -232,6 +238,12 @@ export default class Tabs extends View {
     const watched = watchedTabs(terms.filter((x) => isWatched(x.labels)).map((x) => x.address), panes());
     const button = (id, label, action) => div().id(id).size(26).flex_none().flex().items_center().justify_center().rounded(6).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", stop).on_click(action).child(label);
+    // A glyph ending in .svg is an icon path (from the app root), drawn in the status color.
+    const markFor = (look) => look && (look.glyph.frames
+      ? div().flex_none().w(12).flex().justify_center().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
+      : look.glyph.text.endsWith(".svg")
+        ? svg(look.glyph.text).flex_none().size(sp.glyphSize).text_color(look.bg)
+        : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
     const item = (c, i) => {
       const program = leadOf(c)?.program;
       const name = names.get(c.id);
@@ -240,12 +252,7 @@ export default class Tabs extends View {
       const tabPanes = panes().filter(p => p.tab === c.id);
       const hidden = tabPanes.filter(p => p.minimized).length;
       const look = tabLook(tabStatus(all, c.id, subs), t, sp, c.active, t.chrome);
-      // A glyph ending in .svg is an icon path (from the app root), drawn in the status color.
-      const mark = look && (look.glyph.frames
-        ? div().flex_none().w(12).flex().justify_center().font_family(sp.font).text_color(look.bg).frames(look.glyph.frames, sp.animationMs)
-        : look.glyph.text.endsWith(".svg")
-          ? svg(look.glyph.text).flex_none().size(sp.glyphSize).text_color(look.bg)
-          : div().flex_none().font_family(sp.font).text_color(look.bg).child(look.glyph.text));
+      const mark = markFor(look);
       // Quiet tabs: no borders and no fill of their own. The selected tab's soft fill is the pill
       // that slides under the tabs (drawn by the tab itself until the pill is placed); an agent's
       // status is its mark and a 2 px line along the tab's bottom (dimmed on inactive tabs).
@@ -307,6 +314,34 @@ export default class Tabs extends View {
           .on_hover((on, cx) => { this.overCard = on; if (!on) this.closeSoon(cx); })
           .child(tabPreview({ tab: c, tl: herdr.tabLayout?.(c.id) ?? null, panes: tabPanes, t, sp, width, height: Math.round(width * 0.58) }))));
     };
+    // A chat pill: a tab's look (height, selected fill, status mark and line) for one chat of the strip. Clicking opens the
+    // chat (agent.focus, which also activates its space); right-click opens its row's menu in tree-sidebar. No drag, no close.
+    const pillItem = (c) => {
+      const on = c.id === plan.selected, target = `agent:${c.terminal}`;
+      const look = tabLook(chatStatus(all, c.terminal, subs, mostUrgent, c.status), t, sp, on, t.chrome);
+      const mark = markFor(look);
+      const el = h_flex().id(`pill-${c.id}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
+        .when(on && !pill, el => el.bg(fill)).text_color(on ? t.foreground : t.muted)
+        .when(em.dim(target), el => el.opacity(DIM))
+        .when(!on, el => el.hover(s => s.bg(hoverFill)))
+        .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
+        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); })
+        .on_mouse_up("left", () => run("agent.focus", { terminal: c.terminal }))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); run(`tree-sidebar.chat-menu:${c.id}`); })
+        .child(em.keycap(target, `em-pill-${c.id}`) ?? (c.index == null ? null : div().flex_none().text_color(on ? t.accent : t.dim).when(on, el => el.font_bold()).child(String(c.index))))
+        .when(mark && sp.position === "before", el => el.child(mark))
+        .child(div().id(`pill-name-${c.id}`).max_w(240).truncate().child(c.title))
+        .when(c.worktree, el => el.child(div().id(`pill-wt-${c.id}`).flex_none().text_color(t.dim).tooltip("Worktree").child("\u2442")))
+        .when(mark && sp.position === "after", el => el.child(mark));
+      return this.flip.item(el, "pills", c.id, (size, cx) => { if (plan.chats.findIndex(x => x.id === c.id) <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+    };
+    // The active space's tabs that run none of the strip's chats, folded into one quiet pill; its menu selects one.
+    const shellsPill = (shells) => h_flex().id("shells-pill").h(29).px(8).items_center().flex_none().rounded(7).text_size(12.8).text_color(t.dim)
+      .hover(s => s.bg(hoverFill).text_color(t.foreground))
+      .tooltip(`${shells.length} other ${shells.length === 1 ? "tab" : "tabs"} in this space`)
+      .on_mouse_down("left", stop)
+      .on_click(() => openOverlay({ mod: "term-menu", kind: "popup", width: 220, props: { tab: "tab-list", target: { tabs: shells.map(x => ({ id: x.id, name: names.get(x.id) })) } } }))
+      .child(`\u2304 ${shells.length}`);
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
     const atBottom = isFirstInColumn(root, "tab-status") === false;
@@ -319,7 +354,7 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
     this.flip.run(cx);
-    const tabs = shown.map(item);
+    const tabs = plan ? [...plan.chats.map(pillItem), ...(plan.shells.length ? [shellsPill(plan.shells)] : [])] : shown.map(item);
     return h_flex().id("tab-row").size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_size_change((size, cx) => { const w = size.width / zoom(); if (Math.abs(w - (this.barW ?? 0)) > 8) { this.barW = w; cx.notify(); } })
       .on_mouse_up("left", () => { this.pressed = null; })
@@ -336,7 +371,7 @@ export default class Tabs extends View {
             .child(div().w_full().h(29).rounded(7).bg(fill))))
         .children(tabs))
       // The selected tab is zoomed: one mark just before the + button (other tabs' zoom isn't shown).
-      .when(Boolean(shown[active]?.zoomed), el => el.child(div().id("tab-zoom").flex_none().px(4).font_family(sp.font).text_size(16).text_color(ZOOM_COLOR)
+      .when(Boolean((plan ? shown.find(x => x.active) : shown[active])?.zoomed), el => el.child(div().id("tab-zoom").flex_none().px(4).font_family(sp.font).text_size(16).text_color(ZOOM_COLOR)
         .tooltip("Zoomed: showing one pane of this tab").child(ZOOM_GLYPH)))
       .child(button("tab-new", "+", () => openOverlay({ mod: "new-menu", kind: "popup", width: 250, height: 512 })))
       .when(w?.buttons, el => el.child(button("minimize", w.platform === "windows" ? svg("mods/tabs/win-min.svg").size(16) : "−", () => run("window.minimize")))

@@ -8,6 +8,16 @@ urgent agent status: a glyph in the label and a 2 px status-colored line along t
 (kept sub-agents are ignored). It is not `tab.status`, whose order differs. A tab with no agent
 looks as before.
 
+## Chats mode
+
+While the sidebar is in Chats mode (`tree-sidebar.mode`) and `tree-sidebar.card-strip` holds the focused chat's card, the bar
+draws one pill per running chat of that card instead of the space's tabs (`strip.js`, pure): the same look as a tab (slide
+pill, status mark and line), the chat's number (blank past ten), its title and a dim `⑂` for a worktree chat. Click opens
+the chat (`agent.focus`), right-click opens its chat menu (`tree-sidebar.chat-menu:<id>`); no drag or middle-click close. The
+active space's tabs that run none of the card's chats fold into a quiet `⌄ N` pill whose menu (`term-menu` `tab-list`)
+selects one (and, as it runs no chat, brings back the space's tabs). Easymotion targets are `agent:<terminal>` while pills are
+drawn. A stale strip (published for another terminal), Spaces mode or a terminal running no chat: the tabs as before.
+
 ## Props
 
 | Prop | Default | Meaning |
@@ -33,5 +43,6 @@ Example: `{"glyph_position": "after", "inactive_dim": 42, "status_colors": {"blo
 
 `main.js` (tabs copy, label content changed), `status.js` (pure: per-tab selection, props, colors),
 `glyphs.js` (byte-identical copy of `tree-sidebar/glyphs.js`; never edit it here).
+`strip.js` (pure: which pills and which tabs fold).
 `flip.js` (byte-identical copy of `tree-sidebar/flip.js`: reorder slides and the pill's place; never edit it here). Tests: `bun test`
 (`make test-mods`).
