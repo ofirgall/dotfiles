@@ -1,72 +1,58 @@
 import { test, expect, describe } from "bun:test";
-import { pillPlan, foldedTabs, chatStatus, shellShown, SHELLS } from "../strip.js";
+import { pillPlan, shellsOf, chatStatus } from "../strip.js";
 import { mostUrgent } from "../glyphs.js";
 
-const chats = [{ id: "a", terminal: "t1", title: "A" }, { id: "b", terminal: "t2", title: "B" }, { id: "c", terminal: "t3", title: "C" }];
+// Space A: chats a (tab1) and b (tab2), shell tab3, and tab4 mixing a shell with chat c. Space B: chat d (tab5), shell tab6.
+const chats = [{ id: "a", terminal: "t1" }, { id: "b", terminal: "t2" }, { id: "c", terminal: "t3" }, { id: "d", terminal: "t4" }];
 const strip = { card: { id: "c1" }, chats, terminal: "t2", focus: "b" };
-const tabs = [{ id: "tab1" }, { id: "tab2" }, { id: "tab3" }, { id: "tab4" }];
-const panes = [{ tab: "tab1", terminal: "t1" }, { tab: "tab2", terminal: "t2" }, { tab: "tab3", terminal: "sh1" }, { tab: "tab4", terminal: "sh2" }, { tab: "tab4", terminal: "t3" }];
+const spaces = [
+  { id: "A", tabs: [{ id: "tab1" }, { id: "tab2" }, { id: "tab3" }, { id: "tab4" }] },
+  { id: "B", tabs: [{ id: "tab5" }, { id: "tab6" }] },
+];
+const panes = [
+  { tab: "tab1", terminal: "t1" }, { tab: "tab2", terminal: "t2" }, { tab: "tab3", terminal: "sh1" },
+  { tab: "tab4", terminal: "sh2" }, { tab: "tab4", terminal: "t3" }, { tab: "tab5", terminal: "t4" }, { tab: "tab6", terminal: "sh3" },
+];
+const ids = (m, k) => m.get(k).map((t) => t.id);
+
+describe("shellsOf", () => {
+  test("each chat gets its own space's tabs that run no chat; a mixed tab is not a shell", () => {
+    const m = shellsOf(strip, spaces, panes);
+    expect(ids(m, "a")).toEqual(["tab3"]);
+    expect(ids(m, "b")).toEqual(["tab3"]);
+    expect(ids(m, "d")).toEqual(["tab6"]);
+  });
+  test("a chat with no pane found: none", () => {
+    expect(shellsOf({ ...strip, chats: [{ id: "z", terminal: "nope" }] }, spaces, panes).get("z")).toEqual([]);
+  });
+});
 
 describe("pillPlan", () => {
-  test("a chats strip for the focused terminal: one pill per chat, the focused one selected", () => {
-    const p = pillPlan({ mode: "chats", strip, focusedTerminal: "t2", tabs, panes });
-    expect(p.chats.map((c) => c.id)).toEqual(["a", "b", "c"]);
+  test("a chats strip for the focused terminal: one pill per chat, the focused one selected, no shell", () => {
+    const p = pillPlan({ mode: "chats", strip, focusedTerminal: "t2", spaces, panes });
+    expect(p.chats.map((c) => c.id)).toEqual(["a", "b", "c", "d"]);
     expect(p.selected).toBe("b");
+    expect(p.shell).toBeNull();
+    expect(ids(p.shells, "d")).toEqual(["tab6"]);
   });
-  test("Spaces mode, no strip, empty strip: the space's tabs", () => {
-    expect(pillPlan({ mode: "spaces", strip, focusedTerminal: "t2", tabs, panes })).toBeNull();
-    expect(pillPlan({ mode: undefined, strip, focusedTerminal: "t2", tabs, panes })).toBeNull();
-    expect(pillPlan({ mode: "chats", strip: null, focusedTerminal: "t2", tabs, panes })).toBeNull();
-    expect(pillPlan({ mode: "chats", strip: { ...strip, chats: [] }, focusedTerminal: "t2", tabs, panes })).toBeNull();
+  test("Spaces mode, no strip, empty strip, a stale strip: the space's tabs", () => {
+    expect(pillPlan({ mode: "spaces", strip, focusedTerminal: "t2", spaces, panes })).toBeNull();
+    expect(pillPlan({ mode: "chats", strip: null, focusedTerminal: "t2", spaces, panes })).toBeNull();
+    expect(pillPlan({ mode: "chats", strip: { ...strip, chats: [] }, focusedTerminal: "t2", spaces, panes })).toBeNull();
+    expect(pillPlan({ mode: "chats", strip, focusedTerminal: "sh1", spaces, panes })).toBeNull();
+    expect(pillPlan({ mode: "chats", strip, focusedTerminal: null, spaces, panes })).toBeNull();
+    expect(pillPlan({ mode: "chats", strip: { ...strip, focus: "zz" }, focusedTerminal: "t2", spaces, panes })).toBeNull();
   });
-  test("a stale strip (another terminal is focused now, or its focus is not listed) falls back", () => {
-    expect(pillPlan({ mode: "chats", strip, focusedTerminal: "sh1", tabs, panes })).toBeNull();
-    expect(pillPlan({ mode: "chats", strip, focusedTerminal: null, tabs, panes })).toBeNull();
-    expect(pillPlan({ mode: "chats", strip: { ...strip, focus: "zz" }, focusedTerminal: "t2", tabs, panes })).toBeNull();
+  test("a shell focused: the last strip stays, the first chat of that shell's space selected", () => {
+    const p = pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh3", spaces, panes });
+    expect(p.selected).toBe("d");
+    expect(p.shell).toBe("tab6");
+    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh1", spaces, panes }).selected).toBe("a");
   });
-});
-
-describe("pillPlan with a shell focused", () => {
-  test("the last strip stays, the shells pill selected", () => {
-    const p = pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh1", tabs, panes });
-    expect(p.chats.map((c) => c.id)).toEqual(["a", "b", "c"]);
-    expect(p.selected).toBe(SHELLS);
-    expect(p.shells.map((t) => t.id)).toEqual(["tab3"]);
-    expect(p.strip).toBe(strip);
-  });
-  test("a terminal in a chat's tab, or none of the last strip's chats in this space: the space's tabs", () => {
-    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh2", tabs, panes })).toBeNull();
-    const elsewhere = [{ tab: "x1", terminal: "sh9" }];
-    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh9", tabs: [{ id: "x1" }], panes: elsewhere })).toBeNull();
-    expect(pillPlan({ mode: "spaces", strip: null, last: strip, focusedTerminal: "sh1", tabs, panes })).toBeNull();
-  });
-  test("a live strip wins over the last one", () => {
-    const p = pillPlan({ mode: "chats", strip, last: { ...strip, chats: [chats[0]] }, focusedTerminal: "t2", tabs, panes });
-    expect(p.selected).toBe("b");
-    expect(p.strip).toBe(strip);
-  });
-});
-
-describe("shellShown", () => {
-  const shells = [{ id: "s1" }, { id: "s2" }, { id: "s3" }];
-  test("the active shell, else the remembered one, else the first", () => {
-    expect(shellShown([{ id: "s1" }, { id: "s2", active: true }], "s1").id).toBe("s2");
-    expect(shellShown(shells, "s3").id).toBe("s3");
-    expect(shellShown(shells, "gone").id).toBe("s1");
-    expect(shellShown([], "s1")).toBeNull();
-  });
-});
-
-describe("foldedTabs", () => {
-  test("tabs with no pane of a strip chat fold; a mixed tab does not", () => {
-    expect(foldedTabs(strip, tabs, panes).map((t) => t.id)).toEqual(["tab3"]);
-  });
-  test("the focused terminal's tab (a chat's second terminal) is not a shell", () => {
-    const s = { ...strip, terminal: "t1b" };
-    expect(foldedTabs(s, tabs, [...panes, { tab: "tab3", terminal: "t1b" }]).map((t) => t.id)).toEqual([]);
-  });
-  test("none to fold: empty, so no shells pill", () => {
-    expect(foldedTabs(strip, [{ id: "tab1" }], panes)).toEqual([]);
+  test("a shell no chat of the last strip shares a space with, or a mixed tab: the space's tabs", () => {
+    const more = [...panes, { tab: "x1", terminal: "sh9" }];
+    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh9", spaces: [...spaces, { id: "C", tabs: [{ id: "x1" }] }], panes: more })).toBeNull();
+    expect(pillPlan({ mode: "chats", strip: null, last: strip, focusedTerminal: "sh2", spaces, panes })).toBeNull();
   });
 });
 

@@ -13,12 +13,11 @@ looks as before.
 While the sidebar is in Chats mode (`tree-sidebar.mode`) and `tree-sidebar.card-strip` holds the focused chat's card, the bar
 draws one pill per running chat of that card instead of the space's tabs (`strip.js`, pure): the same look as a tab (slide
 pill, status mark and line), its place in the strip (from 1), its title and a dim `⑂` for a worktree chat. Click opens
-the chat (`agent.focus`), right-click opens its chat menu (`tree-sidebar.chat-menu:<id>`); no drag or middle-click close. The
-active space's tabs that run none of the card's chats fold into one pill after the chats, drawn like a tab for one shell
-(the active one, else the last shown): its number, icon, name and status, then a count with a tabs mark. Click selects that
-shell, and the slide pill moves onto it (a shell focused keeps the last strip while one of its chats runs in this space);
-the count, or a right-click, opens the list of them all (`term-menu` `tab-list`). Easymotion targets are `agent:<terminal>`
-for chats and `tab:<id>` for the shell. Spaces mode, a stale strip or a terminal of another space: the tabs as before.
+the chat (`agent.focus`), right-click opens its chat menu (`tree-sidebar.chat-menu:<id>`); no drag or middle-click close.
+A chat's shells (the tabs of its space that run no chat of the card) show at the end of its pill as a count and a tabs
+mark; clicking it lists them (`term-menu` `tab-list`) and selects the one chosen. With a shell focused the last strip
+stays, the pill of the chat in that space selected and its count in the accent. Easymotion targets are
+`agent:<terminal>` while pills are drawn. Spaces mode, a stale strip or a shell of no listed chat's space: the tabs.
 
 ## Props
 
