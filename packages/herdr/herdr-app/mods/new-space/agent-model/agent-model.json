@@ -1,11 +1,11 @@
 {
   "package": "@herdr/agent-model",
-  "version": "1.1.2",
-  "source": "4203a8c1f905",
+  "version": "1.2.0",
+  "source": "ba32ba8337cb",
   "files": {
     "adoption.js": "824e86cff70cef611ec5518072a393971f5579f47cc2fd04ec8de46bb586971a",
     "conversations-doc.js": "c8b5380a6c1c1a7739d97ab545b3e3510faf674d88b08278fdbaa3c089e2973f",
-    "conversations.js": "67f90e3b186b9639fe07d1a7327fcde9b1f85885a3ebb6b917a365ccbc07d148",
+    "conversations.js": "5cf994ddf2536a40333f6ca16e07347ca5b81347ec762ed1e1f8db23c309c4d8",
     "docs.js": "bb5f952d568779188a16cf23ec9e6b5888e60478413deacf726b02f1f4b9639b",
     "ez.js": "b3307f3dd0d2cd6218e08c8e3a97b037e6a3caef1c5d7b76ce878b8ed4a7730f",
     "fork.js": "93a51d3c68fb7a96e5381dbe0bbdca1fdddac7a48c30ae3380b38e6874bee052",

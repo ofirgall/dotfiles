@@ -188,6 +188,63 @@ export function runningOrder(cards) {
   return out;
 }
 
+const norm = (p) => String(p ?? "").replace(/\\/g, "/").replace(/\/+$/, "");
+
+/**
+ * Whether a row's folder is a worktree of its repo rather than the main checkout: a folder outside
+ * the repo's main folder (git's linked worktrees, ez's `.ez/<repo>/<branch>`), or a path-rule worktree
+ * inside it (`<repo>/.claude/worktrees/<x>`). A subfolder of the main checkout is not one. Without
+ * a folder or a repo: false.
+ * @param {ChatRow} row
+ */
+function isWorktreeRow(row) {
+  const folder = norm(row.folder), main = norm(row.repo?.key);
+  if (!folder || !main) return false;
+  if (goneWorktree(folder)) return true;
+  return folder !== main && !folder.startsWith(main + "/");
+}
+
+/**
+ * One pill of the card strip.
+ * @typedef {object} StripChat
+ * @property {string} id        the row's id
+ * @property {string} key       the row's chat key
+ * @property {number | null} index  the row's ctrl+N number (1..10), null past ten
+ * @property {string} title
+ * @property {string | null} status
+ * @property {string} terminal  the terminal to focus
+ * @property {boolean} worktree the chat runs in a worktree of its repo, not the main checkout
+ */
+
+/**
+ * The window's tab strip in Chats mode: the running, online chats of the card that holds the focused
+ * terminal's chat, in the card's drawn order (nested rows right after their parent). `focusedTerminal`
+ * is a terminal address (a row matches by `terminal` or any of `terminals`); addresses are not
+ * unique across machines, so the first card holding it wins. null when no running online chat row
+ * runs that terminal (a shell, an unlisted agent, an offline machine, nothing focused). The Archived
+ * card is skipped: an archived chat is closed by definition (a running chat stays in its group), so
+ * it has no pills. A row running in several terminals is one pill, on its first terminal.
+ * @param {Card[]} cards  `build().cards`
+ * @param {string | null | undefined} focusedTerminal
+ * @returns {{ card: { id: string, title: string, kind: Card["kind"], machine: string }, chats: StripChat[] } | null}
+ */
+export function cardStrip(cards, focusedTerminal) {
+  if (focusedTerminal == null || focusedTerminal === "") return null;
+  const at = String(focusedTerminal);
+  /** @param {Card["rows"][number]} r @returns {r is ChatRow} */
+  const live = (r) => r.kind === "chat" && r.running && !r.offline && !!r.terminal;
+  for (const card of cards ?? []) {
+    if (card.kind === "archived") continue;
+    const rows = card.rows.filter(live);
+    if (!rows.some((r) => r.terminal === at || r.terminals?.includes(at))) continue;
+    return {
+      card: { id: card.id, title: card.title, kind: card.kind, machine: card.machine },
+      chats: rows.map((r) => ({ id: r.id, key: r.key, index: r.number ?? null, title: r.title, status: r.status, terminal: r.terminal, worktree: isWorktreeRow(r) })),
+    };
+  }
+  return null;
+}
+
 /**
  * The next (`dir` 1) or previous (`dir` -1) entry of `order`, wrapping. Nothing focused (null, or not in
  * the list): next is the first, previous the last. `same(a, b)` compares entries (default `===`);

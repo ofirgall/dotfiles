@@ -5,6 +5,7 @@
 // (`parseError(result)`, as ez's do).
 
 import { parseError } from "./ez.js";
+import { repoGroup } from "./worktrees.js";
 
 export { parseError };
 
@@ -57,6 +58,63 @@ export function searchArgs(text, { account = null, agent = null, offset = 0, lim
 
 /** Scans for new and changed sessions, returning nothing worth reading. */
 export const refreshArgs = () => ["--json", "--limit", "1"];
+
+/** Days a closed conversation stays in the Chats list at first; "Show more" widens it. */
+export const RECENT_DAYS = 14;
+
+/**
+ * fr arguments for every session whose last turn is within `days` days (fr's `date:<Nd`), with
+ * nothing filtered out (all agents, folders and accounts). Served from the index as it is
+ * (--no-refresh, about 0.02 s): run `refreshArgs()` first, separately and at most about once a minute.
+ * Parse with `parseSessions`. `days` is a whole number of at least 1 (RECENT_DAYS when unusable).
+ * @param {number} [days]
+ */
+export function recentArgs(days = RECENT_DAYS) {
+  const n = Number.isFinite(days) && days >= 1 ? Math.floor(days) : RECENT_DAYS;
+  return ["--json", "--no-refresh", "--all", `date:<${n}d`];
+}
+
+/** Repos one scoped search covers; the rest are reported as `extra` (a chip shows "+N"). */
+export const SCOPE_REPOS = 8;
+
+/**
+ * fr arguments for a search limited to a card (`card.scope`): one search per repo, the typed text plus
+ * fr's `dir:<repo name>` (a substring match, so worktrees `.ez/<repo>/<branch>` and `<repo>/.claude/worktrees/<x>`
+ * are found, and so are look-alikes such as `drift-tools` for `drift`: filter the results with `inScope`).
+ * No date limit. At most `SCOPE_REPOS` repos are searched; `extra` holds the rest (`{ repos, names }`, or null),
+ * searched when the caller asks again with them as the scope. Merge the answers by recency.
+ * `opts` are `searchArgs`' (account, agent, offset, limit, snippet).
+ * @param {{ repos: string[], names: string[] } | null | undefined} scope
+ * @param {string} text
+ * @param {Parameters<typeof searchArgs>[1]} [opts]
+ * @returns {{ queries: string[][], extra: { repos: string[], names: string[] } | null }}
+ */
+export function scopeQueries(scope, text, opts = {}) {
+  const repos = scope?.repos ?? [];
+  const names = repos.map((_, i) => scope?.names?.[i] || repos[i].split("/").filter(Boolean).pop() || repos[i]);
+  const seen = new Set();
+  const pairs = repos.map((r, i) => ({ r, n: names[i] })).filter((p) => p.r && !seen.has(p.r) && seen.add(p.r));
+  const used = pairs.slice(0, SCOPE_REPOS);
+  const rest = pairs.slice(SCOPE_REPOS);
+  const t = String(text ?? "").trim();
+  return {
+    queries: used.map((p) => searchArgs(`dir:${p.n} ${t}`.trim(), opts)),
+    extra: rest.length ? { repos: rest.map((p) => p.r), names: rest.map((p) => p.n) } : null,
+  };
+}
+
+/**
+ * Whether an fr session belongs to a scope: its folder's repo key (`repoGroup`, as the Chats list groups
+ * it: `repoOf` is git's common dir for a folder that exists, else the worktree path rules) is one of
+ * `scope.repos`. No scope: everything is in. Exact keys, so `drift-tools` is not `drift`.
+ * @param {{ directory?: string } | null | undefined} session
+ * @param {{ repos: string[] } | null | undefined} scope
+ * @param {((folder: string) => string | null | undefined) | undefined} [repoOf]
+ */
+export function inScope(session, scope, repoOf) {
+  if (!scope) return true;
+  return (scope.repos ?? []).includes(repoGroup(session?.directory, repoOf).key);
+}
 
 /** The sessions of fr's JSON output. Unreadable output: `[]` with `parseError(result)` set. */
 export function parseSessions(stdout) {
