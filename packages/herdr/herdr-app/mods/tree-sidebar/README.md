@@ -262,7 +262,7 @@ closed; forks and nested chats hang on elbows.
 - **Card strip and tab keys.** In Chats mode the sidebar publishes `tree-sidebar.card-strip` (shared state, written only
   when it changes; null in Spaces mode): the running, online chats of the card holding the focused chat
   (`{ card, chats: [{ id, index, title, status, terminal, worktree }], terminal, focus }`), which `tab-status` draws as
-  pills, numbered from 1; it publishes them back as `tab-status.pills` (`{ items: [{ terminal, id }], selected }`). `next-tab` / `prev-tab` (`alt-.` / `alt-,`, `ctrl-tab`, `cmd-shift-]` and friends) step those
+  pills, numbered from 1; it publishes them back as `tab-status.pills` (`{ items: [{ terminal, id } | { tab }], selected }`: chats, and the selected chat's shells after it). `next-tab` / `prev-tab` (`alt-.` / `alt-,`, `ctrl-tab`, `cmd-shift-]` and friends) step those
   pills, wrapping, and `tab-1`..`tab-9` (`cmd-1`..`cmd-9`) pick one; with no pills drawn (Spaces mode, a terminal of
   another space) they run `tab.next` / `tab.prev` / `tab.select {index}`. `chat-menu:<row id>` opens a
   chat's menu (a pill's right-click). With the sidebar folded to its rail the strip is not refreshed.
