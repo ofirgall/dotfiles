@@ -1469,6 +1469,7 @@ export default class TreeSidebar extends View {
   // One key command ("space-3", "next-agent", ...) planned over the tree as last drawn.
   command(name, cx) {
     if (name === "toggle-mode") { this.toggleMode(cx); return; }
+    if (name.startsWith("chat-menu:")) { this.chatMenuById(name.slice("chat-menu:".length), cx); return; }
     if (name.startsWith("fold-machine:")) { this.foldChatMachine(name.slice("fold-machine:".length), cx); return; }
     if (name === "new-chat") { this.newChatFocused(cx); return; }
     if (name.startsWith("chat-action:")) {
@@ -1508,7 +1509,7 @@ export default class TreeSidebar extends View {
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
-    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta, chats: this.chatsMode() ? this.chatStepModel() : null })) {
+    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta, chats: this.chatsMode() ? this.chatStepModel() : null, strip: this.chatsMode() ? shared("tree-sidebar.card-strip") ?? null : null })) {
       if (action.run) run(action.run[0], action.run[1]);
       else if (action.peekGroup) this.peekGroup(action.peekGroup, cx);
       else if ("newGroup" in action) this.newGroup(action.newGroup);
@@ -2027,6 +2028,7 @@ export default class TreeSidebar extends View {
     this.em = motion();
     this.syncMode();
     const chats = this.chatsMode() && !collapsed;
+    if (!this.chatsMode()) this.publishCardStrip(null);
     const pairs = chats ? this.groupedChats(t, cfg, cx) : this.grouped(t, collapsed, cfg);
     // Cards drawn for the first time were drawn see-through: a frame later they fade in.
     this.drawnCards = this.nowDrawn.size ? this.nowDrawn : null;

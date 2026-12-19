@@ -259,6 +259,12 @@ closed; forks and nested chats hang on elbows.
   `prev-entry` focus the next or previous running chat of an online machine in list order (all of them, not only the
   ten numbered), wrapping, and scroll it into view; with no running chat focused, next is the first and previous the
   last. Spaces mode is unchanged.
+- **Card strip and tab keys.** In Chats mode the sidebar publishes `tree-sidebar.card-strip` (shared state, written only
+  when it changes; null in Spaces mode): the running, online chats of the card holding the focused chat
+  (`{ card, chats: [{ id, index, title, status, terminal, worktree }], terminal, focus }`), which `tab-status` draws as
+  pills. `next-tab` / `prev-tab` (`alt-.` / `alt-,`, `ctrl-tab`, `cmd-shift-]` and friends) step those chats, wrapping, and
+  run `tab.next` / `tab.prev` in Spaces mode or on a terminal that runs no listed chat. `chat-menu:<row id>` opens a
+  chat's menu (a pill's right-click). With the sidebar folded to its rail the strip is not refreshed.
 - **Data.** fr per machine once a minute while Chats is shown (a refresh, then `date:<14d`), the fork lineage and the
   `herdr.conversations` document (`docs/documents.md`) through that machine's core; the last answers are kept
   per machine for when it is away. Every write is a compare-and-set of the `conversations-doc.js` writers.

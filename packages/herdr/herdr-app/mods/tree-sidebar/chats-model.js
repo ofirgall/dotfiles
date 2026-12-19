@@ -1,6 +1,8 @@
 // Chats mode, view side of agent-model/conversations.js: what a card header says, how a row looks,
 // the facts of the hover card, the actions a row offers, the ctrl+N order. Pure (no gpui, no host).
 
+import { cardStrip } from "./agent-model/conversations.js";
+
 /** The machine name of this computer in the Chats model (build() wants a string name). */
 export const LOCAL = "this computer";
 /** The machine a model name stands for in the app's APIs (`exec({on})`, `machine`): null for this computer. */
@@ -113,4 +115,19 @@ export function cardActions(card) {
   out.push({ id: "move-up", label: "Move up" }, { id: "move-down", label: "Move down" });
   if (card.kind === "group") out.push({ id: "delete", label: "Delete" });
   return out;
+}
+
+/**
+ * The card strip as published (`tree-sidebar.card-strip`): conversations.js cardStrip() plus `terminal` (the focused terminal
+ * it was computed for, so a reader can tell a stale value) and `focus` (the id of the chat holding that terminal, found by
+ * either address of a chat on two). Null when the terminal runs no listed chat.
+ */
+export function stripFor(cards, focusedTerminal) {
+  const s = cardStrip(cards, focusedTerminal);
+  if (!s) return null;
+  const at = String(focusedTerminal);
+  const ids = new Set(s.chats.map((c) => c.id));
+  let focus = null;
+  for (const c of cards ?? []) for (const r of c.rows) if (r.kind === "chat" && r.running && ids.has(r.id) && (r.terminal === at || r.terminals?.includes(at))) focus = r.id;
+  return { ...s, terminal: at, focus };
 }

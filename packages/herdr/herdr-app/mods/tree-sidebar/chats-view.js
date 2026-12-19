@@ -11,7 +11,7 @@ import { parseModes } from "./agent-model/resume.js";
 import { plan, branchRefsArgs, worktreePlan, worktreeArgs } from "./agent-model/resume.js";
 import { goneWorktree } from "./agent-model/worktrees.js";
 import { withWorktreeSpace } from "./agent-model/space-meta.js";
-import { LOCAL, onOf, terminalsOf, agentOrder, hoverFacts, actionsOf, needsConfirm, newChatProps, cardSearchProps } from "./chats-model.js";
+import { LOCAL, onOf, stripFor, terminalsOf, agentOrder, hoverFacts, actionsOf, needsConfirm, newChatProps, cardSearchProps } from "./chats-model.js";
 import { makeChats } from "./chats-data.js";
 import { chatTargets, dropWrite } from "./chats-drag.js";
 import { makeDrag } from "./drag.js";
@@ -54,6 +54,15 @@ export const chatMethods = {
       warn: (m) => this.warn(m),
     });
     if (!checking) cx.timer.every(TICK_MS, (cx) => this.chatsTick(cx));
+  },
+
+  // The focused card's chats for the tab strip (tab-status) and the tab keys; null outside Chats mode. Written only when it
+  // changes: setShared re-renders every mod.
+  publishCardStrip(strip) {
+    const key = JSON.stringify(strip ?? null);
+    if (key === this.cardStripKey) return;
+    this.cardStripKey = key;
+    setShared("tree-sidebar.card-strip", strip ?? null);
   },
 
   chatsMode() { return (shared(MODE_KEY) ?? this.savedMode) === "chats"; },
@@ -180,6 +189,8 @@ export const chatMethods = {
     const here = [...rows.values()].find((r) => r.terminal && r.terminal === focus);
     const fkey = JSON.stringify(here ? [here.machine, here.folder, here.repo?.key] : null);
     if (fkey !== this.chatFocusKey) { this.chatFocusKey = fkey; setShared("tree-sidebar.chat-focus", here ? { machine: here.machine, folder: here.folder, repo: here.repo?.key } : null); }
+
+    this.publishCardStrip(stripFor(result.cards, focus));
 
     const order = agentOrder(result.index);
     const orderKey = order.join("\n");
@@ -395,6 +406,12 @@ export const chatMethods = {
   },
 
   // ---- menus
+
+  // A pill's right-click (tab-status) asks for its chat's menu by row id.
+  chatMenuById(id, cx) {
+    const row = this.chatWorld?.rows?.get(id);
+    if (row) this.chatMenu(row, cx);
+  },
 
   chatMenu(row, cx) {
     cx?.stop_propagation();
