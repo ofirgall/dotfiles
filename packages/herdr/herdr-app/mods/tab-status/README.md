@@ -16,7 +16,7 @@ pill, status mark and line), its place in the strip (from 1), its title and a di
 the chat (`agent.focus`), right-click opens its chat menu (`tree-sidebar.chat-menu:<id>`); no drag or middle-click close.
 A chat's shells (the tabs of its space that run no chat of the card) show at the end of its pill as a count and a tabs
 mark; clicking it lists them (`term-menu` `tab-list`) and selects the one chosen. With a shell focused the last strip
-stays, the pill of the chat in that space selected and its count in the accent. Easymotion targets are
+stays, with the shell as its own unnumbered pill right after its chat's, selected, and that chat's count in the accent. Easymotion targets are
 `agent:<terminal>` while pills are drawn. Spaces mode, a stale strip or a shell of no listed chat's space: the tabs.
 
 ## Props

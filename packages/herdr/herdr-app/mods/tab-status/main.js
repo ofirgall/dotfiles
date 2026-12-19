@@ -207,14 +207,17 @@ export default class Tabs extends View {
     const plan = pillPlan({ mode: shared("tree-sidebar.mode"), strip: shared("tree-sidebar.card-strip"), last: this.lastStrip, focusedTerminal: focused()?.terminal ?? null, spaces: spaces(), panes: panes() });
     if (plan) this.lastStrip = plan.strip;
     else if (shared("tree-sidebar.mode") !== "chats") this.lastStrip = null;
-    const pillIds = plan ? plan.chats.map(c => c.id) : null;
+    // A shell focused: its own pill, right after its chat's, and the selected fill on it.
+    const shellTab = plan?.shell != null ? spaces().flatMap(x => x.tabs ?? []).find(x => x.id === plan.shell) ?? null : null;
+    const shellKey = shellTab ? `shell:${shellTab.id}` : null;
+    const pillIds = plan ? plan.chats.flatMap(c => c.id === plan.selected && shellKey ? [c.id, shellKey] : [c.id]) : null;
     // The pills as numbered, for the tab keys and tree-sidebar.tab-N (tree-sidebar/commands.js); written only on a change.
-    const pillsOut = plan ? { items: plan.chats.map(c => ({ terminal: c.terminal, id: c.id })), selected: pillIds.indexOf(plan.selected) } : null;
+    const pillsOut = plan ? { items: plan.chats.map(c => ({ terminal: c.terminal, id: c.id })), selected: plan.chats.findIndex(c => c.id === plan.selected) } : null;
     const pillsKey = JSON.stringify(pillsOut);
     if (pillsKey !== this.pillsKey) { this.pillsKey = pillsKey; setShared("tab-status.pills", pillsOut); }
     const listKey = plan ? "pills" : "tabs";
-    const active = plan ? pillIds.indexOf(plan.selected) : shown.findIndex(tab => tab.active);
-    const selected = plan ? plan.selected : shown[active]?.id;
+    const active = plan ? pillIds.indexOf(shellKey ?? plan.selected) : shown.findIndex(tab => tab.active);
+    const selected = plan ? shellKey ?? plan.selected : shown[active]?.id;
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
@@ -338,7 +341,7 @@ export default class Tabs extends View {
         .child(svg("mods/workspace-chrome/layers.svg").size(12));
     };
     const pillItem = (c, i) => {
-      const on = c.id === plan.selected, target = `agent:${c.terminal}`, shells = plan.shells.get(c.id) ?? [];
+      const on = c.id === plan.selected && !shellKey, target = `agent:${c.terminal}`, shells = plan.shells.get(c.id) ?? [];
       const look = tabLook(chatStatus(all, c.terminal, subs, mostUrgent, c.status), t, sp, on, t.chrome);
       const mark = markFor(look);
       const el = h_flex().id(`pill-${c.id}`).h(29).pl(10).pr(shells.length ? 5 : 10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
@@ -355,7 +358,25 @@ export default class Tabs extends View {
         .when(c.worktree, el => el.child(div().id(`pill-wt-${c.id}`).flex_none().text_color(t.dim).tooltip("Worktree").child("\u2442")))
         .when(mark && sp.position === "after", el => el.child(mark))
         .when(shells.length > 0, el => el.child(shellsChip(c, shells)));
-      return this.flip.item(el, "pills", c.id, (size, cx) => { if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+      return this.flip.item(el, "pills", c.id, (size, cx) => { if (pillIds.indexOf(c.id) <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+    };
+    // The focused shell's pill: a tab's look (icon, name, status), selected, no number; click selects it, right-click
+    // opens the tab's menu.
+    const shellPill = (x) => {
+      const program = leadOf(x)?.program;
+      const look = tabLook(tabStatus(all, x.id, subs), t, sp, true, t.chrome);
+      const mark = markFor(look);
+      const el = h_flex().id(`pill-${shellKey}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
+        .when(!pill, el => el.bg(fill)).text_color(t.foreground)
+        .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
+        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); })
+        .on_mouse_up("left", () => run("tab.select", { id: x.id }))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: x.id, space: space?.id } } }); })
+        .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
+        .when(mark && sp.position === "before", el => el.child(mark))
+        .child(div().id(`pill-name-${shellKey}`).max_w(240).truncate().child(nameOf(x)))
+        .when(mark && sp.position === "after", el => el.child(mark));
+      return this.flip.item(el, "pills", shellKey, (size, cx) => { this.scroll.scroll_to_item(active + 1); cx.notify(); });
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
@@ -369,7 +390,7 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
     this.flip.run(cx);
-    const tabs = plan ? plan.chats.map(pillItem) : shown.map(item);
+    const tabs = plan ? plan.chats.flatMap((c, i) => c.id === plan.selected && shellTab ? [pillItem(c, i), shellPill(shellTab)] : [pillItem(c, i)]) : shown.map(item);
     return h_flex().id("tab-row").size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_size_change((size, cx) => { const w = size.width / zoom(); if (Math.abs(w - (this.barW ?? 0)) > 8) { this.barW = w; cx.notify(); } })
       .on_mouse_up("left", () => { this.pressed = null; })
