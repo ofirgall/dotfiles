@@ -211,6 +211,10 @@ export default class Tabs extends View {
     const shell = plan ? shellShown(plan.shells, this.lastShell) : null;
     if (shell) this.lastShell = shell.id;
     const pillIds = plan ? [...plan.chats.map(c => c.id), ...(shell ? [SHELLS] : [])] : null;
+    // The pills as numbered, for the tab keys and tree-sidebar.tab-N (tree-sidebar/commands.js); written only on a change.
+    const pillsOut = plan ? { items: [...plan.chats.map(c => ({ terminal: c.terminal, id: c.id })), ...(shell ? [{ tab: shell.id }] : [])], selected: pillIds.indexOf(plan.selected) } : null;
+    const pillsKey = JSON.stringify(pillsOut);
+    if (pillsKey !== this.pillsKey) { this.pillsKey = pillsKey; setShared("tab-status.pills", pillsOut); }
     const listKey = plan ? "pills" : "tabs";
     const active = plan ? pillIds.indexOf(plan.selected) : shown.findIndex(tab => tab.active);
     const selected = plan ? plan.selected : shown[active]?.id;

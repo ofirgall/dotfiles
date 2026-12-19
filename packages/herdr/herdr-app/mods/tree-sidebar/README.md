@@ -262,8 +262,10 @@ closed; forks and nested chats hang on elbows.
 - **Card strip and tab keys.** In Chats mode the sidebar publishes `tree-sidebar.card-strip` (shared state, written only
   when it changes; null in Spaces mode): the running, online chats of the card holding the focused chat
   (`{ card, chats: [{ id, index, title, status, terminal, worktree }], terminal, focus }`), which `tab-status` draws as
-  pills. `next-tab` / `prev-tab` (`alt-.` / `alt-,`, `ctrl-tab`, `cmd-shift-]` and friends) step those chats, wrapping, and
-  run `tab.next` / `tab.prev` in Spaces mode or on a terminal that runs no listed chat. `chat-menu:<row id>` opens a
+  pills, numbered from 1 with the shells pill last; it publishes them back as `tab-status.pills` (`{ items: [{ terminal, id }
+  | { tab }], selected }`). `next-tab` / `prev-tab` (`alt-.` / `alt-,`, `ctrl-tab`, `cmd-shift-]` and friends) step those
+  pills, wrapping, and `tab-1`..`tab-9` (`cmd-1`..`cmd-9`) pick one; with no pills drawn (Spaces mode, a terminal of
+  another space) they run `tab.next` / `tab.prev` / `tab.select {index}`. `chat-menu:<row id>` opens a
   chat's menu (a pill's right-click). With the sidebar folded to its rail the strip is not refreshed.
 - **Data.** fr per machine once a minute while Chats is shown (a refresh, then `date:<14d`), the fork lineage and the
   `herdr.conversations` document (`docs/documents.md`) through that machine's core; the last answers are kept

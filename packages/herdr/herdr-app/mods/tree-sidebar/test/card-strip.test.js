@@ -78,3 +78,26 @@ describe("next-tab / prev-tab", () => {
     expect(plan("prev-tab", { chats: null, strip: null })).toEqual([{ run: ["tab.prev"] }]);
   });
 });
+
+describe("pills (tab-status.pills): tab-N and the tab keys", () => {
+  const pills = { items: [{ terminal: "t1", id: "r1" }, { terminal: "t2", id: "r2" }, { tab: "sh" }], selected: 1 };
+  const plan = (cmd, over) => planCommand(cmd, { tree: [], skip: new Set(), chats: { order: [], focused: "t2" }, pills, ...over });
+  test("parse tab-1..9", () => {
+    expect(parseCommand("tab-3")).toEqual({ type: "tab", n: 3 });
+    expect(parseCommand("tab-0")).toBeNull();
+  });
+  test("tab-N picks the Nth pill: a chat or the shell", () => {
+    expect(plan({ type: "tab", n: 1 })).toEqual([{ run: ["agent.focus", { terminal: "t1" }] }, { reveal: "chat:r1" }]);
+    expect(plan({ type: "tab", n: 3 })).toEqual([{ run: ["tab.select", { id: "sh" }] }]);
+    expect(plan({ type: "tab", n: 7 })).toEqual([]);
+  });
+  test("no pills (or Spaces mode): the space's Nth tab", () => {
+    expect(plan({ type: "tab", n: 2 }, { pills: null })).toEqual([{ run: ["tab.select", { index: 2 }] }]);
+    expect(plan({ type: "tab", n: 2 }, { chats: null })).toEqual([{ run: ["tab.select", { index: 2 }] }]);
+  });
+  test("the tab keys step the pills, the shell included, wrapping", () => {
+    expect(plan({ type: "next-tab" })[0]).toEqual({ run: ["tab.select", { id: "sh" }] });
+    expect(plan({ type: "next-tab" }, { pills: { ...pills, selected: 2 } })[0]).toEqual({ run: ["agent.focus", { terminal: "t1" }] });
+    expect(plan({ type: "prev-tab" }, { pills: { ...pills, selected: 0 } })[0]).toEqual({ run: ["tab.select", { id: "sh" }] });
+  });
+});

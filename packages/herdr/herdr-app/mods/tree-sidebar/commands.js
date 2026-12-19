@@ -17,6 +17,8 @@ export function parseCommand(str) {
   const s = str.trim();
   let m = /^space-([0-9])$/.exec(s);
   if (m) return { type: "space", n: Number(m[1]) };
+  m = /^tab-([1-9])$/.exec(s);
+  if (m) return { type: "tab", n: Number(m[1]) };
   m = /^agent-([0-9])$/.exec(s);
   if (m) return { type: "agent", n: Number(m[1]) || 10 }; // agent-0 is the tenth, drawn as 0
   return SIMPLE.has(s) ? { type: s } : null;
@@ -30,13 +32,21 @@ const select = (e) => (e.kind === "space"
 
 /**
  * planCommand(cmd, model) -> Action[]
- * model = { tree, strip?: the published card strip (tree-sidebar.card-strip; with chats: next-tab / prev-tab step it), chats?: { order, focused } (Chats mode: the four next/previous keys step these running chat rows), skip: Set|array of space ids, focused?: { agent, space }, jumpTree?: the tree with
+ * model = { tree, pills?: the tab strip's numbered pills as drawn (tab-status.pills: { items: [{ terminal } | { tab }],
+ *          selected: index | -1 }; Chats mode: the tab keys and tab-N step and pick these), strip?: the published card strip (tree-sidebar.card-strip; with chats: next-tab / prev-tab step it), chats?: { order, focused } (Chats mode: the four next/previous keys step these running chat rows), skip: Set|array of space ids, focused?: { agent, space }, jumpTree?: the tree with
  *          group nodes, as drawn, that space numbers are counted over (default: tree), meta?: the
  *          space-meta doc (the group commands read the focused space's group from it) }
  * Action = { run: [name, args] } | { peekGroup: groupId } | { newGroup: machine|null } | { moveSpaceToGroup: spaceId }
  *        | { toggleGroupCollapse: groupId } | { toggleGroupMinimize: groupId } | { toggleSkip: spaceId } | { toggleMinimize: spaceId } | { toggleSubagents: address }
  *        | { toggleHistory: address } | { reveal: rowKey }
  */
+/** One pill of the tab strip: a chat (its terminal) or a shell tab; nothing for none. */
+function pickPill(p) {
+  if (p?.terminal) return [{ run: ["agent.focus", { terminal: p.terminal }] }, ...(p.id ? [{ reveal: `chat:${p.id}` }] : [])];
+  if (p?.tab) return [{ run: ["tab.select", { id: p.tab }] }];
+  return [];
+}
+
 export function planCommand(cmd, model) {
   if (!cmd || !model) return [];
   // Chats mode (`model.chats` = { order: running chat rows in list order, focused: the focused terminal | null }): the four
@@ -46,8 +56,16 @@ export function planCommand(cmd, model) {
     return row ? [{ run: ["agent.focus", { terminal: row.terminal }] }, { reveal: `chat:${row.id}` }] : [];
   }
   // The tab keys: in Chats mode with a card strip holding the focused chat, step its chats (wrapping); else the space's tabs.
+  // tab-N: the Nth pill of the strip as drawn, else the space's Nth tab.
+  const pills = model.chats && model.pills && Array.isArray(model.pills.items) && model.pills.items.length ? model.pills : null;
+  if (cmd.type === "tab") return pills ? pickPill(pills.items[cmd.n - 1]) : [{ run: ["tab.select", { index: cmd.n }] }];
   if (cmd.type === "next-tab" || cmd.type === "prev-tab") {
     const dir = cmd.type === "next-tab" ? 1 : -1;
+    // The pills as drawn (chats and the shells pill), wrapping; from none selected, the first or the last.
+    if (pills) {
+      const n = pills.items.length, at = pills.selected ?? -1;
+      return pickPill(pills.items[at < 0 ? (dir > 0 ? 0 : n - 1) : (at + dir + n) % n]);
+    }
     const strip = model.chats && model.strip;
     // The strip is for the terminal focused when it was published: a stale one falls back to the tabs.
     if (strip && Array.isArray(strip.chats) && strip.focus != null && strip.terminal === model.chats.focused && strip.chats.some((c) => c.id === strip.focus)) {
