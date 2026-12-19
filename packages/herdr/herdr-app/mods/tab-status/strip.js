@@ -51,3 +51,18 @@ export function pillPlan({ mode, strip, last, focusedTerminal, spaces, panes }) 
   const owner = last.chats.find((c) => shells.get(c.id).some((t) => t.id === tab));
   return owner ? { strip: last, chats: last.chats, selected: owner.id, shells, shell: tab } : null;
 }
+
+/**
+ * withLeaving(entries, leaving) -> entries with the leaving shell pills put back where they were: each after the last
+ * pill of its chat's block (the chat and the shells after it), marked `leaving`; one whose chat is gone is dropped.
+ * entries: [{ key, chat } | { key, tab, owner }]; leaving: [{ key, tab, owner, n }]. Pure.
+ */
+export function withLeaving(entries, leaving) {
+  const out = entries.slice();
+  for (const g of leaving ?? []) {
+    let at = -1;
+    out.forEach((e, i) => { if (e.key === g.owner || e.owner === g.owner) at = i; });
+    if (at >= 0) out.splice(at + 1, 0, { ...g, leaving: true });
+  }
+  return out;
+}

@@ -17,7 +17,8 @@ the chat (`agent.focus`), right-click opens its chat menu (`tree-sidebar.chat-me
 A chat's shells (the tabs of its space that run no chat of the card): the selected chat's follow its pill as tabs of
 their own (number, icon, name, status; click selects, right-click is the tab menu), numbered on in order so the tab keys
 and `alt`/`cmd`-N reach them; the other chats show theirs as a count and a tabs mark at the end of the pill, which lists
-them (`term-menu` `tab-list`). With a shell focused the last strip stays, its chat selected. Easymotion targets are
+them (`term-menu` `tab-list`). Shell pills open and close animated: each grows from nothing as its chat is
+selected and shrinks away (still drawn, inert, `LEAVE_MS`) as another is (`withLeaving`). With a shell focused the last strip stays, its chat selected. Easymotion targets are
 `agent:<terminal>` for chat pills and `tab:<id>` for shell pills. Spaces mode, a stale strip or a shell of no listed chat's space: the tabs.
 
 ## Props

@@ -1,5 +1,5 @@
 import { test, expect, describe } from "bun:test";
-import { pillPlan, shellsOf, chatStatus } from "../strip.js";
+import { pillPlan, shellsOf, chatStatus, withLeaving } from "../strip.js";
 import { mostUrgent } from "../glyphs.js";
 
 // Space A: chats a (tab1) and b (tab2), shell tab3, and tab4 mixing a shell with chat c. Space B: chat d (tab5), shell tab6.
@@ -62,5 +62,18 @@ describe("chatStatus", () => {
     expect(chatStatus(agents, "t1", null, mostUrgent)).toBe("working");
     expect(chatStatus(agents, "t9", null, mostUrgent, "done")).toBe("done");
     expect(chatStatus(agents, "t1", new Set(["t1"]), mostUrgent)).toBeNull();
+  });
+});
+
+describe("withLeaving", () => {
+  const entries = [{ key: "a", chat: {} }, { key: "shell:x", tab: {}, owner: "a" }, { key: "b", chat: {} }];
+  test("a closing shell goes back after its chat's block, marked leaving", () => {
+    const out = withLeaving(entries, [{ key: "shell:y", owner: "a", n: 3 }]);
+    expect(out.map((e) => e.key)).toEqual(["a", "shell:x", "shell:y", "b"]);
+    expect(out[2].leaving).toBe(true);
+    expect(withLeaving(entries, [{ key: "shell:z", owner: "b" }]).map((e) => e.key)).toEqual(["a", "shell:x", "b", "shell:z"]);
+  });
+  test("its chat gone: dropped", () => {
+    expect(withLeaving(entries, [{ key: "shell:z", owner: "gone" }]).map((e) => e.key)).toEqual(["a", "shell:x", "b"]);
   });
 });

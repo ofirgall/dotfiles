@@ -7,10 +7,12 @@ import { CHAR_PX, nameCap } from "./fit.js";
 import { tabPreview } from "./preview.js";
 import { isWatched } from "./agent-model/notify.js";
 import { motion, publish, DIM } from "./easymotion.js";
-import { pillPlan, chatStatus } from "./strip.js";
+import { pillPlan, chatStatus, withLeaving } from "./strip.js";
 import { mostUrgent } from "./glyphs.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
+// How long a closing shell pill stays drawn: SLIDE's duration and a little.
+const LEAVE_MS = 240;
 import { forkOf } from "./glyphs.js";
 import { tabStatus, resolveProps, tabLook, watchedTabs, tabReview, REVIEW_GLYPH, REVIEW_DONE_GLYPH, NOTIFY_GLYPH, NOTIFY_COLOR, ZOOM_GLYPH, ZOOM_COLOR } from "./status.js";
 
@@ -73,6 +75,9 @@ export default class Tabs extends View {
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
     // Moved tabs slide to their new place.
     this.flip = new Flip("left", () => settings().zoom ?? 1);
+    // Shell pills open and close (render): keys that just appeared, the ones closing ({ key, tab, owner, n, at }),
+    // the shell keys drawn last time, and each shell pill's own width.
+    this.entering = new Set(); this.leaving = new Map(); this.shellsDrawn = new Map(); this.shellW = new Map();
     // For the names' cap (fit.js): the bar's width, and each tab's width without its name.
     this.view = 0; this.chrome = new Map(); this.tabW = new Map(); this.nameW = new Map();
   }
@@ -210,22 +215,33 @@ export default class Tabs extends View {
     // The pills in order: each chat, and right after the selected chat its shells as tabs of their own (the other chats
     // show theirs as a count). All numbered from 1 in this order.
     const entries = plan ? plan.chats.flatMap(c => [{ key: c.id, chat: c },
-      ...(c.id === plan.selected ? (plan.shells.get(c.id) ?? []).map(x => ({ key: `shell:${x.id}`, tab: x })) : [])]) : null;
+      ...(c.id === plan.selected ? (plan.shells.get(c.id) ?? []).map(x => ({ key: `shell:${x.id}`, tab: x, owner: c.id })) : [])]).map((e, i) => ({ ...e, n: i + 1 })) : null;
     const shellKey = plan?.shell != null ? `shell:${plan.shell}` : null;
     const pillIds = entries ? entries.map(e => e.key) : null;
     // The pills as numbered, for the tab keys and tree-sidebar.tab-N (tree-sidebar/commands.js); written only on a change.
     const pillsOut = plan ? { items: entries.map(e => e.chat ? { terminal: e.chat.terminal, id: e.chat.id } : { tab: e.tab.id }), selected: pillIds.indexOf(shellKey ?? plan.selected) } : null;
     const pillsKey = JSON.stringify(pillsOut);
     if (pillsKey !== this.pillsKey) { this.pillsKey = pillsKey; setShared("tab-status.pills", pillsOut); }
+    // Opening and closing shells: a new one grows from nothing (drawn closed once, then opened under a transition), a
+    // gone one is drawn closing (shrinking and fading) for LEAVE_MS before it is dropped.
+    const now = Date.now(), live = new Set(pillIds ?? []);
+    for (const [k, g] of this.leaving) if (live.has(k) || now - g.at > LEAVE_MS || !plan) this.leaving.delete(k);
+    if (plan) for (const [k, e] of this.shellsDrawn) if (!live.has(k)) this.leaving.set(k, { ...e, at: now });
+    const fresh = plan ? entries.filter(e => e.tab && !this.shellsDrawn.has(e.key)).map(e => e.key) : [];
+    this.shellsDrawn = new Map((entries ?? []).filter(e => e.tab).map(e => [e.key, e]));
+    if (fresh.length) { for (const k of fresh) this.entering.add(k); cx.timer.after(20, (cx) => { this.entering.clear(); cx.notify(); }); }
+    if (this.leaving.size && !this.leaveTimer) { this.leaveTimer = true; cx.timer.after(LEAVE_MS + 20, (cx) => { this.leaveTimer = false; cx.notify(); }); }
+    const drawn = plan ? withLeaving(entries, [...this.leaving.values()]) : null;
+    const drawnIds = drawn ? drawn.map(e => e.key) : null;
     const listKey = plan ? "pills" : "tabs";
-    const active = plan ? pillIds.indexOf(shellKey ?? plan.selected) : shown.findIndex(tab => tab.active);
+    const active = plan ? drawnIds.indexOf(shellKey ?? plan.selected) : shown.findIndex(tab => tab.active);
     const selected = plan ? shellKey ?? plan.selected : shown[active]?.id;
     if (selected !== this.selected || active !== this.selectedIndex) {
       this.selected = selected;
       this.selectedIndex = active;
       if (active >= 0) this.scroll.scroll_to_item(active + 1);
     }
-    this.flip.list(listKey, plan ? pillIds : shown.map(x => x.id), 3);
+    this.flip.list(listKey, plan ? drawnIds : shown.map(x => x.id), 3);
     const pill = selected ? this.flip.place(listKey, selected) : null;
     // Easymotion: the tabs shown (the bar draws no agents of its own, only a status mark per tab).
     const em = motion();
@@ -360,12 +376,12 @@ export default class Tabs extends View {
         .when(c.worktree, el => el.child(div().id(`pill-wt-${c.id}`).flex_none().text_color(t.dim).tooltip("Worktree").child("\u2442")))
         .when(mark && sp.position === "after", el => el.child(mark))
         .when(shells.length > 0, el => el.child(shellsChip(c, shells)));
-      return this.flip.item(el, "pills", c.id, (size, cx) => { if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+      return this.flip.item(el, "pills", c.id, (size, cx) => { if (drawnIds.indexOf(c.id) <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
     };
     // A shell of the selected chat: a tab's look (number, icon, name, status); click selects it, right-click opens the
     // tab's menu.
-    const shellPill = (x, i) => {
-      const key = `shell:${x.id}`, on = key === shellKey, program = leadOf(x)?.program;
+    const shellPill = (x, n, leaving) => {
+      const key = `shell:${x.id}`, on = key === shellKey && !leaving, program = leadOf(x)?.program;
       const look = tabLook(tabStatus(all, x.id, subs), t, sp, on, t.chrome);
       const mark = markFor(look);
       const el = h_flex().id(`pill-${key}`).h(29).px(10).gap(7).rounded(7).items_center().flex_none().text_size(12.8)
@@ -373,15 +389,29 @@ export default class Tabs extends View {
         .when(em.dim(`tab:${x.id}`), el => el.opacity(DIM))
         .when(!on, el => el.hover(s => s.bg(hoverFill)))
         .when(Boolean(look), el => el.child(div().absolute().left(10).right(10).bottom(1).h(2).rounded(1).bg(look.bg)))
-        .on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); })
+        .when(!leaving, el => el.on_mouse_down("left", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); })
         .on_mouse_up("left", () => run("tab.select", { id: x.id }))
-        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: x.id, space: spaces().find(p => (p.tabs ?? []).some(y => y.id === x.id))?.id } } }); })
-        .child(em.keycap(`tab:${x.id}`, `em-${key}`) ?? div().flex_none().text_color(on ? t.accent : t.dim).when(on, el => el.font_bold()).child(String(i + 1)))
+        .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); this.dismissPreview(cx); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: x.id, space: spaces().find(p => (p.tabs ?? []).some(y => y.id === x.id))?.id } } }); }))
+        .child(em.keycap(`tab:${x.id}`, `em-${key}`) ?? div().flex_none().text_color(on ? t.accent : t.dim).when(on, el => el.font_bold()).child(String(n)))
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(14).text_color(t.muted) : image(program.icon).size(14)))
         .when(mark && sp.position === "before", el => el.child(mark))
         .child(div().id(`pill-name-${key}`).max_w(240).truncate().child(nameOf(x)))
         .when(mark && sp.position === "after", el => el.child(mark));
-      return this.flip.item(el, "pills", key, (size, cx) => { if (i <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
+      return el.on_size_change((size, cx) => {
+        const w = size.width / zoom();
+        if (Math.abs(w - (this.shellW.get(key) ?? -1)) > 0.5) { this.shellW.set(key, w); cx.notify(); }
+      });
+    };
+    // A shell pill in a box that clips it: opening, the box goes from 0 wide (and clear) to the pill's width; closing,
+    // back to 0. The box is the list's item, so the selected fill follows its width as it changes.
+    const shellBox = (e) => {
+      const opening = this.entering.has(e.key), closed = e.leaving || opening, wd = this.shellW.get(e.key);
+      const policy = opening ? 0 : SLIDE;
+      const box = div().id(`box-${e.key}`).flex_none().overflow_hidden()
+        .when(closed, el => el.w(0).opacity(0)).when(!closed && wd != null, el => el.w(wd).opacity(1))
+        .transition("width", policy).transition("opacity", policy)
+        .child(shellPill(e.tab, e.n, e.leaving));
+      return this.flip.item(box, "pills", e.key, (size, cx) => { if (drawnIds.indexOf(e.key) <= active) { this.scroll.scroll_to_item(active + 1); cx.notify(); } });
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
     // A bar below the terminals (TUI tab_bar_position = "bottom") is not the title bar.
@@ -395,7 +425,7 @@ export default class Tabs extends View {
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
     this.syncPanel(space, panel, body, enabled);
     this.flip.run(cx);
-    const tabs = plan ? entries.map((e, i) => e.chat ? pillItem(e.chat, i) : shellPill(e.tab, i)) : shown.map(item);
+    const tabs = plan ? drawn.map(e => e.chat ? pillItem(e.chat, e.n - 1) : shellBox(e)) : shown.map(item);
     return h_flex().id("tab-row").size_full().min_w(0).px(10).pl(lightsPadding).gap(3).items_center().bg(t.chrome).when(atBottom, el => el.border_t(1)).when(!atBottom, el => el.border_b(1)).border_color(t.border)
       .on_size_change((size, cx) => { const w = size.width / zoom(); if (Math.abs(w - (this.barW ?? 0)) > 8) { this.barW = w; cx.notify(); } })
       .on_mouse_up("left", () => { this.pressed = null; })
