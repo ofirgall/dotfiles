@@ -148,11 +148,13 @@ export const chatMethods = {
   chatInputs() {
     const all = terminals();
     const ps = panes();
+    // agents() carries the seen-aware word (done = finished and not yet looked at); terminals() only the core's raw state.
+    const seen = new Map(agents().map((a) => [a.address, a.status]));
     return this.chatMachines().map((m) => {
       let list;
       if (m.online) {
         list = terminalsOf(all, m.name).map((t) => ({
-          address: t.address, status: t.status ?? null, title: t.title ?? "", labels: t.labels ?? {}, session: t.session, program: t.program,
+          address: t.address, status: seen.get(t.address) ?? t.status ?? null, title: t.title ?? "", labels: t.labels ?? {}, session: t.session, program: t.program,
           folder: this.fg[t.address] || ps.find((p) => p.terminal === t.address)?.cwd || t.cwd || "",
         }));
         const key = JSON.stringify(list.map((t) => [t.address, t.session?.id ?? null]));
