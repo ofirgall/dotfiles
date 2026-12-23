@@ -1,0 +1,9 @@
+schema = 1
+name = "cs2-workshop-reset"
+description = "reset-cs2-workshop.ps1: back up and clear the CS2 Steam Workshop cache so Steam re-downloads every item"
+when = 'all(os = "windows", gui)'
+requires = ["local-bin"]
+
+[[files]]
+src = "reset-cs2-workshop.ps1"
+dst = "~/.local/bin/reset-cs2-workshop.ps1"

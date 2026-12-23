@@ -7,4 +7,5 @@ packages = [
   "font-caskaydia-cove", "font-ubuntu-mono", "font-jetbrains-mono", "font-iosevka-term", "font-commit-mono",
   "font-0xproto", "font-recursive-mono", "font-maple-mono", "font-nerdwand-windows",
   "desktop-shortcuts",
+  "cs2-workshop-reset",
 ]
