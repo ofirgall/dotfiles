@@ -61,6 +61,7 @@ alias ezp='ez --workspace $HOME/workspace/personal/'
 alias ezw='ez --workspace $HOME/workspace/work/'
 
 # Misc
+alias nohist='unset HISTFILE && echo "history disabled for this session"' # stop writing this shell's history to disk
 alias taskopen-fzf='taskopen -l | sed "s/ *[0-9]*) //" | sed "/^$/d" | fzf | sed "s/.*-- \([0-9]*\)/\1/" | sponge | { IFS= read -r x; { printf "%s\n" "$x"; cat; } | xargs taskopen }'
 
 function ai() {
