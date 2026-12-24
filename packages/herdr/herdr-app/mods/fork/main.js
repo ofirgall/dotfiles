@@ -2,7 +2,8 @@
 // fork.split[:<terminal>] (ctrl-b shift-f, "Fork chat → split") fork that terminal's Claude
 // session (default: the focused one) into a new tab of its space or a split beside it.
 // fork.open:<transcript> (the hover card's lineage links) focuses the terminal running that
-// session, else resumes it in a new space. herdr-fork (the fork-msg skill) leaves
+// session, else resumes it in a new space. fork.restart[:<terminal>] (F8, through nvim-aware)
+// ends that terminal's Claude or Codex and resumes the same chat in its shell, in place. herdr-fork (the fork-msg skill) leaves
 // fork-requests/<terminal>.json ({message, session, transcript}) and runs fork.tab:<terminal>.
 // The fork's SessionStart hook (herdr-transcript.sh) records the lineage in claude-forks.tsv.
 import { View, div } from "gpui-kit";
@@ -10,6 +11,7 @@ import { nextCommand, notify, run, focused, terminals, agents, panes, spaces, ho
 import { randomUUID } from "crypto";
 import { isSidekick, sessionFolder, parseProcEnv, inheritedEnv, forkArgv, resumeArgv, runningTerminal, sessionId, forkName, parseRequest, parseCommand, parseModes } from "./agent-model/fork.js";
 import { spaceFor } from "./space-for.js";
+import { runningAgent, resumeLine } from "./restart.js";
 
 const state = () => `${home()}/.local/state/herdr-app`;
 // Every step logs to herdr-app.log as "fork: …" (grep fork: ~/.config/herdr-app/herdr-app.log).
@@ -39,21 +41,29 @@ async function parentEnv(address) {
   try {
     const r = await hc(["get", address, "--json"]);
     const fg = r.code === 0 ? JSON.parse(r.stdout)?.foreground : null;
-    const pid = Number(fg?.pid);
-    if (!Number.isInteger(pid) || pid <= 0) { log(`env: no foreground pid for ${address} (hc get exit ${r.code}${r.code ? `: ${r.stderr.trim()}` : ""})`); return []; }
-    const linux = window()?.platform === "linux";
-    const out = linux
-      ? await exec("sh", ["-c", 'tr "\\0" "\\n" < "/proc/$1/environ"', "sh", String(pid)], { timeout: 3000 })
-      : await exec("ps", ["-wwE", "-o", "command=", "-p", String(pid)], { timeout: 3000 });
-    if (out.code !== 0) { log(`env: reading pid ${pid} failed (exit ${out.code}): ${out.stderr.trim()}`); return []; }
-    const all = parseProcEnv(out.stdout, { argv: fg.argv ?? [], linux });
+    if (!fg) log(`env: no foreground for ${address} (hc get exit ${r.code}${r.code ? `: ${r.stderr.trim()}` : ""})`);
+    const all = fg ? await procEnv(fg) : [];
     const kept = inheritedEnv(all);
-    log(`env: pid ${pid} (${(fg.argv ?? []).slice(0, 2).join(" ")}): ${all.length} vars, ${kept.length} inherited${all.length ? "" : `, ps output starts ${JSON.stringify(out.stdout.slice(0, 160))}`}`);
+    log(`env: ${all.length} vars, ${kept.length} inherited`);
     return kept;
   } catch (e) {
     log(`env: ${e?.message ?? e}`);
     return [];
   }
+}
+
+// Every variable a foreground process ({pid, argv}, from hc get) runs with; [] when unreadable.
+async function procEnv(fg) {
+  const pid = Number(fg?.pid);
+  if (!Number.isInteger(pid) || pid <= 0) return [];
+  const linux = window()?.platform === "linux";
+  const out = linux
+    ? await exec("sh", ["-c", 'tr "\\0" "\\n" < "/proc/$1/environ"', "sh", String(pid)], { timeout: 3000 })
+    : await exec("ps", ["-wwE", "-o", "command=", "-p", String(pid)], { timeout: 3000 });
+  if (out.code !== 0) { log(`env: reading pid ${pid} failed (exit ${out.code}): ${out.stderr.trim()}`); return []; }
+  const all = parseProcEnv(out.stdout, { argv: fg.argv ?? [], linux });
+  log(`env: pid ${pid} (${(fg.argv ?? []).slice(0, 2).join(" ")}): ${all.length} vars${all.length ? "" : `, ps output starts ${JSON.stringify(out.stdout.slice(0, 160))}`}`);
+  return all;
 }
 
 async function fork(verb, address, cx) {
@@ -138,8 +148,56 @@ async function open(transcript) {
   log(`space.new returned ${JSON.stringify(run("space.new", { folder, argv }))}`);
 }
 
+// F8: end the terminal's agent (its process group: MCP servers and shells it started go too),
+// wait for its shell to come back to the front, then type the resume line into it.
+async function restart(address, cx) {
+  const f = focused();
+  address = address ?? f?.shown ?? f?.terminal ?? null;
+  if (!address) return say("No terminal to restart", "warning");
+  if (address.includes("/")) return say("Restarting an agent on another machine isn't supported yet", "warning");
+  const get = async () => {
+    const r = await hc(["get", address, "--json"]);
+    return r.code === 0 ? JSON.parse(r.stdout) : null;
+  };
+  const sleep = (ms) => new Promise((resolve) => cx.timer.after(ms, () => resolve()));
+  const t = await get();
+  const programKey = terminals().find((x) => x.address === address)?.program?.key ?? null;
+  const agent = runningAgent(t, programKey);
+  log(`restart ${address}: session ${JSON.stringify(t?.session ?? null)}, foreground ${JSON.stringify(t?.foreground?.argv?.slice(0, 2) ?? null)}, program ${programKey} → ${agent ?? "nothing to restart"}`);
+  if (!agent) return say("No running Claude or Codex chat to restart here", "warning");
+  const fg = t.foreground;
+  const transcript = t.labels?.["claude.transcript"] ?? null;
+  const folder = agent === "claude"
+    ? sessionFolder(transcript, [t.labels?.["claude.cwd"], fg.cwd, t.cwd])
+    : fg.cwd ?? t.cwd ?? null;
+  const codexHome = agent === "codex" ? ((await procEnv(fg)).find(([k]) => k === "CODEX_HOME")?.[1] ?? null) : null;
+  const line = resumeLine(agent, { id: t.session.id, folder, transcript, codexHome, home: home() });
+  log(`restart ${address}: will type ${line}`);
+
+  const kill = async (sig) => {
+    // The group when the agent leads its own (job control), else the process alone.
+    const g = await exec("kill", [`-${sig}`, `-${fg.pid}`], { timeout: 3000 }).catch(() => ({ code: 1 }));
+    if (g.code !== 0) await exec("kill", [`-${sig}`, String(fg.pid)], { timeout: 3000 }).catch(() => null);
+  };
+  await kill("TERM");
+  for (let i = 0; i < 40; i++) {
+    await sleep(250);
+    const now = await get().catch(() => null);
+    if (!now || now.state !== "live") return say(`${address} closed when its ${agent} ended: nothing to resume into`);
+    if (now.foreground?.pid === now.pid) {
+      log(`restart ${address}: shell is back after ${(i + 1) * 250} ms`);
+      run("terminal.send_text", { terminal: address, text: line });
+      run("terminal.send_key", { terminal: address, keys: "enter" });
+      return;
+    }
+    if (i === 19) { log(`restart ${address}: ${agent} ignored SIGTERM for 5 s, sending SIGKILL`); await kill("KILL"); }
+  }
+  say(`${agent} in ${address} did not exit within 10 s: not restarted`);
+}
+
 async function command(name, cx) {
   log(`command "${name}"`);
+  if (name === "restart" || name.startsWith("restart:")) return restart(name.slice("restart:".length) || null, cx);
   const c = parseCommand(name);
   if (!c) return console.warn(`fork: unknown command "${name}"`);
   if (c.verb === "open") return open(c.transcript);

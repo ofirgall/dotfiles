@@ -1,10 +1,14 @@
 // Sidekick (KoalaVim's AI agents in their own panes): Alt+a, Ctrl+e and the prompt-edit
-// round trip. Sidekick labels each agent it starts with the Neovim terminal that started it.
+// round trip; F8 restarts a plain Claude or Codex chat in place. Sidekick labels each
+// agent it starts with the Neovim terminal that started it.
 export const HOST_LABEL = "sidekick.host";
 
 const KEYS = { sidekick_minimize: "alt-a", sidekick_edit: "ctrl-e", sidekick_restart: "f8" };
 
 const paneOf = (paneList, terminal) => paneList.find((p) => p.terminal === terminal);
+
+/** A Claude or Codex chat runs in front of this terminal: F8 restarts it (fork.restart). */
+const runsChat = (t) => ["claude", "codex"].includes(t?.session?.agent) && t.program?.key === t.session.agent;
 
 /** The label's terminal as this window names it. Sidekick labels the agent with its host
  *  as that machine's core knows it (`t4`); a window viewing the machine calls it `vps/t4`. */
@@ -22,6 +26,8 @@ export function sidekickPlan(cmd, focusedInfo, terminalList, paneList, restore) 
     const label = term?.labels?.[HOST_LABEL];
     const host = label ? hostOf(id, label) : null;
     const hostPane = host ? paneOf(paneList, host) : null;
+    // F8 in a Claude or Codex pane: the fork mod resumes the same chat in place.
+    if (cmd === "sidekick_restart" && !label && runsChat(term)) return [[`fork.restart:${id}`, {}]];
     // Any other terminal (or an agent whose Neovim isn't shown) gets its key.
     if (!hostPane) return id ? [["terminal.send_key", { keys: KEYS[cmd], terminal: id }]] : [];
     // Ctrl+e: the agent opens $EDITOR, which sidekick sends to its Neovim.

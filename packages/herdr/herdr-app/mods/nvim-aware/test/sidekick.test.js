@@ -41,6 +41,15 @@ test("alt-a zooms neovim, or moves a zoomed tab's zoom to it", () => {
   ]);
 });
 
+test("f8 in a claude or codex pane restarts its chat; not once another program runs there", () => {
+  const chat = (agent, key) => ({ address: "t9", session: { agent, id: "s" }, program: { key } });
+  const plan = (t) => sidekickPlan("sidekick_restart", { terminal: "t9" }, [t], [{ pane: "p9", terminal: "t9", tab: "c" }], new Map());
+  expect(plan(chat("claude", "claude"))).toEqual([["fork.restart:t9", {}]]);
+  expect(plan(chat("codex", "codex"))).toEqual([["fork.restart:t9", {}]]);
+  expect(plan(chat("claude", "kv"))).toEqual([["terminal.send_key", { keys: "f8", terminal: "t9" }]]);
+  expect(plan(chat("pi", "pi"))).toEqual([["terminal.send_key", { keys: "f8", terminal: "t9" }]]);
+});
+
 test("f8 on a sidekick agent restarts its neovim, elsewhere it's the program's", () => {
   expect(sidekickPlan("sidekick_restart", { terminal: "t2" }, terms, panes(), new Map())).toEqual([
     ["terminal.send_key", { keys: "f8", terminal: "t1" }],
