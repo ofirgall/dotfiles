@@ -1,6 +1,25 @@
 schema = 1
 name = "claude-swap"
-description = "claude-swap account switcher (uv tool)"
+description = "claude-swap account switcher (fork: a retired session profile is archived, not deleted)"
 bins = ["claude-swap", "cswap"]
+providers_only = true
 
+# Built from our fork's working clone. Its main branch archives a retired session profile (`cswap remove`,
+# an `add` that takes over its slot, a profile failing validation) into session-archive/<email>/ in the
+# backup dir instead of deleting it, and the next profile for that email takes the files back. Upstream
+# deleted the profile, and with run.shareHistory off that was the account's only copy of its
+# conversations. `upstream` in the clone is realiti4/claude-swap.
+[providers.git]
+when   = 'not(tag = "sandbox")'
+url    = "git@github.com:ofirgall/claude-swap.git"
+dst    = "~/workspace/personal/claude-swap"
+branch = "main"
+min_rev = "67e2525"
+pin_on_commit = true
+build  = "uv tool install --force --reinstall ."
+check  = "uv tool list --show-paths | grep -q '^claude-swap ' && grep -q 'directory' \"$(uv tool dir)/claude-swap/uv-receipt.toml\""
+uninstall = "uv tool uninstall claude-swap"
+
+# No ssh key in a sandbox to clone the fork with: upstream from PyPI.
 [providers.uv]
+when = 'tag = "sandbox"'
