@@ -6,5 +6,6 @@ packages = [
   "aerospace", "aerospace-scripts", "aerospace-switcher",
   "sketchybar-app-font", "sketchybar", "borders",
   "macos-defaults", "macos-power",
+  "finder", "finder-menu", "finder-address-bar",
   "awake-sudoers", "awake",
 ]

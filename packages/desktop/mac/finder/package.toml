@@ -1,0 +1,32 @@
+schema = 1
+name = "finder"
+description = "Finder preferences: status bar, folder-scoped search, file extensions"
+when = 'os = "macos"'
+
+# No path bar at the bottom: finder-address-bar shows the path at the top
+[[defaults]]
+domain  = "com.apple.finder"
+key     = "ShowPathbar"
+value   = false
+restart = ["Finder"]
+
+# Status bar: item count and free space
+[[defaults]]
+domain  = "com.apple.finder"
+key     = "ShowStatusBar"
+value   = true
+restart = ["Finder"]
+
+# Search the current folder by default instead of the whole Mac
+[[defaults]]
+domain  = "com.apple.finder"
+key     = "FXDefaultSearchScope"
+value   = "SCcf"
+restart = ["Finder"]
+
+# Always show file extensions
+[[defaults]]
+domain  = "NSGlobalDomain"
+key     = "AppleShowAllExtensions"
+value   = true
+restart = ["Finder"]

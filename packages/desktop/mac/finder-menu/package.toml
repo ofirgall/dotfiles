@@ -1,0 +1,19 @@
+schema = 1
+name = "finder-menu"
+description = "Finder right-click menu: New File, Open Terminal Here, Open Folder With, Copy Path"
+when = 'os = "macos"'
+bin = "finder-menu"
+
+[providers.brew]
+tap = "nikgrbn/tap"
+
+# Terminal for "Open Terminal Here" (automatic would pick Ghostty too, but only until iTerm2 is installed)
+[[defaults]]
+domain = "local.findermenu"
+key    = "Terminal"
+value  = "com.mitchellh.ghostty"
+
+# brew only builds the app: `enable` copies it to ~/Applications and turns the Finder extension on.
+# It is needed after every upgrade too.
+[hooks]
+post_install = "finder-menu enable"
