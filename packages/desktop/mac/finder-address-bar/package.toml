@@ -1,37 +1,22 @@
 schema = 1
 name = "finder-address-bar"
-description = "Editable, clickable address bar over Finder windows (FinderPathBar.app)"
-when = 'os = "macos"'
+description = "Editable, clickable address bar in Finder windows and Open/Save dialogs (ofirgall/finder-address-bar)"
+when = 'all(os = "macos", not(tag = "sandbox"))'
 
-# No cask upstream: the notarized release zip, pinned by version and sha256. To update, change the
-# version in `check` and in the url, and the sha256.
-[providers.script]
-check   = '[ "$(defaults read /Applications/FinderPathBar.app/Contents/Info CFBundleShortVersionString 2>/dev/null)" = 1.4.4 ]'
-version = "defaults read /Applications/FinderPathBar.app/Contents/Info CFBundleShortVersionString"
-fetch   = { url = "https://github.com/Thominho/finder-address-bar/releases/download/v1.4.4/FinderPathBar.zip", sha256 = "ee249959310ecc06ec62fc4a0b77c67f03514bde01d1d827c3c1a7f313c3e254" }
-install = '''
-tmp=$(mktemp -d)
-trap 'rm -rf "$tmp"' EXIT
-ditto -x -k {fetched} "$tmp"
-codesign --verify --deep --strict "$tmp/FinderPathBar.app"
-pkill -x FinderPathBar || true
-rm -rf /Applications/FinderPathBar.app
-mv "$tmp/FinderPathBar.app" /Applications/FinderPathBar.app
-'''
-
-# The app replaces itself from GitHub releases by default; the version is pinned here instead.
-[[defaults]]
-domain = "local.finderpathbar"
-key    = "autoUpdate"
-value  = false
+# Our fork of Thominho/finder-address-bar: adds the bar to Open and Save dialogs. Built from the working clone,
+# needs only the Command Line Tools. The build is signed ad hoc, so macOS forgets its permissions with every build:
+# `make install` clears the old entries and opens the app, which asks again (manual/first-launch.md).
+[providers.git]
+url    = "git@github.com:ofirgall/finder-address-bar.git"
+dst    = "~/workspace/personal/finder-address-bar"
+branch = "open-save-dialogs"
+min_rev = "582de56"
+pin_on_commit = true
+build  = "make install"
+check  = '[ "$(defaults read /Applications/FinderPathBar.app/Contents/Info CFBundleIdentifier 2>/dev/null)" = dev.ofirgall.finderpathbar ]'
 
 # Terminal for "Open in Terminal" and for typing `terminal` in the bar
 [[defaults]]
-domain = "local.finderpathbar"
+domain = "dev.ofirgall.finderpathbar"
 key    = "terminal"
 value  = "com.mitchellh.ghostty"
-
-# First launch shows the setup dialog (manual/first-launch.md); after an update it restarts the app that
-# `install` stopped. Full path: LaunchServices may not know the name yet right after the install.
-[hooks]
-post_install = "open -a /Applications/FinderPathBar.app"
