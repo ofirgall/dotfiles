@@ -148,3 +148,20 @@ settings.
 #### Scenario: Missing privilege
 - **WHEN** the sudoers rule is missing
 - **THEN** the privilege item shows the exact rule, a "Copy" button and the `dots apply --with-sudo` hint, and lid-closed mode's toggle explains it is unavailable
+
+### Requirement: Right-click opens a control panel
+A right-click or Ctrl-click on the icon SHALL open a floating panel anchored under the icon, holding every control the
+menu had: state and time left, start/stop, duration, display sleep, lid-closed mode, battery threshold, start at
+login, Welcome… and Quit. It SHALL close on a click outside, on Escape or when the icon is clicked again.
+
+#### Scenario: Open and change a setting
+- **WHEN** the user right-clicks the icon and turns on lid-closed mode in the panel
+- **THEN** the setting takes effect at once, the panel stays open, and the welcome window shows the same value
+
+#### Scenario: Dismiss
+- **WHEN** the panel is open and the user clicks elsewhere or presses Escape
+- **THEN** the panel closes and the activation state is unchanged
+
+#### Scenario: Live state
+- **WHEN** a timed activation is running while the panel is open
+- **THEN** the panel shows the time left counting down and an active (green) state

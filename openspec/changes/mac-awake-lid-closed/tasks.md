@@ -38,6 +38,11 @@
 - [x] 7.3 Show the lid-closed privilege status from `sudo -n -l`, with the exact rule, a Copy button and the `dots apply --with-sudo` hint when missing; refresh items when the window becomes key and on a short timer while open; verify with the rule installed it shows ready
 - [x] 7.4 Document onboarding and the hidden-icon fix in the README; verify the README matches the window's wording
 
+## 8. Control panel (inspired by Burnrate)
+
+- [x] 8.1 Replace the right-click NSMenu with a SwiftUI panel in a nonactivating borderless NSPanel anchored under the status item (glass `thickMaterial` shell, 20pt corners, capsule pill pickers, violet idle / green active tint, adapted from ~/workspace/work/Burnrate's PanelChrome, PillPicker and AwakeButton with MIT credit in the README); verify `make install` builds with the Command Line Tools only and right-click opens it under the cup
+- [x] 8.2 Wire every control to the same settings and actions as the welcome window, with live state (countdown, active tint) and dismiss on outside click, Escape and icon click; verify a toggle in the panel shows up in the welcome window and vice versa, and SleepDisabled is 0 after the checks
+
 ## 6. Integration
 
 - [ ] 6.1 End-to-end on this MacBook: enable lid-closed mode, activate, close the lid for a minute while a `ping`/`sleep` loop logs timestamps, reopen, deactivate; verify the log has no gap and `pmset -g` shows `SleepDisabled 0` afterwards
