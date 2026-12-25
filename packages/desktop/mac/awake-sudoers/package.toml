@@ -1,0 +1,32 @@
+schema = 1
+name = "awake-sudoers"
+description = "Password-less `pmset -a disablesleep 0|1` for Awake's lid-closed mode (/etc/sudoers.d/awake-pmset)"
+when = 'all(os = "macos", not(tag = "sandbox"))'
+
+# Only these two exact commands are granted. The rule is validated with `visudo -cf` before it is
+# installed, so a broken one never reaches /etc/sudoers.d. The install runs under sudo and writes the
+# rule for $SUDO_USER.
+# dots runs `check` unprivileged, and the 0440 root file is unreadable there: it asks sudo for the
+# user's own privileges instead and wants the granted line to match exactly. `sudo -n -l` needs no
+# password once the user has a NOPASSWD rule.
+[providers.script]
+needs_root  = true
+versionless = true
+check = '''
+test -f /etc/sudoers.d/awake-pmset
+privileges=$(/usr/bin/sudo -n -l 2>/dev/null)
+grep -x '[[:space:]]*(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1' <<<"$privileges" >/dev/null
+'''
+install = '''
+user=${SUDO_USER:-}
+if [[ -z $user || $user == root ]]; then
+    echo "awake-sudoers: SUDO_USER is empty or root, run dots as your own user" >&2
+    exit 1
+fi
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+printf '%s ALL=(root) NOPASSWD: /usr/bin/pmset -a disablesleep 0, /usr/bin/pmset -a disablesleep 1\n' "$user" >"$tmp"
+/usr/sbin/visudo -cf "$tmp"
+/usr/bin/install -m 0440 -o root -g wheel "$tmp" /etc/sudoers.d/awake-pmset
+'''
+uninstall = "rm -f /etc/sudoers.d/awake-pmset"

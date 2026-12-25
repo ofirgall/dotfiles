@@ -1,0 +1,19 @@
+schema = 1
+name = "awake"
+description = "Awake menu-bar app (ofirgall/awake) built in ~/workspace/personal/awake: keeps the Mac awake"
+when = 'all(os = "macos", not(tag = "sandbox"))'
+requires = ["awake-sudoers"]
+providers_only = true
+
+# Built from our repo's working clone. dots pulls main only when the clone is clean and on main,
+# otherwise builds it as it is, and records the built commit (`-dirty` with uncommitted changes).
+# Needs only the Command Line Tools, no Xcode. Lid-closed mode runs `sudo -n pmset`, allowed by the
+# sudoers rule from awake-sudoers.
+[providers.git]
+url    = "git@github.com:ofirgall/awake.git"
+dst    = "~/workspace/personal/awake"
+branch = "main"
+min_rev = "650159b"
+pin_on_commit = true
+build  = "make install"
+check  = "test -d /Applications/Awake.app"
