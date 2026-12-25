@@ -9,7 +9,7 @@ when = 'all(os = "macos", not(tag = "sandbox"))'
 [providers.git]
 url    = "git@github.com:ofirgall/finder-address-bar.git"
 dst    = "~/workspace/personal/finder-address-bar"
-branch = "open-save-dialogs"
+branch = "main"
 min_rev = "582de56"
 pin_on_commit = true
 build  = "make install"
