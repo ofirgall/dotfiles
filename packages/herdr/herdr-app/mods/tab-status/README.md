@@ -19,7 +19,24 @@ their own (number, icon, name, status; click selects, right-click is the tab men
 and `alt`/`cmd`-N reach them; the other chats show theirs as a count and a tabs mark at the end of the pill, which lists
 them (`term-menu` `tab-list`). Shell pills open and close animated: each grows from nothing as its chat is
 selected and shrinks away (still drawn, inert, `LEAVE_MS`) as another is (`withLeaving`). With a shell focused the last strip stays, its chat selected. Easymotion targets are
-`agent:<terminal>` for chat pills and `tab:<id>` for shell pills. Spaces mode, a stale strip or a shell of no listed chat's space: the tabs.
+`agent:<terminal>` for chat pills and `tab:<id>` for shell pills. Spaces mode, or a focused terminal that is neither a listed
+chat nor a shell of one's space: the tabs.
+
+With the sidebar hidden or collapsed `tree-sidebar` publishes nothing new, so the bar keeps the card it last drew: focus
+moving to another of its chats or their shells keeps the pills, with that one selected, and ended chats are dropped.
+Titles, order and new chats are as of the last draw; another card needs the sidebar shown.
+
+## Tab keys
+
+The tab keys (`keys.json`) are handled here, as the tab bar stays on screen with the sidebar hidden. They pick what the bar
+numbers, pills or else the space's tabs (`keys.js`, pure); the pills are computed when the key is pressed.
+
+| Command (`tab-status.`) | Keys | Does |
+|---|---|---|
+| `tab-1` to `tab-9` | `alt`-N, `cmd`-N | The Nth pill (a chat gets focus, a shell its tab selected), else the space's Nth tab. No Nth pill: nothing. |
+| `tab-0` | `alt-0` | The same for the tenth. |
+| `next-tab` | `alt-.`, `ctrl-tab`, `cmd-shift-]` | The next pill, else the next tab, wrapping. |
+| `prev-tab` | `alt-,`, `ctrl-shift-tab`, `cmd-shift-[` | The previous one. |
 
 ## Props
 
@@ -47,5 +64,6 @@ Example: `{"glyph_position": "after", "inactive_dim": 42, "status_colors": {"blo
 `main.js` (tabs copy, label content changed), `status.js` (pure: per-tab selection, props, colors),
 `glyphs.js` (byte-identical copy of `tree-sidebar/glyphs.js`; never edit it here).
 `strip.js` (pure: which pills and which tabs fold).
+`keys.js` (pure: the tab key commands to app commands).
 `flip.js` (byte-identical copy of `tree-sidebar/flip.js`: reorder slides and the pill's place; never edit it here). Tests: `bun test`
 (`make test-mods`).

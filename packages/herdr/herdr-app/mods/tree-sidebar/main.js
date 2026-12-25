@@ -1509,7 +1509,7 @@ export default class TreeSidebar extends View {
     if (name.startsWith("move-detected:")) { this.moveDetected(name.slice("move-detected:".length), cx); cx.notify(); return; }
     const cmd = parseCommand(name);
     if (!cmd) { this.warn(`unknown command "${name}"`); return; }
-    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta, chats: this.chatsMode() ? this.chatStepModel() : null, strip: this.chatsMode() ? shared("tree-sidebar.card-strip") ?? null : null, pills: this.chatsMode() ? shared("tab-status.pills") ?? null : null })) {
+    for (const action of planCommand(cmd, { tree: this.tree, skip: this.numberSkip, jumpTree: this.numTree, meta: this.meta, chats: this.chatsMode() ? this.chatStepModel() : null })) {
       if (action.run) run(action.run[0], action.run[1]);
       else if (action.peekGroup) this.peekGroup(action.peekGroup, cx);
       else if ("newGroup" in action) this.newGroup(action.newGroup);
@@ -2051,10 +2051,13 @@ export default class TreeSidebar extends View {
       }
     }
 
-    // Bring the focused agent (else the active space) into view when it, or its place in the list, changes;
-    // a row already in view stays put. A key command can ask for a row too.
+    // Bring the focused agent (else the active space; in Chats mode the focused chat) into view when it, or its place in
+    // the list, changes; a row already in view stays put. A key command can ask for a row too.
     const focusedAgent = chats ? null : this.tree.flatMap((s) => (s.expanded ? s.agents : [])).find((a) => a.focused);
-    const activeKey = chats ? null : focusedAgent ? `agent:${focusedAgent.address}` : (this.tree.find((s) => s.active) ? `space:${this.tree.find((s) => s.active).id}` : null);
+    const focus = chats ? focused()?.terminal : null;
+    // A chat on two terminals is found by either; one with no row drawn (folded, behind "show more") has no place to go to.
+    const focusedChat = focus ? [...this.chatWorld.rows.values()].find((r) => r.terminal === focus || r.terminals?.includes(focus)) : null;
+    const activeKey = chats ? (focusedChat ? `chat:${focusedChat.id}` : null) : focusedAgent ? `agent:${focusedAgent.address}` : (this.tree.find((s) => s.active) ? `space:${this.tree.find((s) => s.active).id}` : null);
     const want = this.reveal ?? activeKey;
     const at = want ? (this.rowIndex.get(want) ?? -1) : -1;
     if (want !== this.revealed || at !== this.revealedAt || this.reveal) {

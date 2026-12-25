@@ -262,10 +262,11 @@ closed; forks and nested chats hang on elbows.
 - **Card strip and tab keys.** In Chats mode the sidebar publishes `tree-sidebar.card-strip` (shared state, written only
   when it changes; null in Spaces mode): the running, online chats of the card holding the focused chat
   (`{ card, chats: [{ id, index, title, status, terminal, worktree }], terminal, focus }`), which `tab-status` draws as
-  pills, numbered from 1; it publishes them back as `tab-status.pills` (`{ items: [{ terminal, id } | { tab }], selected }`: chats, and the selected chat's shells after it). `next-tab` / `prev-tab` (`alt-.` / `alt-,`, `ctrl-tab`, `cmd-shift-]` and friends) step those
-  pills, wrapping, and `tab-1`..`tab-9` (`cmd-1`..`cmd-9`) pick one; with no pills drawn (Spaces mode, a terminal of
-  another space) they run `tab.next` / `tab.prev` / `tab.select {index}`. `chat-menu:<row id>` opens a
-  chat's menu (a pill's right-click). With the sidebar folded to its rail the strip is not refreshed.
+  pills. The tab keys that pick and step those pills are `tab-status` commands (see its README), so they work with the
+  sidebar hidden. `chat-menu:<row id>` opens a chat's menu (a pill's right-click). With the sidebar folded to its rail
+  the strip is not refreshed.
+- **Following focus.** When focus moves to a chat, the list scrolls to its card; one already in view stays put. A chat
+  with no row drawn (a folded card, behind "show more") leaves the list where it is.
 - **Data.** fr per machine once a minute while Chats is shown (a refresh, then `date:<14d`), the fork lineage and the
   `herdr.conversations` document (`docs/documents.md`) through that machine's core; the last answers are kept
   per machine for when it is away. Every write is a compare-and-set of the `conversations-doc.js` writers.
@@ -291,14 +292,14 @@ A mod command is `tree-sidebar.<name>`.
 | `ctrl-.` / `ctrl-,` | `tree-sidebar.next-agent` / `prev-agent` (agents only, space rows skipped; in Chats mode the next / previous running chat, wrapping) |
 | `ctrl-alt-.` / `ctrl-alt-,` | `space.next` / `space.prev` |
 | `ctrl-shift-.` / `ctrl-shift-,` | `tree-sidebar.move-space-down` / `move-space-up` (the focused space and its worktree group, even from one of its agents) |
-| `alt-1` ... `alt-9` | `tab.select:1` ... `9` |
+| `alt-1` ... `alt-9`, `alt-0`; `cmd-1` ... `cmd-9` | `tab-status.tab-1` ... `tab-9`, `tab-0` (the tenth pill or tab) |
+| `alt-.` / `alt-,`, `ctrl-tab` / `ctrl-shift-tab`, `cmd-shift-]` / `cmd-shift-[` | `tab-status.next-tab` / `prev-tab` |
 | `ctrl-b -` | `tree-sidebar.toggle-skip` (leave the current space out of the jump numbers; its agents lose their numbers too) |
 | `ctrl-b a` | `tree-sidebar.toggle-subagents` |
 | unbound | `next-entry`, `prev-entry` (step over spaces and agents; in Chats mode the same as next / prev-agent), `move-up`, `move-down` (reorder), `toggle-history`, `new-group`, `move-space-to-group`, `toggle-group-collapse`, `toggle-group-minimize` |
 
 `ctrl-b` as a prefix is a two-keystroke binding, so a program in the terminal no longer receives a plain `ctrl-b`
-(tmux, readline). The shipped `ctrl-1..9` space jumps and `cmd-1..9` stay as in the defaults except `ctrl-1..9`,
-which now focus agents.
+(tmux, readline). The shipped `ctrl-1..9` space jumps are replaced: `ctrl-1..9` now focus agents.
 
 ## Files
 

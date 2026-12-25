@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle, Popup } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props, focused } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, agents, terminals, props, focused, nextCommand } from "herdr";
 import * as herdr from "herdr";
 import { Flip, SLIDE } from "./flip.js";
 import { CHAR_PX, nameCap } from "./fit.js";
@@ -8,6 +8,7 @@ import { tabPreview } from "./preview.js";
 import { isWatched } from "./agent-model/notify.js";
 import { motion, publish, DIM } from "./easymotion.js";
 import { pillPlan, chatStatus, withLeaving } from "./strip.js";
+import { parseCommand, keyAction } from "./keys.js";
 import { mostUrgent } from "./glyphs.js";
 
 const PREVIEW_OPEN_MS = 450, PREVIEW_CLOSE_MS = 150;
@@ -66,7 +67,7 @@ function expandSidebar(sidebar) {
 }
 
 export default class Tabs extends View {
-  init() {
+  init(_props, cx) {
     this.pressed = null;
     this.middle = null;
     this.scroll = ScrollHandle.new();
@@ -80,6 +81,38 @@ export default class Tabs extends View {
     this.entering = new Set(); this.leaving = new Map(); this.shellsDrawn = new Map(); this.shellW = new Map();
     // For the names' cap (fit.js): the bar's width, and each tab's width without its name.
     this.view = 0; this.chrome = new Map(); this.tabW = new Map(); this.nameW = new Map();
+    // The tab keys: here, not in the sidebar, as commands only reach a mod on screen.
+    cx.spawn(async () => {
+      for (;;) {
+        const name = await nextCommand();
+        try {
+          const cmd = parseCommand(name);
+          if (!cmd) { console.warn(`tab-status: unknown command "${name}"`); continue; }
+          // Computed now, not taken from the last frame: a second quick press steps from the new focus.
+          const { entries, selected } = this.pillList(terminals());
+          const action = keyAction(cmd, entries && { items: entries, selected });
+          if (action) run(...action);
+        } catch (e) {
+          console.warn(`tab-status ${name}: ${e?.message ?? e}`);
+        }
+      }
+    });
+  }
+
+  // What the bar numbers, for render and the tab keys: in Chats mode with a card strip one pill per chat of the focused
+  // card (strip.js), else entries is null (the space's tabs). Touches nothing but lastStrip, the strip to fall back on.
+  pillList(terms) {
+    const mode = shared("tree-sidebar.mode");
+    const plan = pillPlan({ mode, strip: shared("tree-sidebar.card-strip"), last: this.lastStrip, focusedTerminal: focused()?.terminal ?? null, spaces: spaces(), panes: panes(), running: terms.filter(x => x.state === "live").map(x => x.address) });
+    if (plan) this.lastStrip = plan.strip;
+    else if (mode !== "chats") this.lastStrip = null;
+    if (!plan) return { plan, entries: null, shellKey: null, selected: -1 };
+    // The pills in order: each chat, and right after the selected chat its shells as tabs of their own (the other chats
+    // show theirs as a count). All numbered from 1 in this order.
+    const entries = plan.chats.flatMap(c => [{ key: c.id, chat: c },
+      ...(c.id === plan.selected ? (plan.shells.get(c.id) ?? []).map(x => ({ key: `shell:${x.id}`, tab: x, owner: c.id })) : [])]).map((e, i) => ({ ...e, n: i + 1 }));
+    const shellKey = plan.shell != null ? `shell:${plan.shell}` : null;
+    return { plan, entries, shellKey, selected: entries.findIndex(e => e.key === (shellKey ?? plan.selected)) };
   }
 
   // A tab's width without its name (both measured, from the same layout), for the names' cap.
@@ -208,20 +241,9 @@ export default class Tabs extends View {
     const t = theme();
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
-    // Chats mode with a card strip: one pill per chat of the focused card (strip.js), else the space's tabs.
-    const plan = pillPlan({ mode: shared("tree-sidebar.mode"), strip: shared("tree-sidebar.card-strip"), last: this.lastStrip, focusedTerminal: focused()?.terminal ?? null, spaces: spaces(), panes: panes() });
-    if (plan) this.lastStrip = plan.strip;
-    else if (shared("tree-sidebar.mode") !== "chats") this.lastStrip = null;
-    // The pills in order: each chat, and right after the selected chat its shells as tabs of their own (the other chats
-    // show theirs as a count). All numbered from 1 in this order.
-    const entries = plan ? plan.chats.flatMap(c => [{ key: c.id, chat: c },
-      ...(c.id === plan.selected ? (plan.shells.get(c.id) ?? []).map(x => ({ key: `shell:${x.id}`, tab: x, owner: c.id })) : [])]).map((e, i) => ({ ...e, n: i + 1 })) : null;
-    const shellKey = plan?.shell != null ? `shell:${plan.shell}` : null;
+    const terms = terminals();
+    const { plan, entries, shellKey, selected: at } = this.pillList(terms);
     const pillIds = entries ? entries.map(e => e.key) : null;
-    // The pills as numbered, for the tab keys and tree-sidebar.tab-N (tree-sidebar/commands.js); written only on a change.
-    const pillsOut = plan ? { items: entries.map(e => e.chat ? { terminal: e.chat.terminal, id: e.chat.id } : { tab: e.tab.id }), selected: pillIds.indexOf(shellKey ?? plan.selected) } : null;
-    const pillsKey = JSON.stringify(pillsOut);
-    if (pillsKey !== this.pillsKey) { this.pillsKey = pillsKey; setShared("tab-status.pills", pillsOut); }
     // Opening and closing shells: a new one grows from nothing (drawn closed once, then opened under a transition), a
     // gone one is drawn closing (shrinking and fading) for LEAVE_MS before it is dropped.
     const now = Date.now(), live = new Set(pillIds ?? []);
@@ -259,7 +281,6 @@ export default class Tabs extends View {
     const off = this.scroll.offset(), content = this.scroll.content_size(), port = this.scroll.viewport_size();
     if (off.x > 0.5 && content.width <= port.width + 1) this.scroll.scroll_to_item(1);
     // Kept hc sub-agents are not the tab's agent: only top-level agents count.
-    const terms = terminals();
     const subs = new Set(terms.filter(x => x.parent).map(x => x.address));
     const labelsOf = new Map(terms.map(x => [x.address, x.labels || {}]));
     const all = agents();
