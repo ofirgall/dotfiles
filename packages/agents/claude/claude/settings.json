@@ -132,7 +132,9 @@
     },
     "markdown-preview@claude-markdown-viewer": {
       "options": {
-        "theme": "github-dark-ofir"
+        "theme": "github-dark-ofir",
+        "vimMode": true,
+        "nvimCommand": "KOALA_MODE=edit-prompt KOALA_NO_SESSION=1 kv"
       }
     },
     "prismantis@prismantis": {
